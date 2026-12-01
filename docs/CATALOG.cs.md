@@ -28,17 +28,17 @@ type       : admin
 lastupdate : 2026-12-01
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
-downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.8/mcpoauth-v0.2.8.zip
+downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.3.0/mcpoauth-v0.3.0.zip
 sourcerepo : https://github.com/Boym323/dokuwiki-mcp-oauth
 bugtracker : https://github.com/Boym323/dokuwiki-mcp-oauth/issues
 ----
 
-Preview release. Requires PHP 8.4 and the original MCP plugin. Tested against DokuWiki Mort in CI; actual ChatGPT connectivity and production hosting require separate validation.
+First stable release based on live-tested v0.2.8. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
 
 Documentation: [[https://github.com/Boym323/dokuwiki-mcp-oauth|Čeština]] · [[https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/README.en.md|English]]
 ```
 
-Odkaz ke stažení musí směřovat na skutečný release ZIP s Composer závislostmi, nikoli na automatický archiv zdrojového kódu. Pole lastupdate musí odpovídat datu v plugin.info.txt. DokuWiki porovnává datum, nikoli semantickou verzi; dvě vydání ve stejný den nerozliší automatickou aktualizací. Datum uměle neposouváme. Při vydání ve stejný den proveďte ruční aktualizaci ověřeným ZIP.
+Odkaz ke stažení musí směřovat na skutečný release ZIP s Composer závislostmi, nikoli na automatický archiv zdrojového kódu. Pole lastupdate musí odpovídat datu v plugin.info.txt. DokuWiki porovnává datum, nikoli semantickou verzi; dvě vydání ve stejný den nerozliší automatickou aktualizací. Datum uměle neposouváme. Při vydání ve stejný den použijte sémantický aktualizátor MCP OAuth nebo ruční aktualizaci ověřeným ZIP.
 
 Ikona: [logo.svg](../logo.svg). Katalogový náhled zůstane výchozí, dokud nebude veřejný katalogový záznam doplněn.
 

@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Stav: v0.2.8 – předběžná verze, zatím neschválená pro produkci.**
+**Stav: v0.3.0 – první stabilní vydání.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -12,7 +12,7 @@ Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAut
 
 ## Rychlé nastavení
 
-1. Nainstalujte ZIP z vydání v0.2.8 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
+1. Nainstalujte ZIP z vydání v0.3.0 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
 2. Otevřete Administrace → MCP OAuth.
 3. Zadejte veřejnou HTTPS adresu wiki, přesnou URL zpětného volání z ChatGPT, existující neadministrátorský účet MCP a přenositelné úložiště @data/mcpoauth (nebo externí soukromý adresář).
 4. Průvodce vytvoří OAuth klienta, RSA a šifrovací klíče a získá nebo vytvoří nativní token. Tajný klíč klienta bezpečně uložte při jeho jednorázovém zobrazení.
@@ -26,7 +26,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 
 | Návod | Obsah |
 |---|---|
-| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.8 |
+| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.3.0 |
 | [Instalace na Synology](docs/INSTALACE.cs.md) | Předpoklady, alternativní ruční konfigurace, reverse proxy, kontroly a odstavení |
 | [Připojení ChatGPT](docs/CHATGPT.cs.md) | OAuth formulář, autorizace, test čtení a zápisu |
 | [Přenositelné úložiště a migrace](docs/MIGRACE.cs.md) | Přesun na jiný hosting při zachování domény |
@@ -40,14 +40,14 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 - Metadata RFC 8414 a RFC 9728, PKCE S256, jednorázové autorizační kódy, časově omezené tokeny a rotace obnovovacích tokenů s detekcí opakovaného použití.
 - Souhlas prostřednictvím existující relace DokuWiki, ochrana CSRF a kontrola identity core_whoAmI. Původní token se nepředává OAuth klientovi; platí ACL DokuWiki.
 - Klíče a stav tokenů v neveřejném externím nebo chráněném datovém adresáři, mimo repozitář. HTTPS, kontrola Host a Origin. Provozovatel musí nastavit limity požadavků a omezit citlivé logování na reverse proxy.
-- Rozsahy wiki:read a wiki:write; výchozí režim pouze pro čtení. Zápis jen pro výslovně povolená ID stránek s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů, přesunu a mazání. Audit zápisů bez obsahu a tajných údajů.
+- Rozsahy wiki:read a wiki:write; výchozí režim pouze pro čtení. Zápis do výslovně povolených stránek nebo celé wiki (`*`) podle ACL, s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů, přesunu a mazání. Audit zápisů bez obsahu a tajných údajů.
 - Průvodce umožňuje výměnu tajného klíče, odvolání současných tokenů a lokální diagnostiku.
 
 ## Ověření a podmínky nasazení
 
-Předchozí testy v [CI č. 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534) prošly na izolované DokuWiki Mort a PHP 8.4, včetně původního OAuth/MCP toku a administračního průvodce. Nové sestavení navíc testuje přenositelné úložiště a přesun wiki. Sestavení vytváří instalační ZIP se závislostmi, lock souborem a SHA-256.
+Základ vydání v0.2.8 prošel [CI č. 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294) včetně 160 hlášení PASS, skutečného Chromium, migrace úložiště, obnovy tokenů a rollbacku. Dne 1. 12. 2026 bylo na Synology s DokuWiki Mort a PHP 8.4 prakticky ověřeno připojení ChatGPT, vytvoření, čtení, doplnění a úprava testovací stránky, historie tří revizí a odmítnutí nesprávného hashe, zastaralé revize i prázdného zápisu. v0.3.0 zachovává funkční kód v0.2.8; před publikací opakuje celé CI.
 
-Skutečné připojení ChatGPT a nasazení na Synology zatím nejsou ověřeny. Před produkčním použitím proveďte nezávislou bezpečnostní kontrolu, test discovery, souhlasu, obnovy tokenu a MCP volání na izolované wiki; ověřte ACL, odmítnutí zakázaného zápisu a historii revizí. Úspěšné tools/list samo nestačí.
+Každé nové nasazení vyžaduje vlastní kontrolu ACL, HTTPS, ochrany úložiště a kapacity PHP-FPM. Nezávislý bezpečnostní audit zatím neproběhl a obnova tokenů, zakázané ACL a migrace byly samostatně ověřeny v CI, nikoli na produkčním hostingu. Doporučujeme nejprve izolovanou kopii wiki.
 
 ## Reference
 

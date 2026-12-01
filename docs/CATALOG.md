@@ -26,17 +26,17 @@ type       : admin
 lastupdate : 2026-12-01
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
-downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.8/mcpoauth-v0.2.8.zip
+downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.3.0/mcpoauth-v0.3.0.zip
 sourcerepo : https://github.com/Boym323/dokuwiki-mcp-oauth
 bugtracker : https://github.com/Boym323/dokuwiki-mcp-oauth/issues
 ----
 
-Preview release. Requires PHP 8.4 and the original MCP plugin. Tested against DokuWiki Mort in CI; actual ChatGPT connectivity and production hosting require separate validation.
+First stable release based on live-tested v0.2.8. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
 
 Documentation: [[https://github.com/Boym323/dokuwiki-mcp-oauth|Čeština]] · [[https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/README.en.md|English]]
 ```
 
-The download URL must point to the actual release ZIP including Composer dependencies, not an automatically generated source archive. lastupdate must match the date in plugin.info.txt. DokuWiki compares dates, not semantic versions; releases on the same day are not distinguished by its automatic update check. Do not invent a future release date; use manual installation of a verified ZIP for same-day updates.
+The download URL must point to the actual release ZIP including Composer dependencies, not an automatically generated source archive. lastupdate must match the date in plugin.info.txt. DokuWiki compares dates, not semantic versions; releases on the same day are not distinguished by its automatic update check. Do not invent a future release date; use the MCP OAuth semantic-version updater or manual installation of a verified ZIP for same-day updates.
 
 Icon: [logo.svg](../logo.svg). The catalog thumbnail remains the default until a public catalog entry includes it.
 

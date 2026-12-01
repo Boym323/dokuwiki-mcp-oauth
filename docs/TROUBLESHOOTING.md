@@ -60,4 +60,4 @@ Expect HTTP 200 for metadata and HTTP 401 for anonymous MCP. No secrets are requ
 
 Include plugin, DokuWiki, PHP and DSM versions, web server/proxy type, sanitized HTTP response, expected and actual behavior, reproduction steps and whether the problem occurs during discovery, consent, token exchange or MCP calls. Never attach actual local.php, JWTs, client secrets, token databases, private wiki content or private keys.
 
-Current limits: isolated DokuWiki is tested in CI; real ChatGPT connectivity, Synology PHP-FPM capacity and independent security review remain production prerequisites.
+Current limits: ChatGPT connectivity and controlled writes were verified on one Synology deployment running v0.2.8. Validate PHP-FPM capacity, ACL and storage protection for each deployment. An independent security review has not yet been completed.

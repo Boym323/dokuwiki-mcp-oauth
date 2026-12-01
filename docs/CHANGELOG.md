@@ -4,9 +4,19 @@
 
 [Úvod](../README.md) · [Vydání na GitHubu](https://github.com/Boym323/dokuwiki-mcp-oauth/releases)
 
-Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají semantickému verzování. Data níže označují sloučení příslušného kódu do hlavní větve; sama o sobě nepotvrzují dostupnost instalačního ZIP. Všechna dosavadní vydání jsou předběžná. Úspěšné CI nenahrazuje ověření skutečného ChatGPT klienta, hostingu a nezávislou bezpečnostní kontrolu.
+Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají semantickému verzování. Data níže označují sloučení příslušného kódu do hlavní větve; sama o sobě nepotvrzují dostupnost instalačního ZIP. Vydání do v0.2.8 byla předběžná; v0.3.0 je první stabilní verze. Úspěšné CI nenahrazuje ověření skutečného ChatGPT klienta, hostingu a nezávislou bezpečnostní kontrolu.
 
 ## Nevydáno
+
+## v0.3.0 – 2026-12-01
+
+### Stabilní vydání
+- První stabilní vydání po úspěšném produkčním ověření v0.2.8 na Synology a ChatGPT dne 1. 12. 2026. Funkční kód, závislosti a formát úložiště zůstávají beze změny. Aktualizovány verze, dokumentace a publikační workflow (bez příznaku prerelease).
+- Produkční test: účet MCP bez administrátorských oprávnění, vytvoření, čtení, doplnění a úprava testovací stránky, načtení všech tří revizí, odmítnutí zastaralé revize, nesprávného hashe a prázdného zápisu. Existující dokumentace beze změny.
+- Základ v0.2.8: [CI č. 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294), 160 hlášení PASS včetně Chromium, PKCE, obnovy tokenu, ACL, migrace a rollbacku. Publikace v0.3.0 je podmíněna opakováním celého CI.
+
+### Aktualizace a omezení
+- Aktualizujte přes administraci MCP OAuth; nevyžaduje nové klíče, změnu klienta ani nové nastavení oprávnění. ZIP a SHA-256 jsou publikovány společně. Každé nasazení ověřte samostatně; nezávislý bezpečnostní audit zatím neproběhl. Obnova tokenu, zakázané ACL a migrace byly samostatně testovány v CI, nikoli na produkčním hostingu.
 
 ## v0.2.8 – 2026-12-01
 

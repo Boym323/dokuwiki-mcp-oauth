@@ -4,9 +4,19 @@
 
 [Home](../README.en.md) · [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases)
 
-Notable changes are listed newest first. Version numbers follow semantic versioning. The dates below identify the corresponding code merges into main; they do not establish that an installation ZIP is available. All versions to date are previews. Passing CI does not replace verification of the actual ChatGPT client, hosting environment or independent security review.
+Notable changes are listed newest first. Version numbers follow semantic versioning. The dates below identify the corresponding code merges into main; they do not establish that an installation ZIP is available. Versions through v0.2.8 were previews; v0.3.0 is the first stable release. Passing CI does not replace verification of the actual ChatGPT client, hosting environment or independent security review.
 
 ## Unreleased
+
+## v0.3.0 – 2026-12-01
+
+### Stable release
+- First stable release following successful live v0.2.8 validation on Synology and ChatGPT on 1 December 2026. Functional code, dependencies and storage format remain unchanged. Version, documentation and publishing workflow updated (no prerelease flag).
+- Live test: non-admin MCP identity, create, read, append and update a test page, retrieve all three revisions, reject stale revision, wrong hash and blank write. Existing documentation was unchanged.
+- v0.2.8 baseline: [CI run 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294), 160 PASS messages including Chromium, PKCE, refresh, ACL, migration and rollback. Publication of v0.3.0 requires a full CI rerun.
+
+### Upgrade and limitations
+- Upgrade via MCP OAuth administration; no new keys, client or permission configuration required. ZIP and SHA-256 are published together. Validate each deployment separately; an independent security audit has not yet been completed. Refresh, forbidden ACL and migration were separately tested in CI, not on production hosting.
 
 ## v0.2.8 – 2026-12-01
 

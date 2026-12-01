@@ -81,7 +81,7 @@ def main():
         body = "# DokuWiki MCP OAuth v" + current + "\n\n"
         body += "## Čeština\n\n" + "\n".join(cs[current][1:]).strip() + "\n\n"
         body += "## English\n\n" + "\n".join(en[current][1:]).strip() + "\n\n"
-        body += "Preview / předběžná verze. Actual hosting and ChatGPT connectivity require separate validation.\n"
+        body += "Validate each deployment / Ověřte každé nasazení. Independent security review is recommended.\n"
         Path(sys.argv[1]).write_text(body, encoding="utf-8")
 
 
