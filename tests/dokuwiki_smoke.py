@@ -398,11 +398,12 @@ $conf['allowdebug']=0;
                 # localized controls, error handling and unchanged protocol values.
                 local=moved/"conf/local.php"
                 with local.open("a") as f: f.write("\n$conf['lang']='cs';\n")
+                assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
                 cz=status(req(admin_url),200,"Czech administration")
-                assert "Místní diagnostika".encode() in cz[2]
+                assert "Místní diagnostika".encode() in cz[2], f"locale page: {re.findall(rb'<html[^>]*>|<h[12][^>]*>.*?</h[12]>',cz[2])[:12]!r}; admin-required={b'Administrator browser login required' in cz[2]}; invalid-config={b'Existing configuration is invalid' in cz[2]}; translated-invalid={'Existující konfigurace je neplatná'.encode() in cz[2]}"
                 assert "Povolit omezený zápis".encode() in cz[2]
                 assert "Odvolat všechny současné tokeny".encode() in cz[2]
                 assert b"wiki:read wiki:write" in cz[2] and b"client_secret_basic" in cz[2]
