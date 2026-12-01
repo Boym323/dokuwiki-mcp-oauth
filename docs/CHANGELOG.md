@@ -8,16 +8,18 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
-- Experimentální import přílohy přes OpenAI fileParams, nejvýše 8 MiB, explicitní HTTPS hostitelé, kontrola veřejné IPv4 a připnutí DNS, žádná přesměrování. Privátní intent nese pouze načtené bajty a SHA-256, nikoli dočasnou URL. Přímý inline přenos stále 64 KiB. Nové ověření SHA-256 velké přílohy a nativní odkaz ke stažení s nezávislým ACL prohlížeče. Skutečný host ChatGPT vyžaduje staging ověření.
+## v0.4.0 – 2026-12-01
 
-- Experimentální mediální mutace: nahrání, náhrada, obnova a mazání s výslovným seznamem ID a samostatným OAuth rozsahem wiki:media:write. Výchozí režim vypnut. Privátní jednorázové intenty, společný zámek nativních požadavků, nativní ACL, SHA-256, historie, atomická tvorba bez přepsání, konzervativní kontrola referencí. Vyžaduje přípravu zámku při odstavené wiki a ověření konkrétního hostingu; žádné stabilní vydání.
+### Kandidát (nevydáno)
+- Správa příloh: výpis, vyhledávání, metadata, historie a reference, čtení Base64 do 64 KiB, SHA-256 a nativní odkaz ke stažení. Nahrání, náhrada, obnova a mazání přes samostatný OAuth scope a přesné ID; ve výchozím stavu vypnuto. Společný zámek nativních požadavků, nativní ACL, preconditions, archiv a konzervativní kontrola referencí.
+- Import příloh přes openai/fileParams do 8 MiB, explicitně povolené HTTPS hostitele, kontrola a připnutí veřejné IPv4 bez přesměrování. Kontrola přípony/MIME a obsahu, privátní jednorázový intent, SHA-256, bez sdílení tokenů nebo dočasné URL. Přímý odkaz vyžaduje samostatné oprávnění prohlížeče v DokuWiki.
+- Integrační testy ACL, souběhu, CRUD, větších souborů a aktualizace z v0.3.0 přes v0.3.1. Skutečný ChatGPT klient, Synology, limity paměti/logy a bezpečnostní kontrola jsou podmínky vydání. Bez automatické publikace z této větve.
 
-- Vyhledávání příloh podle doslovné části ID, s omezením hloubky a stránkováním výsledků filtrovaných nativními ACL. Opraven test historie: používá dvě platné PNG revize namísto TXT, které Mort výchozí konfigurací zakazuje.
+## v0.3.1 – 2026-12-01
 
-- Rozpracované čtení příloh do 64 KiB v Base64 s kontrolou revize, velikosti a SHA-256; při zapnutém nativním debug logu je binární čtení blokováno. Historie vrací pouze ID, revizi, typ a změnu velikosti; odkazy pouze v rozsahu viditelném uživateli. Zápis a mazání zůstávají zakázány; klientský přenos souborů není ověřen.
-
-### Přidáno
-- První rozpracovaná iterace správy příloh: nativní výpis a metadata pouze pro ověřovanou verzi Mort 2026-07-14c, s omezením argumentů a zachováním identity a ACL. Mediální zápisy zůstávají zakázány. Před nasazením nutné integrační ověření ACL a dostupnosti nativních nástrojů.
+### Migrační meziverze (kandidát)
+- Updater přijímá přesně dva budoucí kořenové soubory action.php a remote.php. Samotný balíček je neobsahuje, takže jej přijme původní updater v0.3.0. Ostatní omezení ZIP a bezpečnostní kontroly zůstávají.
+- Tato meziverze nepřidává mediální nástroje ani nemění OAuth data. Před publikací v0.4.0 musí být dostupná a nainstalovaná v0.3.1; později starý updater vybírá nejvyšší verzi a může meziverzi přeskočit. Bez ověření instalace a rollbacku nevydávat.
 
 ## v0.3.0 – 2026-12-01
 

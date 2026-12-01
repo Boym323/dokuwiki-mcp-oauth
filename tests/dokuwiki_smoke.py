@@ -758,7 +758,7 @@ $conf['mediarevisions']=1;
                 assert b"Check for updates" in fallback[2]
                 # Reject update actions without explicit confirmation or CSRF,
                 # without contacting the public release API.
-                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.3.1"}
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.4.1"}
                 invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
@@ -773,13 +773,71 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.3.1"),("rollback","0.3.0")]:
+                for action,expected in [("install","0.4.1"),("rollback","0.4.0")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                     print("PASS existing OAuth access and page data survive "+action,flush=True)
+
+                if os.environ.get("MCP_MIGRATION_TEST")=="1":
+                    import zipfile
+                    stable_ref="abd6f4027b4713a92c29c14528254b4435e18ded"
+                    bridge_ref="427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc"
+                    roots=("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock",
+                           "config.example.php","oauth.php","mcp.php","admin.php","admin.svg","logo.svg","storage-check.php")
+                    def pinned_package(ref,target):
+                        lock=subprocess.check_output(["git","show",ref+":composer.lock"],cwd=ROOT)
+                        assert lock==(ROOT/"composer.lock").read_bytes()
+                        subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
+                            *roots,"src","docs","lang"],cwd=ROOT,check=True)
+                        with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
+                            for f in (ROOT/"vendor").rglob("*"):
+                                assert not f.is_symlink()
+                                if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
+                    stable_zip=tmp/"stable-0.3.0.zip";pinned_package(stable_ref,stable_zip)
+                    bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
+                    candidate_zip=tmp/"candidate-0.4.0.zip"
+                    with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
+                        for f in (*roots,"action.php","remote.php"):
+                            z.write(ROOT/f,"mcpoauth/"+f)
+                        for d in ("src","docs","lang","vendor"):
+                            for f in (ROOT/d).rglob("*"):
+                                assert not f.is_symlink()
+                                if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
+                    # Replace only the disposable fixture's plugin code with the
+                    # pinned original while all fixture PHP workers are stopped.
+                    os.killpg(proc.pid,signal.SIGTERM)
+                    proc.wait(timeout=10)
+                    root=moved/"lib/plugins/mcpoauth"
+                    shutil.rmtree(root)
+                    with zipfile.ZipFile(stable_zip) as z:z.extractall(root.parent)
+                    (moved/"conf/mcpoauth-media.lock").unlink(missing_ok=True)
+                    proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except Exception:pass
+                        time.sleep(.25)
+                    assert result(tool("core_whoAmI",token=token))["login"]==USER
+                    for mode,from_v,to_v,package in [
+                        ("deny","0.3.0","0.4.0",candidate_zip),
+                        ("install","0.3.0","0.3.1",bridge_zip),
+                        ("install","0.3.1","0.4.0",candidate_zip),
+                        ("rollback","0.4.0","0.3.1",candidate_zip),
+                    ]:
+                        subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
+                            str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
+                        expected=from_v if mode=="deny" else to_v
+                        assert (root/"VERSION").read_text().strip()==expected
+                        assert result(tool("core_whoAmI",token=token))["login"]==USER
+                        assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                        ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list"))["result"]["tools"]}
+                        assert ("core_listMedia" in ns)==(expected=="0.4.0")
+                        assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
+                    print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
 
 
 

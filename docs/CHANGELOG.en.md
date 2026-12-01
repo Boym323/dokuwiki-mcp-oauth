@@ -8,16 +8,18 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Experimental OpenAI fileParams attachment import up to 8 MiB with explicit HTTPS origins, public IPv4 check and DNS pinning, no redirects. Private intent carries fetched bytes and SHA-256, not the temporary URL. Inline remains limited to 64 KiB. Large-file digest and native browser download link with independent wiki ACL. Actual ChatGPT host requires staging verification.
+## v0.4.0 – 2026-12-01
 
-- Experimental media mutations: upload, replace, restore and delete using an explicit ID allowlist and separate wiki:media:write OAuth scope. Disabled by default. Private single-use intents, shared native request guard, native ACL, SHA-256, history, atomic no-clobber creation and conservative reference checks. Requires preparing the guard during downtime and validating the deployment; not a stable release.
+### Candidate (unreleased)
+- Media listing, search, metadata, history and references; inline Base64 up to 64 KiB, SHA-256 and native download link. Upload, replace, restore and delete with separate OAuth scope and exact IDs, disabled by default. Shared native request lock, native ACL, preconditions, verified archive and conservative reference checks.
+- Attachment import via openai/fileParams up to 8 MiB with explicitly approved HTTPS hosts, public IPv4 validation and pinning, no redirects. Extension/MIME/content checks, private one-time intent, SHA-256, no credential or signed URL sharing. Browser download requires independent DokuWiki authorization.
+- Integration tests for ACL, concurrency, CRUD, larger files and upgrade from v0.3.0 via v0.3.1. Real ChatGPT client, Synology, memory/log configuration and security review remain release gates. No automatic publication from this branch.
 
-- Literal media ID substring search with bounded depth and pagination of ACL-filtered results. Fixed the history fixture to use two valid PNG revisions rather than TXT, which Mort disallows by default.
+## v0.3.1 – 2026-12-01
 
-- Work-in-progress inline media reads up to 64 KiB as Base64 with revision, size and SHA-256 checks; binary reads are disabled when native debug logging is enabled. History projects only ID, revision, type and size change; references are caller-visible only. Media writes and deletion remain denied; client file transfer is not verified.
-
-### Added
-- Initial work-in-progress media management iteration: native listing and metadata only for the checked Mort 2026-07-14c version, with restricted arguments and unchanged identity and ACL. Media mutations remain denied. Integration verification of ACL and native tool availability is required before deployment.
+### Migration bridge (candidate)
+- The updater accepts exactly two future root files, action.php and remote.php. The bridge package itself does not contain them, so the v0.3.0 updater accepts it. All other ZIP security restrictions remain.
+- The bridge introduces no media tools or OAuth state changes. Publish and install v0.3.1 before publishing v0.4.0; the old updater selects the highest version and could otherwise skip the bridge. Do not release until installation and rollback have been verified.
 
 ## v0.3.0 – 2026-12-01
 
