@@ -396,8 +396,23 @@ $conf['allowdebug']=0;
 
                 # Switch real DokuWiki locale, authenticate as admin, and inspect
                 # localized controls, error handling and unchanged protocol values.
-                local=moved/"conf/local.php"
-                with local.open("a") as f: f.write("\n$conf['lang']='cs';\n")
+                # Restart fixture workers after changes to the highest-priority
+                # wiki configuration layer, avoiding stale PHP/config state.
+                local=moved/"conf/local.protected.php"
+                def switch_locale(lang):
+                    nonlocal proc
+                    os.killpg(proc.pid,signal.SIGTERM)
+                    proc.wait(timeout=10)
+                    local.write_text("<?php\n$conf['lang']="+php_string(lang)+";\n")
+                    proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:return
+                        except Exception:pass
+                        time.sleep(.25)
+                    raise RuntimeError("Locale fixture startup failed")
+                switch_locale("cs")
                 assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -412,7 +427,7 @@ $conf['allowdebug']=0;
                 error=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
                     "callback":CALLBACK,"enable_writes":"yes","write_pages":"","change_confirm":"yes","sectok":csrf_for(cz)}),200,"Czech validation error")
                 assert "Režim zápisu vyžaduje výslovný seznam povolených stránek.".encode() in error[2]
-                with local.open("a") as f: f.write("\n$conf['lang']='de';\n")
+                switch_locale("de")
                 fallback=status(req(admin_url),200,"English plugin fallback in German wiki")
                 assert b"Local diagnostics" in fallback[2]
                 print("PASS Czech localization and English fallback preserve settings",flush=True)
