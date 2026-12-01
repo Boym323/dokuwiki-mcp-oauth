@@ -1,4 +1,4 @@
-# Průvodce nastavením v0.2.1 bez SSH
+# Průvodce nastavením v0.2.2 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
@@ -8,7 +8,7 @@ Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čten
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.2.1.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.2.2.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -18,7 +18,7 @@ Vyplňte veřejnou HTTPS adresu wiki, přesnou callback URL z formuláře ChatGP
 
 Přenositelné úložiště @data/mcpoauth používá datový adresář DokuWiki a vyžaduje zákaz HTTP přístupu k celé složce data. Podrobnosti a pravidla webového serveru jsou v [návodu migrace](MIGRACE.cs.md). Externí soukromý adresář musí být mimo všechny webové kořeny a aliasy. V obou případech musí být adresář prázdný, s oprávněním 0700 a zapisovatelný PHP-FPM. Plugin jej vytvoří, pokud má bezpečný existující zapisovatelný nadřazený adresář. Na Synology může být potřeba vytvořit soukromou složku přes DSM File Station a nastavit oprávnění PHP-FPM; ověřte i open_basedir. Použijte skutečné prostředí, nikoli odhadnuté cesty. Neudělujte přístup všem uživatelům ani chmod 777.
 
-Potvrďte kontrolu soukromého umístění a stiskněte Generate keys and configure OAuth. Průvodce vytvoří RSA 3072 klíče, náhodný Client ID a Client Secret, hash a samostatný šifrovací klíč, použije existující nativní API token vybraného účtu nebo jej vytvoří přes DokuWiki. Uloží konfiguraci do chráněného úložiště a ukazatel do conf; v přenositelném režimu jsou cesty relativní vůči datům wiki. SQLite vznikne při prvním použití. Původní konfiguraci nepřepíše.
+Potvrďte kontrolu soukromého umístění a stiskněte Vygenerovat klíče a nastavit OAuth (Generate keys and configure OAuth). Průvodce vytvoří RSA 3072 klíče, náhodný Client ID a Client Secret, hash a samostatný šifrovací klíč, použije existující nativní API token vybraného účtu nebo jej vytvoří přes DokuWiki. Uloží konfiguraci do chráněného úložiště a ukazatel do conf; v přenositelném režimu jsou cesty relativní vůči datům wiki. SQLite vznikne při prvním použití. Původní konfiguraci nepřepíše.
 
 Nový Client Secret se zobrazí jen v odpovědi na vytvoření nebo výměnu. Ihned ho bezpečně uložte do správce hesel. Nevkládejte jej do chatu, logů nebo issues. Další zobrazení stránky secret neukazuje. Při ztrátě použijte Rotate client secret, která zneplatní dřívější konfiguraci a tokeny.
 
@@ -32,10 +32,10 @@ Pro autorizaci se v prohlížeči ChatGPT přihlaste do wiki účtem mcp_agent, 
 
 ## 4. Další správa
 
-- Save configuration: změna callback URL, omezených zápisů a přesného seznamu ID stránek; současné tokeny jsou revokovány. Zápisy povolujte až po testu na izolované wiki.
-- Rotate client secret: vygeneruje nový secret, původní klient musí být přenastaven.
-- Revoke all current tokens: odvolá současné tokeny tohoto nastavení; neodvolává nativní token původního MCP. Již běžící požadavky mohou dokončit zpracování. Při incidentu nejdříve zablokujte nové požadavky na proxy.
-- Local diagnostics: kontrola PHP, instalace původního pluginu, soukromých souborů a identity nativního tokenu. Nejde o ověření veřejného HTTPS nebo klienta ChatGPT.
+- Uložit konfiguraci (Save configuration): změna callback URL, omezených zápisů a přesného seznamu ID stránek; současné tokeny jsou revokovány. Zápisy povolujte až po testu na izolované wiki.
+- Vyměnit tajný klíč klienta (Rotate client secret): vygeneruje nový secret, původní klient musí být přenastaven.
+- Odvolat všechny současné tokeny (Revoke all current tokens): odvolá současné tokeny tohoto nastavení; neodvolává nativní token původního MCP. Již běžící požadavky mohou dokončit zpracování. Při incidentu nejdříve zablokujte nové požadavky na proxy.
+- Místní diagnostika (Local diagnostics): kontrola PHP, instalace původního pluginu, soukromých souborů a identity nativního tokenu. Nejde o ověření veřejného HTTPS nebo klienta ChatGPT.
 
 U v0.1.0 a v0.2.0 lze spravovat existující konfiguraci uloženou v state_dir/local.php, pokud je zapisovatelná PHP a má správná oprávnění. Jiné ruční umístění je nutné ponechat v ruční správě; průvodce ho automaticky nepřesouvá.
 

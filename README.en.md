@@ -2,15 +2,17 @@
 
 [Čeština](README.md) | **English**
 
-**Status: v0.2.1 preview — not yet approved for production.**
+**Status: v0.2.2 preview — not yet approved for production.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
 
 The extension connects ChatGPT directly to DokuWiki over HTTPS and OAuth with PKCE, without a tunnel or an additional server or container. Target environment: DokuWiki Mort and PHP 8.4. The original MCP plugin and normal wiki authentication are preserved.
 
+![MCP OAuth logo](logo.svg)
+
 ## Quick setup
 
-1. Install the v0.2.1 release ZIP containing Composer dependencies, not the automatically generated source archive.
+1. Install the v0.2.2 release ZIP containing Composer dependencies, not the automatically generated source archive.
 2. Open Administration → MCP OAuth.
 3. Enter the public HTTPS wiki URL, exact callback URL from ChatGPT, existing non-admin MCP account and portable @data/mcpoauth storage (or a private external directory).
 4. The wizard generates the OAuth client, RSA and encryption keys and retrieves or creates the native token. Save the client secret securely when it is displayed once.
@@ -20,9 +22,11 @@ SSH is unnecessary if PHP can create the private directory and write the configu
 
 ## Documentation
 
+The administration interface follows the wiki's Czech or English language; other languages fall back to English. [Catalog submission draft](docs/CATALOG.md) is prepared, not submitted.
+
 | Guide | Contents |
 |---|---|
-| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.1 procedure |
+| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.2 procedure |
 | [Installation on Synology](docs/INSTALL.md) | Prerequisites, alternative manual setup, reverse proxy, checks and shutdown |
 | [Connect ChatGPT](docs/CHATGPT.md) | OAuth form, authorization, read and write tests |
 | [Portable storage and migration](docs/MIGRATION.md) | Relocate to a new host while retaining the domain |
