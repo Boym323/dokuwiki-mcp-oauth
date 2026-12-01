@@ -4,7 +4,7 @@
 
 [Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Předběžná verze v0.2.7. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+Stabilní verze v0.3.0, založená na produkčně ověřené v0.2.8. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
 ## 1. Získání callback URL
 
