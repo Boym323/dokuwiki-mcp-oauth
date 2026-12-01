@@ -30,6 +30,14 @@ jobs:
           git fetch --no-tags origin refs/heads/feat/updater-media-bridge
           git cat-file -e 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc^{commit}
           git cat-file -e abd6f4027b4713a92c29c14528254b4435e18ded^{commit}
+      - name: Retrieve published v0.3.0 migration baseline
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.3.0/mcpoauth-v0.3.0.zip \
+            --output "$RUNNER_TEMP/mcpoauth-v0.3.0.zip"
+          echo "cbeb414e3bfd0d4549f723e9853334aeeaba3bebba6c3ee2dc18d1d2c1fb6fb7  $RUNNER_TEMP/mcpoauth-v0.3.0.zip" | sha256sum -c -
+          echo "MCP_STABLE_ZIP=$RUNNER_TEMP/mcpoauth-v0.3.0.zip" >> "$GITHUB_ENV"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit

@@ -783,20 +783,26 @@ $conf['mediarevisions']=1;
 
                 if os.environ.get("MCP_MIGRATION_TEST")=="1":
                     import zipfile
-                    stable_ref="abd6f4027b4713a92c29c14528254b4435e18ded"
                     bridge_ref="427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc"
                     roots=("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock",
                            "config.example.php","oauth.php","mcp.php","admin.php","admin.svg","logo.svg","storage-check.php")
                     def pinned_package(ref,target):
-                        lock=subprocess.check_output(["git","show",ref+":composer.lock"],cwd=ROOT)
-                        assert lock==(ROOT/"composer.lock").read_bytes()
+                        # Historical source has no tracked lock; the unpublished bridge
+                        # is built with the same dependency manifest and this CI's lock.
+                        manifest=subprocess.check_output(["git","show",ref+":composer.json"],cwd=ROOT)
+                        assert manifest==(ROOT/"composer.json").read_bytes()
                         subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
-                            *roots,"src","docs","lang"],cwd=ROOT,check=True)
+                            *(p for p in roots if p!="composer.lock"),"src","docs","lang"],cwd=ROOT,check=True)
                         with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
+                            z.write(ROOT/"composer.lock","mcpoauth/composer.lock")
                             for f in (ROOT/"vendor").rglob("*"):
                                 assert not f.is_symlink()
                                 if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
-                    stable_zip=tmp/"stable-0.3.0.zip";pinned_package(stable_ref,stable_zip)
+                    stable_zip=Path(os.environ["MCP_STABLE_ZIP"]).resolve()
+                    assert hashlib.sha256(stable_zip.read_bytes()).hexdigest()=="cbeb414e3bfd0d4549f723e9853334aeeaba3bebba6c3ee2dc18d1d2c1fb6fb7"
+                    with zipfile.ZipFile(stable_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.3.0"
+                        assert z.read("mcpoauth/composer.json")== (ROOT/"composer.json").read_bytes()
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
                     candidate_zip=tmp/"candidate-0.4.0.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
