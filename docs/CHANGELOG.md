@@ -8,6 +8,15 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.2.6 – 2026-12-01
+
+### Opraveno
+- Autorizační navigace OAuth GET již není blokována kontrolou Origin určenou pro MCP. Potvrzení souhlasu s neprůhledným Origin `null` je možné pouze s platnou relací a jednorázovým CSRF tokenem svázaným s požadavkem. Cizí explicitní Origin u POST je nadále odmítnut.
+- Kontrola Host, PKCE, callback, resource a rozsahů zůstává zachována. Kontrola Origin pro MCP a tokenový endpoint se nemění; nepřidává se CORS.
+
+### Ověření a omezení
+- Integrační test simuluje navigaci z ChatGPT, neprůhledný Origin, odmítnutí cizího POST a neplatného CSRF. Skutečné připojení ChatGPT je třeba ověřit na hostingu.
+
 ## v0.2.5 – 2026-12-01
 
 ### Přidáno
