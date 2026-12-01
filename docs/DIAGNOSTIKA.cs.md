@@ -60,4 +60,4 @@ Metadata se očekávají s HTTP 200, anonymní MCP s HTTP 401. Není nutné při
 
 Verzi pluginu, DokuWiki, PHP a DSM, typ web serveru/reverse proxy, anonymizovanou HTTP odpověď, očekávaný a skutečný výsledek, kroky reprodukce a zda problém nastává při discovery, autorizaci, token exchange nebo MCP volání. Nikdy nepřikládejte skutečný local.php, JWT, client secret, databázi tokenů, obsah neveřejné wiki ani privátní klíče.
 
-Aktuální omezení: testovaná je izolovaná DokuWiki v CI; skutečné připojení ChatGPT, provozní limity PHP-FPM na Synology a nezávislá bezpečnostní kontrola zůstávají podmínkou produkčního používání.
+Aktuální omezení: připojení ChatGPT a řízený zápis byly ověřeny na jednom nasazení Synology s v0.2.8. Pro každé nasazení ověřte provozní limity PHP-FPM, ACL a ochranu úložiště. Nezávislá bezpečnostní kontrola zatím neproběhla.
