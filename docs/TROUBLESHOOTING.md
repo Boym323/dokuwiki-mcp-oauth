@@ -1,8 +1,8 @@
 # Troubleshooting and operations
 
-**English** | [Čeština](DIAGNOSTIKA.cs.md)
+[Čeština](DIAGNOSTIKA.cs.md) | **English**
 
-[Home](../README.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md)
+[Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md)
 
 ## Quick diagnostics
 
