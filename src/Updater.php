@@ -45,7 +45,8 @@ final class Updater
             if(!is_string($tag)||!str_starts_with($tag,'v')||!self::validVersion(substr($tag,1))) continue;
             $v=substr($tag,1);$name='mcpoauth-v'.$v.'.zip';
             $found=[];
-            foreach(($release['assets']??[]) as $a) {
+            if(!is_array($release['assets']??null)) continue;
+            foreach($release['assets'] as $a) {
                 if(!is_array($a)||!in_array($a['name']??null,[$name,$name.'.sha256'],true)) continue;
                 $n=$a['name'];
                 if(isset($found[$n])||($a['browser_download_url']??null)!==self::assetUrl($v,$n)||
@@ -142,6 +143,13 @@ final class Updater
                 $h=hash_init('sha256');$count=hash_update_stream($h,$stream);fclose($stream);
                 if($count!==$size) throw new UpdateException('update_archive');
                 $manifest[$relative]=hash_final($h);
+            }
+            foreach(array_keys($manifest) as $file) {
+                $parent=dirname($file);
+                while($parent!=='.') {
+                    if(isset($manifest[$parent])) throw new UpdateException('update_archive');
+                    $parent=dirname($parent);
+                }
             }
             foreach(['VERSION','plugin.info.txt','admin.php','mcp.php','oauth.php','src/Updater.php','src/UpdateLock.php','vendor/autoload.php','lang/cs/lang.php','lang/en/lang.php'] as $required) {
                 if(!isset($manifest[$required])) throw new UpdateException('update_archive');
