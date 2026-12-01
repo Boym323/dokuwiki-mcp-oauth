@@ -64,6 +64,25 @@ try {
                 json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Media operation unavailable or invalid ID.']],'isError'=>true]]);
             }
         }
+        if($name==='core_getMediaHistory') {
+            try {
+                $history=$upstream->call($name,$args);
+                if(!is_array($history)||!array_is_list($history)) throw new WikiToolException('invalid_media_history');
+                $safe=[];
+                foreach($history as $item) {
+                    if(!is_array($item)||($item['id']??null)!==$args['media']||
+                        !is_int($item['revision']??null)||$item['revision']<=0||
+                        !is_int($item['sizechange']??null)||!is_string($item['type']??null)) {
+                        throw new WikiToolException('invalid_media_history');
+                    }
+                    $safe[]=array_intersect_key($item,array_flip(['id','revision','type','sizechange']));
+                }
+                $result=['content'=>[['type'=>'text','text'=>json_encode($safe,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>'Media history unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
         if(in_array($name,['core_savePage','core_appendPage'],true)) {
             try {
                 $upstream->write($name,$args);
@@ -97,6 +116,13 @@ try {
             }
             if($tool->name==='core_getMediaInfo') {
                 unset($tool->inputSchema->properties->author);
+            }
+            if($tool->name==='core_getMediaHistory') {
+                $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted.';
+                if(isset($tool->inputSchema->properties->first)) $tool->inputSchema->properties->first->maximum=10000;
+            }
+            if($tool->name==='core_getMediaUsage') {
+                $tool->description.=' Returns indexed references visible to the caller only; an empty list is not proof that deletion is safe.';
             }
             if($tool->name==='core_aclCheck') {
                 unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
