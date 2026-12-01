@@ -1,4 +1,4 @@
-# Průvodce nastavením v0.2.6 bez SSH
+# Průvodce nastavením v0.2.7 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
@@ -8,7 +8,7 @@ Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čten
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.2.6.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.2.7.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
