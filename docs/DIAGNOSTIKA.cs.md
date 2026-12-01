@@ -1,0 +1,59 @@
+# Diagnostika a provoz
+
+[Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md)
+
+## Rychlá diagnostika
+
+| Projev | Co ověřit |
+|---|---|
+| ZIP nelze nainstalovat | Zda používáte skutečný release asset s vendor/autoload.php, nikoliv GitHub Source code ZIP; správný kořen mcpoauth. |
+| HTTP 404 | Cestu pluginu, pravidla Web Station, přesný well-known přepis, umístění wiki v podadresáři. |
+| HTTP 500 server_error | PHP 8.4 FPM a moduly, skutečnou cestu conf/mcpoauth.path, oprávnění soukromého adresáře a klíčů, open_basedir, čitelnost vendor, PHP error log. |
+| HTTP 401 bez tokenu | Očekávaný stav. Zkontrolujte WWW-Authenticate s resource_metadata. |
+| HTTP 401 po autorizaci | Zda klient předává nový OAuth token, ne nativní DokuWiki token, platnost/obnovu tokenu, dostupnost RSA public.pem, změnu konfigurace. |
+| HTTP 403 invalid_host | Reverse proxy musí předávat skutečný veřejný Host včetně portu, pokud je použitý. |
+| HTTP 403 invalid_origin | MCP odmítá cizí Origin. Neobcházejte ochranu wildcardem; skutečné chování klienta zaznamenejte bez tajných údajů. |
+| OAuth discovery selže | Obě well-known URL musí vracet JSON s přesně shodným issuer a resource. Zkontrolujte i přímé metadata endpointy. |
+| OAuth invalid_request | Přesný callback, ID, state, response_type=code, PKCE S256, resource. |
+| OAuth invalid_client | ID a původní client secret, ne hash; metoda client_secret_basic nebo client_secret_post. |
+| OAuth invalid_scope | Začněte pouze wiki:read. wiki:write je povoleno jen při enable_writes=true a novém souhlasu. |
+| OAuth invalid_grant | Vypršel nebo byl již použit autorizační kód/refresh token, nesouhlasí verifier nebo redirect URI. Zahajte nový autorizační tok. |
+| HTTP 503 temporarily_unavailable | Probíhá výměna tokenu; klient může opakovat po Retry-After. Při opakovaných chybách prověřte souběh a SQLite. |
+| Consent vrací 403 | Přihlaste se v autorizačním prohlížeči přes standardní DokuWiki login jako mcp_agent; admin, manager a tokenové relace jsou odmítnuty. |
+| MCP volání 500 / timeout | TLS/DNS a dostupnost původního MCP ze Synology, nativní token, Remote API skupinu, identitu core_whoAmI, kapacitu PHP-FPM a proxy. |
+| write_page_denied | Zápis není povolen nebo ID není přesně v write_pages. |
+| write_acl_denied | ACL pro uživatele mcp_agent; vytvoření vyžaduje create, změna edit. |
+| page_locked / another_write_in_progress | Probíhá editace. Nepřepisujte zámek bez ověření. |
+| revision_conflict | Dokument byl změněn. Načtěte aktuální obsah a hash/revizi, připravte nový návrh. |
+| write_not_confirmed / write_confirmation_failed | Stav je nejistý; před dalším pokusem načtěte skutečný obsah a historii. |
+
+## Kontrola serveru bez přihlašovacích údajů
+
+```sh
+BASE=https://wiki.example.invalid
+ISSUER="$BASE/lib/plugins/mcpoauth"
+
+curl -fsS "$ISSUER/oauth.php?action=metadata"
+curl -fsS "$ISSUER/oauth.php?action=resource-metadata"
+curl -fsS "$BASE/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"
+curl -fsS "$BASE/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php"
+curl -sS -i -X POST -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$ISSUER/mcp.php"
+```
+
+Metadata se očekávají s HTTP 200, anonymní MCP s HTTP 401. Není nutné přidávat do příkazů žádný tajný údaj. Zkontrolujte, že požadavek nepřesměrovává na nezabezpečené HTTP. Pokud přímé metadata fungují a well-known nikoli, řešte reverse proxy.
+
+## Bezpečnost a pravidelná údržba
+
+- Sledujte aktualizace DokuWiki, původního MCP pluginu, PHP a Composer závislostí. Po změně zopakujte CI a integrační test na stagingu.
+- Uchovávejte klíče, databázi tokenů i local.php mimo veřejné adresáře včetně webových aliasů. Zálohy těchto souborů jsou citlivé.
+- Omezte logy, velikost požadavků a souběh na reverse proxy. Nevkládejte tokeny do logů, screenshotů, issues ani chatu. Z auditních záznamů sdílejte pouze nezbytné anonymizované chyby.
+- Zatím jde o jednoho registrovaného klienta a účet wiki. Nezapínejte neomezené anonymní volání ani veřejnou dynamickou registraci.
+- Při podezření na únik původního tokenu jej zneplatněte v DokuWiki. Při změně OAuth konfigurace nespoléhejte na trvalou revokaci pouhým přepnutím zpět; podle potřeby zastavte provoz, odvolejte tokeny a rotujte klíče.
+- Při incidentu postupujte podle části Bezpečné odstavení v instalačním návodu.
+
+## Co přiložit k hlášení chyby na GitHubu
+
+Verzi pluginu, DokuWiki, PHP a DSM, typ web serveru/reverse proxy, anonymizovanou HTTP odpověď, očekávaný a skutečný výsledek, kroky reprodukce a zda problém nastává při discovery, autorizaci, token exchange nebo MCP volání. Nikdy nepřikládejte skutečný local.php, JWT, client secret, databázi tokenů, obsah neveřejné wiki ani privátní klíče.
+
+Aktuální omezení: testovaná je izolovaná DokuWiki v CI; skutečné připojení ChatGPT, provozní limity PHP-FPM na Synology a nezávislá bezpečnostní kontrola zůstávají podmínkou produkčního používání.
