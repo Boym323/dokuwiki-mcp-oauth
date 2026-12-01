@@ -8,8 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Rozpracované čtení příloh do 64 KiB v Base64 s kontrolou revize, velikosti a SHA-256; při zapnutém nativním debug logu je binární čtení blokováno. Historie vrací pouze ID, revizi, typ a změnu velikosti; odkazy pouze v rozsahu viditelném uživateli. Zápis a mazání zůstávají zakázány; klientský přenos souborů není ověřen.
+
 ### Přidáno
-- První rozpracovaná iterace správy příloh: nativní výpis a metadata pouze pro ověřovanou verzi Mort 2026-07-14c, s omezením argumentů a zachováním identity a ACL. Binární přenos i mediální zápisy zůstávají zakázány. Před nasazením nutné integrační ověření ACL a dostupnosti nativních nástrojů.
+- První rozpracovaná iterace správy příloh: nativní výpis a metadata pouze pro ověřovanou verzi Mort 2026-07-14c, s omezením argumentů a zachováním identity a ACL. Mediální zápisy zůstávají zakázány. Před nasazením nutné integrační ověření ACL a dostupnosti nativních nástrojů.
 
 ## v0.3.0 – 2026-12-01
 
