@@ -22,7 +22,7 @@ SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konf
 
 ## Dokumentace
 
-Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině podle jazyka wiki; ostatní jazyky používají angličtinu. [Podklady pro registraci v katalogu](docs/CATALOG.md) jsou připravené, registrace zatím neproběhla.
+Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině podle jazyka wiki; ostatní jazyky používají angličtinu. [Podklady pro registraci v katalogu](docs/CATALOG.cs.md) jsou připravené, registrace zatím neproběhla.
 
 | Návod | Obsah |
 |---|---|
