@@ -40,6 +40,7 @@ final class Refresh implements E\RefreshTokenEntityInterface {
 final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInterface,
     R\AccessTokenRepositoryInterface, R\AuthCodeRepositoryInterface, R\RefreshTokenRepositoryInterface {
     public readonly PDO $db;
+    public bool $refreshReplay = false;
     public function __construct(private array $cfg) {
         $this->db = new PDO('sqlite:'.$cfg['state_dir'].'/oauth.sqlite', null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -52,7 +53,8 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
     }
     private function binding(): string {
         return hash('sha256', json_encode([$this->cfg['client_id'], $this->cfg['user'],
-            $this->cfg['resource'], $this->cfg['client_secret_hash'], $this->cfg['redirect_uri']], JSON_THROW_ON_ERROR));
+            $this->cfg['resource'], $this->cfg['client_secret_hash'], $this->cfg['redirect_uri'],
+            $this->cfg['enable_writes'], $this->cfg['write_pages'], hash('sha256',$this->cfg['upstream_token'])], JSON_THROW_ON_ERROR));
     }
     private function persist(string $kind, object $entity): void {
         try {
@@ -105,5 +107,15 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
     public function getNewRefreshToken(): ?E\RefreshTokenEntityInterface {return new Refresh();}
     public function persistNewRefreshToken(E\RefreshTokenEntityInterface $a): void {$this->persist('refresh',$a);}
     public function revokeRefreshToken(string $tokenId): void {$this->revoke('refresh',$tokenId);}
-    public function isRefreshTokenRevoked(string $tokenId): bool {return $this->revoked('refresh',$tokenId);}
+    public function isRefreshTokenRevoked(string $tokenId): bool {
+        $s=$this->db->prepare("SELECT revoked FROM tokens WHERE kind='refresh' AND id=? AND expires>? AND binding=?");
+        $s->execute([$tokenId,time(),$this->binding()]);
+        $v=$s->fetchColumn();
+        if($v!==false && (int)$v===1) $this->refreshReplay=true;
+        return $v===false || (int)$v!==0;
+    }
+    public function revokeBinding(): void {
+        $s=$this->db->prepare('UPDATE tokens SET revoked=1 WHERE binding=?');
+        $s->execute([$this->binding()]);
+    }
 }
