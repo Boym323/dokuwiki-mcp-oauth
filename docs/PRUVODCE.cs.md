@@ -1,5 +1,9 @@
 # Průvodce nastavením v0.2.0 bez SSH
 
+[English](SETUP.md) | **Čeština**
+
+[Úvod](../README.cs.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+
 Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čtením. Skutečné připojení ChatGPT a konfigurace Synology nejsou dosud ověřeny.
 
 ## 1. Instalace
