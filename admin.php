@@ -208,7 +208,8 @@ class admin_plugin_mcpoauth extends AdminPlugin
         if(!$this->adminSession()) {echo '<p>'.$this->e('admin_required').'</p>';return;}
         try {UpdateLock::acquire(false,true);}
         catch(Throwable $e) {echo '<p>'.$this->e('update_busy').'</p>';return;}
-        echo '<h1><img src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/logo.svg').'" alt="" width="40" height="40" style="vertical-align:middle"> DokuWiki MCP OAuth</h1><p>'.$this->e('release').' · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth">'.$this->e('documentation').'</a></p><p>'.$this->e('intro').'</p>';
+        try {$displayVersion=Updater::version();} catch(Throwable) {$displayVersion='?';}
+        echo '<h1><img src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/logo.svg').'" alt="" width="40" height="40" style="vertical-align:middle"> DokuWiki MCP OAuth</h1><p>'.self::esc(sprintf($this->t('release'),$displayVersion)).' · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth">'.$this->e('documentation').'</a></p><p>'.$this->e('intro').'</p>';
         if($this->message!==null) echo '<p role="status">'.($this->success?'✓ ':'✗ ').self::esc($this->message).'</p>';
         try {$this->load();Setup::checkEnvironment();}
         catch(Throwable $e) {echo '<p>'.self::esc($this->error($e,'environment_failed')).'</p>';$this->updaterPanel(null);return;}
