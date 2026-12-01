@@ -21,7 +21,7 @@ $lang['portable'] = 'Přenositelné úložiště:';
 $lang['portable_help'] = 'Před nastavením zakažte ve webovém serveru veškerý HTTP přístup k datům DokuWiki včetně aliasů. Před vytvořením klíčů musí projít netajné kontrolní požadavky. Při migraci nastavte stejnou ochranu na novém hostiteli před kopírováním soukromých dat.';
 $lang['storage_check'] = 'Ověřil(a) jsem, že úložiště není přístupné přes žádné webové aliasy ani sdílené složky, PHP do něj může zapisovat a při přenositelném režimu je zakázán HTTP přístup k celému datovému adresáři.';
 $lang['generate'] = 'Vygenerovat klíče a nastavit OAuth';
-$lang['folder_help'] = 'Pokud PHP nemůže vytvořit soukromý adresář, vytvořte prázdnou složku s odpovídajícími oprávněními například v DSM File Station. Nikdy nepoužívejte veřejně dostupný adresář.';
+$lang['folder_help'] = 'Plugin vytvoří prázdné úložiště a pokusí se nastavit režim 0700. Pokud to PHP nebo ACL hostingu nedovolí, upravte pouze oprávnění vyhrazené složky nebo jejího nadřazeného adresáře. Nikdy nepoužívejte veřejně dostupné úložiště.';
 $lang['invalid_config'] = 'Existující konfigurace je neplatná nebo nedostupná. Žádné soubory nebyly přepsány. Zkontrolujte instalační návod.';
 $lang['connection'] = 'Údaje pro připojení';
 $lang['resource'] = 'URL serveru MCP';
@@ -119,3 +119,7 @@ $lang['update_no_backup'] = 'Záloha předchozího kódu není dostupná.';
 $lang['update_failed'] = 'Operace aktualizace selhala. Zkontrolujte záznamy serveru a návod obnovy.';
 $lang['update_installed'] = 'Ověřená aktualizace byla nainstalována. Obnovte stránku a zkontrolujte připojení MCP/OAuth.';
 $lang['update_rolled_back'] = 'Předchozí kód pluginu byl obnoven. Obnovte stránku a ověřte připojení.';
+
+$lang['error_storage_create'] = 'Nelze vytvořit úložiště. Ověřte právo PHP zapisovat do nadřazeného adresáře.';
+$lang['error_storage_inspect'] = 'Nelze zkontrolovat obsah úložiště. Ověřte přístup PHP.';
+$lang['error_storage_chmod'] = 'Nelze nastavit oprávnění úložiště na 0700. Ověřte vlastníka a ACL hostingu.';
