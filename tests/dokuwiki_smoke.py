@@ -97,9 +97,9 @@ def main():
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
-        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","storage-check.php"):
+        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php"):
             shutil.copy(ROOT/f,plugin/f)
-        for d in ("src","vendor"):
+        for d in ("src","vendor","lang"):
             shutil.copytree(ROOT/d,plugin/d)
         (wiki/"conf/local.php").write_text("""<?php
 $conf['title']='MCP disposable fixture';
@@ -393,6 +393,29 @@ $conf['allowdebug']=0;
                 result(tool("core_appendPage",{"page":ppage,"text":"\nAfter migration","expected_revision":info["revision"],"expected_hash":info["hash"]},token))
                 assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                 print("PASS revision-checked write survives relocated path",flush=True)
+
+                # Switch real DokuWiki locale, authenticate as admin, and inspect
+                # localized controls, error handling and unchanged protocol values.
+                local=moved/"conf/local.php"
+                with local.open("a") as f: f.write("\n$conf['lang']='cs';\n")
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                cz=status(req(admin_url),200,"Czech administration")
+                assert "Místní diagnostika".encode() in cz[2]
+                assert "Povolit omezený zápis".encode() in cz[2]
+                assert "Odvolat všechny současné tokeny".encode() in cz[2]
+                assert b"wiki:read wiki:write" in cz[2] and b"client_secret_basic" in cz[2]
+                assert b"/lib/plugins/mcpoauth/logo.svg" in cz[2]
+                status(req(BASE+"/lib/plugins/mcpoauth/logo.svg"),200,"local plugin logo")
+                error=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
+                    "callback":CALLBACK,"enable_writes":"yes","write_pages":"","change_confirm":"yes","sectok":csrf_for(cz)}),200,"Czech validation error")
+                assert "Režim zápisu vyžaduje výslovný seznam povolených stránek.".encode() in error[2]
+                with local.open("a") as f: f.write("\n$conf['lang']='de';\n")
+                fallback=status(req(admin_url),200,"English plugin fallback in German wiki")
+                assert b"Local diagnostics" in fallback[2]
+                print("PASS Czech localization and English fallback preserve settings",flush=True)
+
 
 
             finally:
