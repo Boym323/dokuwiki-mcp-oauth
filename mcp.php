@@ -54,6 +54,9 @@ try {
         try {$mediaSupported=ToolPolicy::supportsMediaRead($upstream->call('core_getWikiVersion'));}
         catch(Throwable) {error_log('mcpoauth: media version check unavailable');}
     }
+    // Native MCP debug logging contains full request and response bodies.
+    // The configured upstream is this wiki's fixed native MCP endpoint.
+    $binarySupported=$mediaSupported&&! \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging();
     $forward=['jsonrpc'=>'2.0','id'=>$id,'method'=>$method];
     if($method==='tools/call') {
         $name=$rpc->params->name;
@@ -63,6 +66,16 @@ try {
             if(!$mediaSupported || ($mediaId!=='' && cleanID($mediaId)!==$mediaId)) {
                 json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Media operation unavailable or invalid ID.']],'isError'=>true]]);
             }
+        }
+        if($name==='core_getMedia') {
+            try {
+                if(!$binarySupported) throw new WikiToolException('media_debug_logging_enabled');
+                $media=$upstream->readMedia($args);
+                $result=['content'=>[['type'=>'text','text'=>json_encode($media,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>$e->getMessage()]],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
         if($name==='core_getMediaHistory') {
             try {
@@ -101,7 +114,7 @@ try {
     $response=$upstream->rpc($forward);
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name))));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || $tool->name!=='core_getMedia')));
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
             $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
@@ -116,6 +129,9 @@ try {
             }
             if($tool->name==='core_getMediaInfo') {
                 unset($tool->inputSchema->properties->author);
+            }
+            if($tool->name==='core_getMedia') {
+                $tool->description.=' Inline Base64 JSON with revision, size and SHA-256; maximum 64 KiB of original bytes. Requires disabled native debug logging. Does not provide a downloadable client file.';
             }
             if($tool->name==='core_getMediaHistory') {
                 $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted.';
