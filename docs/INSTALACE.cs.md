@@ -1,8 +1,8 @@
 # Instalace DokuWiki MCP OAuth (Synology / DSM)
 
-[English](INSTALL.md) | **Čeština**
+**Čeština** | [English](INSTALL.md)
 
-[Úvod](../README.cs.md) · [Průvodce](PRUVODCE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+[Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
 ## 0. Stav a architektura
 
