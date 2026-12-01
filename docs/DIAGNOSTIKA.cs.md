@@ -9,7 +9,8 @@
 | Projev | Co ověřit |
 |---|---|
 | ZIP nelze nainstalovat | Zda používáte skutečný release asset s vendor/autoload.php, nikoliv GitHub Source code ZIP; správný kořen mcpoauth. |
-| Průvodce chybí nebo selže | Relace správce v prohlížeči, aktivní původní MCP, PHP moduly, zapisovatelný conf a prázdný soukromý adresář mimo webové aliasy, oprávnění 0700, open_basedir. |
+| Průvodce chybí nebo selže | Relace správce v prohlížeči, aktivní původní MCP, PHP moduly, zapisovatelný conf a prázdné chráněné úložiště nepřístupné přes webové aliasy, oprávnění 0700, open_basedir. |
+| Přenositelné úložiště selže | Ověřte úplný zákaz HTTP přístupu k data na proxy i backendu, TLS/DNS a dostupnost vlastní veřejné domény z PHP. Viz [migrace](MIGRACE.cs.md). |
 | HTTP 404 | Cestu pluginu, pravidla Web Station, přesný well-known přepis, umístění wiki v podadresáři. |
 | HTTP 500 server_error | PHP 8.4 FPM a moduly, skutečnou cestu conf/mcpoauth.path, oprávnění soukromého adresáře a klíčů, open_basedir, čitelnost vendor, PHP error log. |
 | HTTP 401 bez tokenu | Očekávaný stav. Zkontrolujte WWW-Authenticate s resource_metadata. |
