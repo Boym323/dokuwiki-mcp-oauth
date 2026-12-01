@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+// Only called by the disposable CI fixture, never packaged as a web endpoint.
+if(PHP_SAPI!=='cli'||$argc!==4) exit(2);
+$wiki=realpath($argv[1]);
+if(!$wiki||!str_contains($wiki,'mcpoauth-integration-')) exit(2);
+$action=$argv[2];$archive=$argv[3];
+define('DOKU_INC',$wiki.'/');
+define('NOSESSION',true);
+$_SERVER['HTTP_HOST']='localhost:18443';
+$_SERVER['DOCUMENT_ROOT']=$wiki;
+require DOKU_INC.'inc/init.php';
+$root=$wiki.'/lib/plugins/mcpoauth';
+require $root.'/vendor/autoload.php';
+require $root.'/src/bootstrap.php';
+require $root.'/src/Updater.php';
+use DokuWikiMcpOAuth\{UpdateLock,Updater,UpdateException};
+use function DokuWikiMcpOAuth\config;
+function check(bool $ok,string $label): void {
+    if(!$ok) throw new RuntimeException('FAIL '.$label);
+    echo 'PASS '.$label.PHP_EOL;
+}
+UpdateLock::acquire(true,true);
+$cfg=config();
+$before=[];
+foreach(['local.php','private.pem','public.pem','oauth.sqlite'] as $name) {
+    $before[$name]=hash_file('sha256',$cfg['state_dir'].'/'.$name);
+}
+$pointer=hash_file('sha256',DOKU_CONF.'mcpoauth.path');
+if($action==='install') {
+    check(Updater::version()==='0.2.3','installed version before update');
+    $zip=new ZipArchive();
+    if($zip->open($archive,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('Fixture ZIP');
+    $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS));
+    foreach($it as $file) {
+        if(!$file->isFile()) continue;
+        $rel=substr($file->getPathname(),strlen($root)+1);
+        if($rel==='manager.dat') continue;
+        $body=file_get_contents($file->getPathname());
+        if($rel==='VERSION') $body="0.2.4\n";
+        if($rel==='plugin.info.txt') $body=str_replace('v0.2.3','v0.2.4',$body);
+        $zip->addFromString('mcpoauth/'.$rel,$body);
+    }
+    $zip->close();
+    $sha=hash_file('sha256',$archive);
+    // Simulate an interrupted native copy with a new file and a modified old one.
+    try {
+        Updater::applyPackage($cfg,$archive,'0.2.4',$sha,static function()use($root):void {
+            file_put_contents($root.'/VERSION',"0.2.4\n");
+            file_put_contents($root.'/src/fault-injection.php','fixture');
+            throw new RuntimeException('synthetic installation failure');
+        });
+        throw new RuntimeException('Failure was not detected');
+    } catch(UpdateException $e) {
+        check($e->getMessage()==='update_restored','failed install automatically restores old code');
+    }
+    check(Updater::version()==='0.2.3'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
+    Updater::applyPackage($cfg,$archive,'0.2.4',$sha);
+    check(Updater::version()==='0.2.4'&&Updater::previous($cfg)==='0.2.3'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
+    try {
+        Updater::applyPackage($cfg,$archive,'0.2.4',$sha);
+        throw new RuntimeException('Same version reinstall accepted');
+    } catch(UpdateException $e) {check($e->getMessage()==='update_changed','same version update rejected');}
+} elseif($action==='rollback') {
+    check(Updater::version()==='0.2.4','updated version before rollback');
+    Updater::rollback($cfg);
+    check(Updater::version()==='0.2.3'&&!UpdateLock::pending(),'manual rollback restores previous version');
+} else exit(2);
+foreach($before as $name=>$hash) check(hash_file('sha256',$cfg['state_dir'].'/'.$name)===$hash,'OAuth state unchanged: '.$name);
+check(hash_file('sha256',DOKU_CONF.'mcpoauth.path')===$pointer,'relative config pointer unchanged');
