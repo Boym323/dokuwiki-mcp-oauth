@@ -1,8 +1,12 @@
 # DokuWiki MCP OAuth
 
-**Status: v0.1.0 preview; not yet approved for production.**
+**Status: v0.2.0 preview; not yet approved for production.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
+
+## Quick setup / Rychlé nastavení
+
+Install the release ZIP, open **Administration → MCP OAuth**, enter the public wiki URL, exact ChatGPT callback, existing non-admin MCP user and an empty private directory outside the web root. The wizard generates the OAuth client, RSA keys and encryption key and reuses or creates the native token. Copy the new client secret once. No shell is required if the web process can create/write the private directory and config pointer. See [the v0.2.0 Czech wizard guide](docs/PRUVODCE.cs.md). Existing installations are not overwritten.
 
 ## Documentation / Dokumentace
 
