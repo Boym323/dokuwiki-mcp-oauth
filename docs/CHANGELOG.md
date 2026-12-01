@@ -8,6 +8,9 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+### Přidáno
+- První rozpracovaná iterace správy příloh: nativní výpis a metadata pouze pro ověřovanou verzi Mort 2026-07-14c, s omezením argumentů a zachováním identity a ACL. Binární přenos i mediální zápisy zůstávají zakázány. Před nasazením nutné integrační ověření ACL a dostupnosti nativních nástrojů.
+
 ## v0.3.0 – 2026-12-01
 
 ### Stabilní vydání
