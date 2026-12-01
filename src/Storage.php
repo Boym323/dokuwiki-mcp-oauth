@@ -73,14 +73,34 @@ final class Storage
         fclose($f);
     }
 
+    /** Tighten permissions only on an empty directory reserved for setup.
+     * Do not change parent permissions, ownership, populated storage or symlinks. */
+    public static function prepareEmptyDirectory(string $dir): void {
+        clearstatcache(true,$dir);
+        if(is_link($dir)||(!is_dir($dir)&&!@mkdir($dir,0700))) {
+            throw new RuntimeException('Cannot create storage directory. Check PHP write access to its parent.');
+        }
+        clearstatcache(true,$dir);
+        if(is_link($dir)||realpath($dir)!==$dir) throw new RuntimeException('Portable storage must not be a symlink.');
+        $entries=@scandir($dir);
+        if($entries===false) throw new RuntimeException('Cannot inspect storage directory. Check PHP access.');
+        if(array_diff($entries,['.','..'])) throw new RuntimeException('Portable storage directory must be empty; existing files are not overwritten.');
+        $mode=fileperms($dir);
+        if($mode===false||($mode&0777)!==0700) {
+            if(!@chmod($dir,0700)) throw new RuntimeException('Cannot set storage permissions to 0700. Check PHP ownership or hosting ACL.');
+        }
+        clearstatcache(true,$dir);
+        $mode=fileperms($dir);
+        if(is_link($dir)||realpath($dir)!==$dir||$mode===false||($mode&0777)!==0700||!is_readable($dir)||!is_writable($dir)||!is_executable($dir)) {
+            throw new RuntimeException('Portable data directory must be writable and mode 0700.');
+        }
+    }
+
     /** Test non-secret files BEFORE generating/storing credentials. A separate
      * positive-control endpoint verifies this is the same live installation. */
     public static function prepare(string $base): string {
         $dir=self::directory();
-        if((!is_dir($dir)&&!@mkdir($dir,0700))||realpath($dir)!==$dir||
-            (fileperms($dir)&0077)!==0||!is_writable($dir)) throw new RuntimeException('Portable data directory must be writable and mode 0700.');
-        $entries=scandir($dir);
-        if($entries===false||array_diff($entries,['.','..'])) throw new RuntimeException('Portable storage directory must be empty; existing files are not overwritten.');
+        self::prepareEmptyDirectory($dir);
         $created=[];
         $nonce=bin2hex(random_bytes(16));
         try {
