@@ -150,8 +150,10 @@ final class Setup
                 $cfg['client_secret_hash']=password_hash($secret,PASSWORD_DEFAULT);
             } elseif($action==='save') {
                 $cfg['redirect_uri']=self::httpsUrl($callback??'');
-                foreach($pages as $page) {
-                    if(!is_string($page)||$page===''||cleanID($page)!==$page) throw new RuntimeException('Write allowlist must contain exact canonical wiki IDs.');
+                if($pages!==['*']) {
+                    foreach($pages as $page) {
+                        if(!is_string($page)||$page===''||str_contains($page,'*')||cleanID($page)!==$page) throw new RuntimeException('Write allowlist must contain exact canonical wiki IDs.');
+                    }
                 }
                 if($writes&&!$pages) throw new RuntimeException('Write mode requires an explicit page allowlist.');
                 $cfg['enable_writes']=$writes;
