@@ -8,8 +8,10 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Work-in-progress inline media reads up to 64 KiB as Base64 with revision, size and SHA-256 checks; binary reads are disabled when native debug logging is enabled. History projects only ID, revision, type and size change; references are caller-visible only. Media writes and deletion remain denied; client file transfer is not verified.
+
 ### Added
-- Initial work-in-progress media management iteration: native listing and metadata only for the checked Mort 2026-07-14c version, with restricted arguments and unchanged identity and ACL. Binary transfer and media mutations remain denied. Integration verification of ACL and native tool availability is required before deployment.
+- Initial work-in-progress media management iteration: native listing and metadata only for the checked Mort 2026-07-14c version, with restricted arguments and unchanged identity and ACL. Media mutations remain denied. Integration verification of ACL and native tool availability is required before deployment.
 
 ## v0.3.0 – 2026-12-01
 
