@@ -1,4 +1,4 @@
-# Průvodce nastavením v0.2.3 bez SSH
+# Průvodce nastavením v0.2.4 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
@@ -8,7 +8,7 @@ Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čten
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.2.3.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.2.4.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -16,7 +16,7 @@ Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čten
 
 Vyplňte veřejnou HTTPS adresu wiki, přesnou callback URL z formuláře ChatGPT, existující neadministrátorský účet (např. mcp_agent) a výchozí hodnotu úložiště @data/mcpoauth nebo absolutní cestu externího soukromého adresáře. Účet musí být členem skupiny mcp s povoleným Remote API a omezenými ACL.
 
-Přenositelné úložiště @data/mcpoauth používá datový adresář DokuWiki a vyžaduje zákaz HTTP přístupu k celé složce data. Podrobnosti a pravidla webového serveru jsou v [návodu migrace](MIGRACE.cs.md). Externí soukromý adresář musí být mimo všechny webové kořeny a aliasy. V obou případech musí být adresář prázdný, s oprávněním 0700 a zapisovatelný PHP-FPM. Plugin jej vytvoří, pokud má bezpečný existující zapisovatelný nadřazený adresář. Na Synology může být potřeba vytvořit soukromou složku přes DSM File Station a nastavit oprávnění PHP-FPM; ověřte i open_basedir. Použijte skutečné prostředí, nikoli odhadnuté cesty. Neudělujte přístup všem uživatelům ani chmod 777.
+Přenositelné úložiště @data/mcpoauth používá datový adresář DokuWiki a vyžaduje zákaz HTTP přístupu k celé složce data. Podrobnosti a pravidla webového serveru jsou v [návodu migrace](MIGRACE.cs.md). Externí soukromý adresář musí být mimo všechny webové kořeny a aliasy. V obou případech musí být adresář prázdný, s oprávněním 0700 a zapisovatelný PHP-FPM. Plugin jej vytvoří, pokud má bezpečný existující zapisovatelný nadřazený adresář, a automaticky nastaví režim 0700 i u existujícího prázdného adresáře. Nemění vlastníka ani neprázdné adresáře. Na Synology může být potřeba vytvořit soukromou složku přes DSM File Station a nastavit oprávnění PHP-FPM; ověřte i open_basedir. Použijte skutečné prostředí, nikoli odhadnuté cesty. Neudělujte přístup všem uživatelům ani chmod 777.
 
 Potvrďte kontrolu soukromého umístění a stiskněte Vygenerovat klíče a nastavit OAuth (Generate keys and configure OAuth). Průvodce vytvoří RSA 3072 klíče, náhodný Client ID a Client Secret, hash a samostatný šifrovací klíč, použije existující nativní API token vybraného účtu nebo jej vytvoří přes DokuWiki. Uloží konfiguraci do chráněného úložiště a ukazatel do conf; v přenositelném režimu jsou cesty relativní vůči datům wiki. SQLite vznikne při prvním použití. Původní konfiguraci nepřepíše.
 

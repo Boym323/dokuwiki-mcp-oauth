@@ -8,6 +8,16 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.2.4 – 2026-12-01
+
+### Opraveno
+- Průvodce sám nastaví oprávnění 0700 prázdného úložiště, i pokud již existuje s širšími právy. Po změně oprávnění znovu ověří přístup PHP. Nemění vlastníka ani oprávnění nadřazených nebo neprázdných adresářů; HTTP ochrana je nadále povinná.
+- Rozlišení chyb vytvoření, čtení a změny oprávnění adresáře v české i anglické administraci.
+
+### Ověření a omezení
+- Regresní test předem vytvořeného prázdného adresáře 0755 a zachování neprázdného adresáře. Skutečné chování DSM ACL vyžaduje ověření na hostingu.
+- Pokud ještě není OAuth nastaven, aktualizujte ověřeným ZIP přes Správce rozšíření.
+
 ### Přidáno
 - Dvojjazyčný changelog s historií všech dosavadních verzí.
 - Pravidla údržby a kontrola changelogu v CI; podklady pro poznámky k novým vydáním.

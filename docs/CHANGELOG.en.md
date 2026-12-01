@@ -8,6 +8,16 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.2.4 – 2026-12-01
+
+### Fixed
+- The setup wizard automatically sets mode 0700 on empty storage, including a pre-existing directory with broader permissions. It rechecks PHP access after changing permissions. Ownership, parent directories and nonempty directories are not modified; HTTP protection remains mandatory.
+- Distinct localized errors for directory creation, inspection and permission changes.
+
+### Verification and limitations
+- Regression tests cover a pre-existing empty 0755 directory and preservation of nonempty storage. Actual DSM ACL behavior requires hosting validation.
+- If OAuth setup is incomplete, update using the verified ZIP in Extension Manager.
+
 ### Added
 - Bilingual changelog covering all previous versions.
 - Maintenance rules and CI changelog validation; input for new release notes.

@@ -59,13 +59,8 @@ final class Setup
             throw new RuntimeException('Choose a directory below a private parent outside the web roots.');
         }
         $dir=$parent.'/'.$name;
-        if(is_link($dir)||(!is_dir($dir)&&!@mkdir($dir,0700))) throw new RuntimeException('Cannot create private directory. Use DSM File Station to grant access.');
-        clearstatcache(true,$dir);
-        if(realpath($dir)!==$dir||!self::outsideWeb($dir)||(fileperms($dir)&0077)!==0||!is_writable($dir)) {
-            throw new RuntimeException('Directory must be private (0700), writable by PHP, and outside web roots.');
-        }
-        $entries=scandir($dir);
-        if($entries===false||array_diff($entries,['.','..'])) throw new RuntimeException('Choose an empty private directory; existing data is not overwritten.');
+        Storage::prepareEmptyDirectory($dir);
+        if(!self::outsideWeb($dir)) throw new RuntimeException('Directory must be private (0700), writable by PHP, and outside web roots.');
         return $dir;
     }
 
