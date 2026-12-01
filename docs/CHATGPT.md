@@ -4,7 +4,7 @@
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Preview v0.2.6. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
+Preview v0.2.7. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
 ## 1. Obtain the callback URL
 
@@ -76,3 +76,5 @@ Do not use the same service account concurrently for writes outside the gateway.
 For wiki-wide writes, enter `*` alone in the writable page list in MCP OAuth administration, enable writes and confirm saving. MCP account ACLs remain enforced. Reauthorize ChatGPT after the change.
 
 If `invalid_origin` occurs while opening the authorization page, upgrade to at least v0.2.6. This version distinguishes OAuth navigation from MCP and retains Origin checks on MCP and token endpoints. If the error persists, identify whether it occurred while opening consent, approving it, or exchanging the token; do not share secrets.
+
+For `access_denied` after clicking Authorize in v0.2.7, report only the displayed diagnostic code (e.g. `consent_not_found`, `csrf_missing`, `request_changed`, `consent_expired`, `session_save_failed`). Do not share authorization URLs, codes, cookies or secrets. Sign in as the MCP account in the same browser and start a fresh authorization; pre-upgrade forms cannot be used. Consent lasts ten minutes; the authorization code still lasts three minutes.
