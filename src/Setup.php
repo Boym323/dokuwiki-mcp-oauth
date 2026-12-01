@@ -4,7 +4,7 @@ namespace DokuWikiMcpOAuth;
 
 use RuntimeException;
 
-/** Admin-only provisioning service. No secrets are written under the wiki/web root. */
+/** Admin-only provisioning service. Portable storage requires protected DokuWiki data. */
 final class Setup
 {
     private static function outsideWeb(string $path): bool {
@@ -92,10 +92,11 @@ final class Setup
         if(!is_writable(DOKU_CONF)) throw new RuntimeException('DokuWiki conf directory must be writable by PHP.');
         $base=self::httpsUrl($base,true);
         $callback=self::httpsUrl($callback);
-        $dir=self::privateDir($requested);
+        $portable=$requested===Storage::STATE;
         $previous=umask(0077);
         $created=[];
         try {
+            $dir=$portable?Storage::prepare($base):self::privateDir($requested);
             $native=self::nativeToken($user);
             $secret=bin2hex(random_bytes(32));
             $cfg=[
@@ -105,7 +106,7 @@ final class Setup
                 'user'=>$user,'upstream_token'=>$native,
                 'client_id'=>'chatgpt-dokuwiki-'.bin2hex(random_bytes(6)),
                 'client_secret_hash'=>password_hash($secret,PASSWORD_DEFAULT),
-                'redirect_uri'=>$callback,'state_dir'=>$dir,
+                'redirect_uri'=>$callback,'state_dir'=>$portable?Storage::STATE:$dir,
                 'encryption_key'=>bin2hex(random_bytes(32)),
                 'enable_writes'=>false,'write_pages'=>[],
             ];
@@ -117,11 +118,12 @@ final class Setup
                 self::writeNew($dir.'/'.$name,$value); $created[]=$dir.'/'.$name;
             }
             // Publish only after all private files exist. Never replace an existing pointer.
-            self::writeNew($pointer,$dir.'/local.php'."\n"); $created[]=$pointer;
+            self::writeNew($pointer,($portable?Storage::POINTER:$dir.'/local.php')."\n"); $created[]=$pointer;
             config();
             return ['client_id'=>$cfg['client_id'],'secret'=>$secret];
         } catch(\Throwable $e) {
             foreach(array_reverse($created) as $path) @unlink($path);
+            if($portable&&isset($dir)&&is_dir($dir)) { @unlink($dir.'/'.Storage::GUARD); @unlink($dir.'/.htaccess'); @rmdir($dir); }
             throw $e;
         } finally {umask($previous);}
     }
@@ -132,7 +134,8 @@ final class Setup
         $cfg=config();
         $dir=$cfg['state_dir'];
         $path=$dir.'/local.php';
-        if(realpath(trim((string)file_get_contents(DOKU_CONF.'mcpoauth.path')))!==$path||is_link($path)) {
+        $raw=trim((string)file_get_contents(DOKU_CONF.'mcpoauth.path'));
+        if(realpath(Storage::resolvePointer($raw))!==$path||is_link($path)) {
             throw new RuntimeException('Existing configuration is not managed at state_dir/local.php; retain manual administration.');
         }
         $lock=@fopen($dir.'/exchange.lock','c');
@@ -162,6 +165,7 @@ final class Setup
             // Permanently revoke old binding before changing configuration. Failure is fail-closed.
             $store->revokeBinding();
             $tmp=$dir.'/config-'.bin2hex(random_bytes(12)).'.tmp';
+            if($raw===Storage::POINTER) $cfg['state_dir']=Storage::STATE;
             self::writeNew($tmp,self::configText($cfg));
             if(!rename($tmp,$path)) throw new RuntimeException('Cannot replace private configuration.');
             if(function_exists('opcache_invalidate')) @opcache_invalidate($path,true);
