@@ -187,14 +187,32 @@ try {
                         'required'=>array_keys($properties),'additionalProperties'=>false]];
             }
         }
+        if($mutationSupported && !empty($c['media_file_hosts']) && in_array('plugin_mcpoauth_executeMediaIntent',
+            array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
+            $file=(object)['type'=>'object','properties'=>(object)[
+                'download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
+                'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
+                'required'=>['download_url','file_id'],'additionalProperties'=>false];
+            foreach(['core_uploadMediaFile','core_replaceMediaFile'] as $name) {
+                $properties=['media'=>(object)['type'=>'string'],'file'=>$file];
+                if($name==='core_replaceMediaFile') {
+                    $properties['expected_revision']=(object)['type'=>'integer','minimum'=>1];
+                    $properties['expected_sha256']=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
+                }
+                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB). '.($name==='core_uploadMediaFile'?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
+                    'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
+                        'required'=>array_keys($properties),'additionalProperties'=>false],
+                    '_meta'=>(object)['openai/fileParams'=>['file']]];
+            }
+        }
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
             $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::isMediaWrite($tool->name)?['wiki:read','wiki:media:write']:($write?['wiki:read','wiki:write']:['wiki:read'])]];
             $tool->securitySchemes=$scheme;
             if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
                 $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name),
-                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia'],true),
-                    'openWorldHint'=>false,'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)];
+                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile'],true),
+                    'openWorldHint'=>ToolPolicy::isFileWrite($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)];
             }
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
             if($tool->name==='core_listMedia') {

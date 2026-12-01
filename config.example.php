@@ -18,4 +18,6 @@ return [
     // are set via administration, and the native request guard is prepared.
     'media_write_ids' => [],
     'media_write_epoch' => '',
+    // Exact verified HTTPS attachment origins only; no wildcard. Empty disables file imports.
+    'media_file_hosts' => [],
 ];

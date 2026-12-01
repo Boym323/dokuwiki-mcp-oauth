@@ -6,6 +6,7 @@ use Psr\Http\Message\ResponseInterface;
 require_once __DIR__.'/Storage.php';
 require_once __DIR__.'/MediaGuard.php';
 require_once __DIR__.'/MediaMutation.php';
+require_once __DIR__.'/FileImport.php';
 
 function emit(ResponseInterface $response): never {
     http_response_code($response->getStatusCode());
@@ -71,6 +72,11 @@ function config(): array {
     foreach($c['media_write_ids'] as $id) {
         if(!is_string($id)||!MediaMutation::allowedId($id)||cleanID($id)!==$id) throw new \RuntimeException('Invalid media write ID');
     }
+    $c['media_file_hosts']=$c['media_file_hosts']??[];
+    if(!is_array($c['media_file_hosts'])||!array_is_list($c['media_file_hosts'])||count($c['media_file_hosts'])>10||
+        ($c['media_file_hosts']&&!$c['media_write_ids'])) throw new \RuntimeException('Invalid media file host policy');
+    foreach($c['media_file_hosts'] as $host) if(!is_string($host)||!FileImport::validHost($host))
+        throw new \RuntimeException('Invalid media file host');
     if($portable) Storage::verify($dir,substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')));
     $c['state_dir']=$dir;
     return $c;

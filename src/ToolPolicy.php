@@ -25,8 +25,9 @@ final class ToolPolicy
         return $version === 'Release 2026-07-14c "Mort"';
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
-    private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia'];
+    private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile'];
     public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true);}
+    public static function isFileWrite(string $name): bool {return in_array($name,['core_uploadMediaFile','core_replaceMediaFile'],true);}
     public static function mediaWriteTools(): array {return self::MEDIA_WRITE;}
     private const ARGUMENTS = [
         'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
@@ -39,6 +40,8 @@ final class ToolPolicy
         'core_getMedia'=>['media','rev'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
         'core_uploadMedia'=>['media','base64','sha256'],
+        'core_uploadMediaFile'=>['media','file'],
+        'core_replaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_replaceMedia'=>['media','base64','sha256','expected_revision','expected_sha256'],
         'core_deleteMedia'=>['media','expected_revision','expected_sha256'],
         'core_restoreMedia'=>['media','source_revision','source_sha256','expected_revision','expected_sha256'],
@@ -65,7 +68,7 @@ final class ToolPolicy
      * concurrent writes, filter tools/list and dispatch only this checked request.
      * This class does not authenticate tokens or execute wiki operations.
      */
-    public static function assertAllowed(mixed $request, array $scopes): void
+    public static function assertAllowed(mixed $request, array $scopes,bool $privateIntent=false): void
     {
         if (!$request instanceof stdClass || ($request->jsonrpc ?? null) !== '2.0'
             || !is_string($request->method ?? null) || self::allowedTools($scopes) === []) {
@@ -90,6 +93,7 @@ final class ToolPolicy
             $ok=match($key) {
                 'rev','first','depth','timestamp','expected_revision','source_revision','limit','offset'=>is_int($value)&&$value>=0,
                 'hash','author','isminor'=>is_bool($value),
+                'file'=>$value instanceof stdClass,
                 default=>is_string($value),
             };
             if(!$ok) throw new DomainException('Invalid tool argument');
@@ -121,10 +125,19 @@ final class ToolPolicy
             }
             if(in_array($name,['core_uploadMedia','core_replaceMedia'],true)) {
                 $b=$arguments->base64??null;
-                if(!is_string($b)||strlen($b)<4||strlen($b)>87384||!$hash($arguments->sha256??null))
+                if(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?11184812:87384)||!$hash($arguments->sha256??null))
                     throw new DomainException('Invalid media bytes or SHA-256');
             }
-            if($name!=='core_uploadMedia') {
+            if(self::isFileWrite($name)) {
+                $f=$arguments->file??null;
+                if(!$f instanceof stdClass||array_diff(array_keys(get_object_vars($f)),['download_url','file_id','mime_type','file_name'])||
+                    !is_string($f->download_url??null)||strlen($f->download_url)>8192||
+                    !is_string($f->file_id??null)||!preg_match('/^[a-zA-Z0-9_-]{1,256}$/D',$f->file_id))
+                    throw new DomainException('Invalid file input');
+                foreach(['mime_type','file_name'] as $k) if(isset($f->$k)&&(!is_string($f->$k)||strlen($f->$k)>512))
+                    throw new DomainException('Invalid file metadata');
+            }
+            if(!in_array($name,['core_uploadMedia','core_uploadMediaFile'],true)) {
                 $rev=$arguments->expected_revision??null;$expected=$arguments->expected_sha256??null;
                 if(!is_int($rev)||$rev<0||($rev===0?
                     ($name!=='core_restoreMedia'||$expected!==''):!$hash($expected)))

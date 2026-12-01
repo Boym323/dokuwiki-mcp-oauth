@@ -6,7 +6,8 @@ final class MediaMutationException extends \RuntimeException {}
 
 /** Native, revision-checked mutations with one-time private intents. */
 final class MediaMutation {
-    public const LIMIT=65536;
+    public const LIMIT=8388608;
+    private const INTENT_LIMIT=11190000;
     private const SAFE_EXT=['png','jpg','jpeg','gif','webp','pdf','zip','txt','csv','json','conf','stl'];
     public static function allowedId(string $id): bool {
         if(strlen($id)>255||str_contains($id,'..')||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) return false;
@@ -18,7 +19,7 @@ final class MediaMutation {
     private static function denied(string $code): never {throw new MediaMutationException($code);}
     private static function binding(array $c): string {
         return hash('sha256',json_encode([$c['user'],$c['client_id'],$c['resource'],$c['media_write_ids']??[],
-            $c['media_write_epoch']??'',hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
+            $c['media_write_epoch']??'',$c['media_file_hosts']??[],hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
     }
     private static function intentPath(array $c,string $nonce): string {
         if(!preg_match('/^[a-f0-9]{64}$/D',$nonce)) self::denied('invalid_media_intent');
@@ -26,6 +27,15 @@ final class MediaMutation {
     }
     public static function request(array $c,Upstream $upstream,string $name,array $args): array {
         if(!self::enabled($c)||!in_array($args['media']??null,$c['media_write_ids'],true)) self::denied('media_write_denied');
+        if(ToolPolicy::isFileWrite($name)) {
+            if(empty($c['media_file_hosts'])) self::denied('file_import_disabled');
+            $bytes=FileImport::fetch($c,$args['file']);
+            unset($args['file']);
+            $args['sha256']=hash('sha256',$bytes);
+            $args['base64']=base64_encode($bytes);
+            unset($bytes);
+            $name=$name==='core_uploadMediaFile'?'core_uploadMedia':'core_replaceMedia';
+        }
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);
         Storage::writeNew($path,json_encode(['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),
@@ -54,8 +64,8 @@ final class MediaMutation {
             \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging()) self::denied('media_write_denied');
         $path=self::intentPath($c,$nonce);
         if(!is_file($path)||is_link($path)||(fileperms($path)&0077)!==0) self::denied('invalid_media_intent');
-        $raw=@file_get_contents($path,false,null,0,131072);
-        if(!is_string($raw)||strlen($raw)>=131072) self::denied('invalid_media_intent');
+        $raw=@file_get_contents($path,false,null,0,self::INTENT_LIMIT);
+        if(!is_string($raw)||strlen($raw)>=self::INTENT_LIMIT) self::denied('invalid_media_intent');
         $i=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
         if(!is_array($i)||!is_int($i['expires']??null)||$i['expires']<time()||
             !is_string($i['binding']??null)||!hash_equals(self::binding($c),$i['binding'])||
@@ -63,7 +73,8 @@ final class MediaMutation {
             !is_array($i['arguments']??null)) self::denied('invalid_media_intent');
         $args=$i['arguments'];$name=$i['operation'];
         ToolPolicy::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
-            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write']);
+            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true);
+        if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
         if(!in_array($args['media'],$c['media_write_ids'],true)) self::denied('media_write_denied');
         try {MediaGuard::upgrade();}
         catch(\Throwable) {self::denied('media_guard_busy');}

@@ -57,6 +57,7 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
             $this->cfg['enable_writes'], $this->cfg['write_pages'], hash('sha256',$this->cfg['upstream_token'])];
         // Preserve the v0.3.0 binding only when media policy has never been enabled.
         if(!empty($this->cfg['media_write_epoch'])) $binding[]=['media',$this->cfg['media_write_epoch'],$this->cfg['media_write_ids']??[]];
+        if(!empty($this->cfg['media_file_hosts'])) $binding[]=['file_hosts',$this->cfg['media_file_hosts']];
         return hash('sha256',json_encode($binding,JSON_THROW_ON_ERROR));
     }
     private function persist(string $kind, object $entity): void {
