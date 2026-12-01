@@ -218,14 +218,27 @@ $conf['allowdebug']=0;
                 status(req(url({**q,"resource":"https://other.example.invalid/mcp"})),400,"wrong resource denied")
                 login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                 assert login[0] in (200,302,303),f"Wiki login HTTP {login[0]}"
-                status(req(url(q),origin="null"),200,"opaque-origin OAuth navigation")
-                consent=status(req(url(q),origin="https://chatgpt.com"),200,"cross-origin OAuth navigation")
-                csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
+                first=status(req(url(q),origin="null"),200,"opaque-origin OAuth navigation")
+                csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',first[2]).group(1).decode()
+                # A second form or reload must not overwrite the first pending consent.
+                second=status(req(url({**q,"ui_locales":"cs-CZ"}),origin="https://chatgpt.com"),200,"cross-origin Czech OAuth navigation")
+                assert b'<html lang="cs">' in second[2] and "Povolit".encode() in second[2]
+                csrf2=re.search(rb'name="csrf" value="([a-f0-9]+)"',second[2]).group(1).decode()
+                import html
+                action=html.unescape(re.search(rb'<form method="post" action="([^"]+)"',second[2]).group(1).decode())
+                assert urllib.parse.parse_qs(urllib.parse.urlparse(action).query)==urllib.parse.parse_qs(urllib.parse.urlparse(url({**q,"ui_locales":"cs-CZ"})).query)
                 status(req(url(q),{"csrf":csrf,"approve":"yes"},origin="https://untrusted.example.invalid"),403,"foreign-origin consent POST denied")
-                status(req(url(q),{"csrf":"invalid","approve":"yes"},origin="null"),403,"opaque-origin POST still requires CSRF")
-                consent=status(req(url(q)),200,"fresh consent")
-                csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
-                approved=status(req(url(q),{"csrf":csrf,"approve":"yes"},origin="null"),302,"opaque-origin consent with valid CSRF")
+                bad=status(req(url(q),{"csrf":"invalid","approve":"yes"},origin="null"),403,"opaque-origin POST still requires CSRF")
+                assert b"csrf_missing" in bad[2]
+                missing=status(req(url(q),{"csrf":"0"*64,"approve":"yes"}),403,"unknown consent rejected")
+                assert b"consent_not_found" in missing[2]
+                altered=status(req(url({**q,"ui_locales":"cs-CZ","state":"changed"}),{"csrf":csrf2,"approve":"yes"}),403,"changed request rejected")
+                assert b"request_changed" in altered[2]
+                replay=status(req(action,{"csrf":csrf2,"approve":"yes"}),403,"failed consent cannot be replayed")
+                assert b"consent_not_found" in replay[2]
+                approved=status(req(url(dict(reversed(list(q.items())))),{"csrf":csrf,"approve":"yes"},origin="null"),302,"opaque-origin first consent survives other forms and reordered query")
+                replay=status(req(url(q),{"csrf":csrf,"approve":"yes"}),403,"approved consent cannot be replayed")
+                assert b"consent_not_found" in replay[2]
                 callback=urllib.parse.urlparse(approved[1]["Location"])
                 assert callback.scheme+"://"+callback.netloc+callback.path==CALLBACK
                 values=urllib.parse.parse_qs(callback.query)
@@ -466,7 +479,7 @@ $conf['allowdebug']=0;
                 assert b"Check for updates" in fallback[2]
                 # Reject update actions without explicit confirmation or CSRF,
                 # without contacting the public release API.
-                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.7"}
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.8"}
                 invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
@@ -481,7 +494,7 @@ $conf['allowdebug']=0;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.2.7"),("rollback","0.2.6")]:
+                for action,expected in [("install","0.2.8"),("rollback","0.2.7")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
