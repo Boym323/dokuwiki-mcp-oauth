@@ -1,0 +1,7 @@
+base mcpoauth
+author DokuWiki MCP OAuth contributors
+email 
+date 2026-12-01
+name DokuWiki MCP OAuth (experimental)
+desc OAuth companion endpoint for the upstream MCP plugin
+url https://github.com/Boym323/dokuwiki-mcp-oauth
