@@ -16,7 +16,7 @@ require $root.'/src/bootstrap.php';
 require $root.'/src/Updater.php';
 use DokuWikiMcpOAuth\{UpdateLock,Updater,UpdateException};
 use function DokuWikiMcpOAuth\config;
-function check(bool $ok,string $label): void {
+function fixtureCheck(bool $ok,string $label): void {
     if(!$ok) throw new RuntimeException('FAIL '.$label);
     echo 'PASS '.$label.PHP_EOL;
 }
@@ -28,7 +28,7 @@ foreach(['local.php','private.pem','public.pem','oauth.sqlite'] as $name) {
 }
 $pointer=hash_file('sha256',DOKU_CONF.'mcpoauth.path');
 if($action==='install') {
-    check(Updater::version()==='0.2.3','installed version before update');
+    fixtureCheck(Updater::version()==='0.2.3','installed version before update');
     $zip=new ZipArchive();
     if($zip->open($archive,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('Fixture ZIP');
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS));
@@ -52,19 +52,19 @@ if($action==='install') {
         });
         throw new RuntimeException('Failure was not detected');
     } catch(UpdateException $e) {
-        check($e->getMessage()==='update_restored','failed install automatically restores old code');
+        fixtureCheck($e->getMessage()==='update_restored','failed install automatically restores old code');
     }
-    check(Updater::version()==='0.2.3'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
+    fixtureCheck(Updater::version()==='0.2.3'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
     Updater::applyPackage($cfg,$archive,'0.2.4',$sha);
-    check(Updater::version()==='0.2.4'&&Updater::previous($cfg)==='0.2.3'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
+    fixtureCheck(Updater::version()==='0.2.4'&&Updater::previous($cfg)==='0.2.3'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
     try {
         Updater::applyPackage($cfg,$archive,'0.2.4',$sha);
         throw new RuntimeException('Same version reinstall accepted');
-    } catch(UpdateException $e) {check($e->getMessage()==='update_changed','same version update rejected');}
+    } catch(UpdateException $e) {fixtureCheck($e->getMessage()==='update_changed','same version update rejected');}
 } elseif($action==='rollback') {
-    check(Updater::version()==='0.2.4','updated version before rollback');
+    fixtureCheck(Updater::version()==='0.2.4','updated version before rollback');
     Updater::rollback($cfg);
-    check(Updater::version()==='0.2.3'&&!UpdateLock::pending(),'manual rollback restores previous version');
+    fixtureCheck(Updater::version()==='0.2.3'&&!UpdateLock::pending(),'manual rollback restores previous version');
 } else exit(2);
-foreach($before as $name=>$hash) check(hash_file('sha256',$cfg['state_dir'].'/'.$name)===$hash,'OAuth state unchanged: '.$name);
-check(hash_file('sha256',DOKU_CONF.'mcpoauth.path')===$pointer,'relative config pointer unchanged');
+foreach($before as $name=>$hash) fixtureCheck(hash_file('sha256',$cfg['state_dir'].'/'.$name)===$hash,'OAuth state unchanged: '.$name);
+fixtureCheck(hash_file('sha256',DOKU_CONF.'mcpoauth.path')===$pointer,'relative config pointer unchanged');
