@@ -4,7 +4,7 @@
 
 **Stav: v0.2.3 – předběžná verze, zatím neschválená pro produkci.**
 
-[Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
+[Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
 Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAuth s PKCE, bez tunelu nebo dalšího serveru či kontejneru. Cílové prostředí je DokuWiki Mort a PHP 8.4. Původní plugin MCP a běžné přihlašování do wiki zůstávají zachovány.
 

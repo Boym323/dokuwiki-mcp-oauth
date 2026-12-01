@@ -11,12 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: curl, pdo_sqlite, openssl, mbstring, zip
           tools: composer:v2
           coverage: none
+      - name: Bilingual changelog
+        env:
+          CHANGELOG_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          mkdir -p build
+          python3 tests/check_changelog.py build/release-notes.md
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -44,6 +52,7 @@ jobs:
           path: |
             build/mcpoauth-candidate.zip
             build/mcpoauth-candidate.zip.sha256
+            build/release-notes.md
           if-no-files-found: error
 
   release-v023:
@@ -74,4 +83,4 @@ jobs:
           fi
           mv mcpoauth-candidate.zip mcpoauth-v0.2.3.zip
           sha256sum mcpoauth-v0.2.3.zip > mcpoauth-v0.2.3.zip.sha256
-          gh release create v0.2.3 mcpoauth-v0.2.3.zip mcpoauth-v0.2.3.zip.sha256 --target "$GITHUB_SHA" --prerelease --title "v0.2.3 — Verified updater preview" --notes "Tested against DokuWiki Mort and PHP 8.4 in CI. Installable companion plugin, including audited Composer dependencies and lock file. Automatic key generation, portable protected data storage and Czech/English administration and administrator-confirmed verified updates. Read-only by default. Not production-certified: verify real ChatGPT OAuth and Synology configuration before enabling writes. See docs/INSTALL.md."
+          gh release create v0.2.3 mcpoauth-v0.2.3.zip mcpoauth-v0.2.3.zip.sha256 --target "$GITHUB_SHA" --prerelease --title "v0.2.3 — Verified updater preview" --notes-file release-notes.md
