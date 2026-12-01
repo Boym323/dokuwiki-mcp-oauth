@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Exercise the actual DokuWiki release and upstream MCP over local HTTPS.
+All accounts, credentials and pages are disposable; nothing contacts production.
+"""
+import base64
+import contextlib
+import hashlib
+import http.client
+import http.cookiejar
+import http.server
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import signal
+import ssl
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "https://localhost:18443"
+ISSUER = BASE + "/lib/plugins/mcpoauth"
+MCP = ISSUER + "/mcp.php"
+UPSTREAM = BASE + "/lib/plugins/mcp/mcp.php"
+CALLBACK = "https://client.example.invalid/callback"
+USER = "mcp_agent"
+PASSWORD = secrets.token_hex(24)
+SECRET = secrets.token_hex(32)
+CLIENT = "fixture-chatgpt"
+
+def command(*args, **kwargs):
+    return subprocess.check_output(args, text=True, **kwargs).strip()
+
+def php_string(value):
+    return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+class Proxy(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+    def do_GET(self):
+        self.forward()
+    def do_POST(self):
+        self.forward()
+    def forward(self):
+        path = self.path
+        if path == "/.well-known/oauth-authorization-server/lib/plugins/mcpoauth":
+            path = "/lib/plugins/mcpoauth/oauth.php?action=metadata"
+        elif path == "/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php":
+            path = "/lib/plugins/mcpoauth/oauth.php?action=resource-metadata"
+        n = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(n) if n else None
+        headers = {k:v for k,v in self.headers.items()
+                   if k.lower() not in ("connection", "transfer-encoding", "host")}
+        headers.update({"Host":"localhost:18443","X-Forwarded-Proto":"https"})
+        conn = http.client.HTTPConnection("127.0.0.1",18080,timeout=60)
+        try:
+            conn.request(self.command,path,body=body,headers=headers)
+            r=conn.getresponse()
+            data=r.read()
+            self.send_response(r.status)
+            for k,v in r.getheaders():
+                if k.lower() not in ("connection","transfer-encoding","content-length","date","server"):
+                    self.send_header(k,v)
+            self.send_header("Content-Length",str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        finally:
+            conn.close()
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*_args,**_kwargs):
+        return None
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="mcpoauth-integration-") as tmp:
+        tmp=Path(tmp)
+        wiki=tmp/"wiki";wiki.mkdir()
+        state=tmp/"state";state.mkdir(mode=0o700)
+        tar=tmp/"dokuwiki.tgz"
+        subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
+            "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
+        subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
+        upstream=wiki/"lib/plugins/mcp"
+        subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
+        print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
+        plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
+        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php"):
+            shutil.copy(ROOT/f,plugin/f)
+        for d in ("src","vendor"):
+            shutil.copytree(ROOT/d,plugin/d)
+        (wiki/"conf/local.php").write_text("""<?php
+$conf['title']='MCP disposable fixture';
+$conf['useacl']=1;
+$conf['authtype']='authplain';
+$conf['superuser']='@admin';
+$conf['manager']='';
+$conf['remote']=1;
+$conf['remoteuser']='@mcp';
+$conf['baseurl']='https://localhost:18443';
+$conf['basedir']='/';
+$conf['securecookie']=0;
+$conf['allowdebug']=0;
+""")
+        pwdhash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",PASSWORD)
+        (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n")
+        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\n")
+        (wiki/"data/pages/start.txt").write_text("====== Fixture ======\n")
+        (wiki/"data/pages/nodered.txt").write_text("====== Node-RED ======\nOriginal content\n")
+        (wiki/"data/pages/secret").mkdir(exist_ok=True)
+        (wiki/"data/pages/secret/private.txt").write_text("Forbidden fixture\n")
+        native=command("php","-r",
+            'define("DOKU_INC",$argv[1]."/"); define("NOSESSION",true); $_SERVER["HTTP_HOST"]="localhost:18443"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; require DOKU_INC."inc/init.php"; echo \\dokuwiki\\JWT::fromUser("mcp_agent")->getToken();',
+            str(wiki))
+        assert len(native)>60 and native.count(".")==2,"Fixture native token generation"
+        cert=tmp/"cert.pem";certkey=tmp/"cert.key"
+        subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost",
+            "-addext","subjectAltName=DNS:localhost","-keyout",str(certkey),"-out",str(cert)],
+            check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        subprocess.run(["openssl","genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out",str(state/"private.pem")],check=True,
+                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        subprocess.run(["openssl","pkey","-in",str(state/"private.pem"),"-pubout","-out",str(state/"public.pem")],check=True)
+        for key in ("private.pem","public.pem"):
+            (state/key).chmod(0o600)
+        clienthash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",SECRET)
+        cfg={"issuer":ISSUER,"resource":MCP,"upstream":UPSTREAM,"user":USER,"upstream_token":native,
+             "client_id":CLIENT,"client_secret_hash":clienthash,"redirect_uri":CALLBACK,
+             "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
+        conf=state/"local.php"
+        conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n];\n")
+        conf.chmod(0o600)
+        (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
+        log=tmp/"php.log"
+        with log.open("w") as logf:
+            proc=subprocess.Popen(["php","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(wiki)],
+                                  env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+            server=http.server.ThreadingHTTPServer(("127.0.0.1",18443),Proxy)
+            tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,certkey)
+            server.socket=tls.wrap_socket(server.socket,server_side=True)
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                ctx=ssl.create_default_context(cafile=str(cert))
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                def req(url,data=None,token=None,origin=None):
+                    headers={}
+                    if origin is not None:headers["Origin"]=origin
+                    if token:headers["Authorization"]="Bearer "+token
+                    if isinstance(data,dict):
+                        data=urllib.parse.urlencode(data).encode()
+                        headers["Content-Type"]="application/x-www-form-urlencoded"
+                    elif isinstance(data,bytes):headers["Content-Type"]="application/json"
+                    request=urllib.request.Request(url,data,headers)
+                    try:
+                        with opener.open(request,timeout=70) as r:return r.status,r.headers,r.read()
+                    except urllib.error.HTTPError as e:return e.code,e.headers,e.read()
+                def status(result,expected,label):
+                    assert result[0]==expected,f"{label}: expected HTTP {expected}, got {result[0]}: {result[2][:250]!r}"
+                    print("PASS",label,flush=True)
+                    return result
+                def js(result):return json.loads(result[2])
+                def rpc(url,method,params=None,token=None,id=1):
+                    payload={"jsonrpc":"2.0","method":method,"params":params or {}}
+                    if id is not None:payload["id"]=id
+                    return req(url,json.dumps(payload).encode(),token)
+                def tool(name,args=None,token=None,url=MCP):
+                    r=rpc(url,"tools/call",{"name":name,"arguments":args or {}},token)
+                    assert r[0]==200,f"Tool {name} HTTP {r[0]}: {r[2][:250]!r}"
+                    return js(r)
+                def result(r):
+                    assert r["result"]["isError"] is False,f"Unexpected tool error: {r!r}"
+                    t=r["result"]["content"][0]["text"]
+                    try:return json.loads(t)
+                    except (ValueError,TypeError):return t
+                def rejected(r,label):
+                    assert "error" in r or r.get("result",{}).get("isError") is True,label
+                    print("PASS",label,flush=True)
+                for _ in range(40):
+                    try:
+                        if req(ISSUER+"/oauth.php?action=metadata")[0] in (200,500):break
+                    except Exception:time.sleep(.25)
+                meta=js(status(req(BASE+"/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"),200,"OAuth discovery"))
+                assert meta["issuer"]==ISSUER and meta["code_challenge_methods_supported"]==["S256"]
+                rm=js(status(req(BASE+"/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php"),200,"resource discovery"))
+                assert rm["resource"]==MCP
+                unauth=status(rpc(MCP,"tools/list"),401,"MCP authentication required")
+                assert "resource_metadata" in unauth[1]["WWW-Authenticate"]
+                status(req(MCP,b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}',origin="https://untrusted.example.invalid"),403,"cross-origin RPC denied")
+                assert result(tool("core_whoAmI",token=native,url=UPSTREAM))["login"]==USER
+                # A browser must have its own session, not the native API token session.
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                verifier=secrets.token_urlsafe(64)
+                challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+                q={"action":"authorize","client_id":CLIENT,"redirect_uri":CALLBACK,"response_type":"code","scope":"wiki:read wiki:write",
+                   "state":secrets.token_hex(24),"code_challenge":challenge,"code_challenge_method":"S256","resource":MCP}
+                def url(q):return ISSUER+"/oauth.php?"+urllib.parse.urlencode(q)
+                status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected")
+                status(req(url({**q,"redirect_uri":"https://other.example.invalid/"})),400,"unregistered callback rejected")
+                status(req(url(q)),403,"consent requires wiki login")
+                status(req(url({**q,"u":USER,"p":"not-a-password"})),403,"URL credentials denied")
+                status(req(url({**q,"resource":"https://other.example.invalid/mcp"})),400,"wrong resource denied")
+                login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                assert login[0] in (200,302,303),f"Wiki login HTTP {login[0]}"
+                consent=status(req(url(q)),200,"authenticated consent")
+                csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
+                status(req(url(q),{"csrf":"invalid","approve":"yes"}),403,"CSRF rejected")
+                consent=status(req(url(q)),200,"fresh consent")
+                csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
+                approved=status(req(url(q),{"csrf":csrf,"approve":"yes"}),302,"consent redirect")
+                callback=urllib.parse.urlparse(approved[1]["Location"])
+                assert callback.scheme+"://"+callback.netloc+callback.path==CALLBACK
+                values=urllib.parse.parse_qs(callback.query)
+                assert values["state"]==[q["state"]]
+                body={"grant_type":"authorization_code","client_id":CLIENT,"client_secret":SECRET,"redirect_uri":CALLBACK,
+                      "code":values["code"][0],"code_verifier":verifier,"resource":MCP}
+                status(req(meta["token_endpoint"],{**body,"resource":"https://other.example.invalid/mcp"}),400,"token exchange wrong resource denied")
+                status(req(meta["token_endpoint"],{**body,"code_verifier":"b"*64}),400,"wrong PKCE rejected")
+                tokens=js(status(req(meta["token_endpoint"],body),200,"OAuth exchange"))
+                token=tokens["access_token"]
+                status(req(meta["token_endpoint"],body),400,"authorization code reuse denied")
+                status(rpc(MCP,"tools/list",token=native),401,"native token not an OAuth token")
+                assert token!=native
+                initialized=js(status(rpc(MCP,"initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}},token),200,"MCP initialize"))
+                assert "protocolVersion" in initialized["result"]
+                status(rpc(MCP,"notifications/initialized",token=token,id=None),202,"MCP notification")
+                tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
+                names={t["name"] for t in tools}
+                assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
+                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                assert "Original content" in result(tool("core_getPage",{"page":"nodered"},token))
+                rejected(tool("core_getPage",{"page":"secret:private"},token),"wiki ACL enforced")
+                page="playground:mcpoauth_fixture"
+                args={"page":page,"text":"====== Test ======\nFirst version","expected_revision":0,"expected_hash":""}
+                result(tool("core_savePage",args,token));print("PASS create test page",flush=True)
+                info=result(tool("core_getPageInfo",{"page":page},token))
+                assert len(info["hash"])==32
+                change={"page":page,"text":"\nSecond version","expected_revision":info["revision"],"expected_hash":info["hash"]}
+                result(tool("core_appendPage",change,token));print("PASS update with revision",flush=True)
+                assert "Second version" in result(tool("core_getPage",{"page":page},token))
+                rejected(tool("core_appendPage",change,token),"stale revision rejected")
+                rejected(tool("core_savePage",{**args,"text":"\n "},token),"blank write rejected")
+                rejected(tool("core_savePage",{**args,"page":"start"},token),"unlisted page denied")
+                rejected(tool("plugin_acl_addAcl",{},token),"admin tool blocked")
+                assert result(tool("core_getPageHistory",{"page":page},token))
+                assert "error" in js(rpc(MCP,"core.savePage",args,token))
+                print("PASS direct RPC bypass denied",flush=True)
+                refreshed=js(status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":CLIENT,
+                    "client_secret":SECRET,"refresh_token":tokens["refresh_token"],"resource":MCP}),200,"OAuth refresh"))
+                status(rpc(MCP,"tools/list",token=token),401,"old access token revoked")
+                assert result(tool("core_whoAmI",token=refreshed["access_token"]))["login"]==USER
+            finally:
+                server.shutdown();server.server_close()
+                with contextlib.suppress(ProcessLookupError):os.killpg(proc.pid,signal.SIGTERM)
+                proc.wait(timeout=10)
+                # Fixture uses synthetic data only. Log tail helps diagnose CI.
+                if log.exists():print(log.read_text()[-6000:],flush=True)
+
+if __name__=="__main__":
+    main()

@@ -1,15 +1,17 @@
 # DokuWiki MCP OAuth
 
-**Status: development; not installable or production-ready.**
+**Status: staging candidate; not yet approved for production.**
+
+The companion endpoints and OAuth flow are implemented on `feature/oauth-mcp`. See [installation and ChatGPT configuration](docs/INSTALL.md). CI builds an installable ZIP only after lint, dependency audit, policy tests and the OAuth library integration tests pass. Actual DokuWiki/FPM and ChatGPT end-to-end testing remains required.
 
 Goal: connect ChatGPT directly to a DokuWiki MCP endpoint over HTTPS, using OAuth authorization code with PKCE, without a tunnel or a separate service/container. Target: DokuWiki Mort, PHP 8.4. Keep the existing upstream MCP plugin and wiki authentication functional. Prefer a companion extension over modifying upstream files, subject to integration testing.
 
 ## Design
 
-- Use a maintained PHP OAuth server library (candidate: `league/oauth2-server`), not a custom cryptographic implementation. Pin and audit dependencies.
+- Use a maintained PHP OAuth server library (`league/oauth2-server` 9.5.0), not a custom cryptographic implementation. Pin and audit dependencies.
 - Register one OAuth client manually with the exact callback URI shown by the ChatGPT configuration. No wildcard redirects, automatic public registration or anonymous access in the initial release.
 - Publish RFC 8414 authorization server and RFC 9728 protected resource metadata. Advertise the latter in the 401 Bearer challenge. Require PKCE S256 and validate client, callback, resource, audience, issuer, expiration, scopes and revocation as appropriate to the token format. Use atomically consumed one-time authorization codes and rotated refresh tokens with reuse detection.
-- Authenticate and obtain consent through an existing DokuWiki login session, enforce CSRF protection and verify remote API entitlement. Preserve user ACL for every wiki operation. Never hand a pre-existing wiki API token to the OAuth client. Confirm that DokuWiki user context and ACL enforcement remain intact before enabling writes.
+- Authenticate and obtain consent through an existing DokuWiki login session, enforce CSRF protection and verify remote API entitlement. The companion is intentionally single-user: authorization is restricted to the configured existing wiki login and each upstream operation uses the separately stored native token of that same non-admin account, checked against `core_whoAmI`. Preserve user ACL for every wiki operation. Never hand a pre-existing wiki API token to the OAuth client. Confirm that DokuWiki user context and ACL enforcement remain intact before enabling writes.
 - Keep signing keys, OAuth client secrets and token state outside the web root and repository. No tokens, wiki content, passwords or authorization headers in logs. Rate limit auth and token endpoints. Use HTTPS and fixed configured public URLs; do not trust arbitrary forwarded host headers.
 - Enforce an explicit server-side MCP tool allowlist and scopes `wiki:read` and `wiki:write`. Read-only by default. Reject direct JSON-RPC method fallbacks and batches; deny administrative methods, media writes, rename/move and deletion. Reject empty/whitespace-only page replacements. Recheck ACL and concurrent changes before writing; retain DokuWiki revisions. Filter advertised tools by scope and expose OAuth security schemes. Audit write metadata without content or secrets.
 
