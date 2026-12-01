@@ -142,7 +142,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 $writes=self::field('enable_writes')==='yes';
                 $pages=preg_split('/\R/u',self::field('write_pages'),-1,PREG_SPLIT_NO_EMPTY)?:[];
                 $pages=array_values(array_filter(array_map('trim',$pages),fn($p)=>$p!==''));
-                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages);
+                $mediaIds=preg_split('/\R/u',self::field('media_write_ids'),-1,PREG_SPLIT_NO_EMPTY)?:[];
+                $mediaIds=array_values(array_filter(array_map('trim',$mediaIds),fn($p)=>$p!==''));
+                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds);
                 $this->message=$this->t('completed');
             } else throw new RuntimeException('Unknown action.');
             $this->success=true;
@@ -247,7 +249,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         foreach(['authorize'=>$this->t('authorize'),'token'=>$this->t('token')] as $action=>$label) {
             echo '<dt>'.self::esc($label).'</dt><dd><code>'.self::esc($c['issuer'].'/oauth.php?action='.$action).'</code></dd>';
         }
-        echo '<dt>'.$this->e('scopes').'</dt><dd><code>'.($c['enable_writes']?'wiki:read wiki:write':'wiki:read').'</code></dd></dl>';
+        echo '<dt>'.$this->e('scopes').'</dt><dd><code>'.self::esc(implode(' ',\DokuWikiMcpOAuth\supportedScopes($c))).'</code></dd></dl>';
         if($this->newSecret!==null) {
             echo '<p><strong>'.$this->e('new_secret').'</strong></p><p><code id="mcpoauth-new-secret">'.self::esc($this->newSecret).'</code></p>';
         } else echo '<p>'.$this->e('secret_hidden').'</p>';
@@ -257,6 +259,8 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->input('callback',$this->t('callback'),$c['redirect_uri'],'url');
         echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
         echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
+        echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="4" cols="55">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';
+        echo '<p>'.$this->e('media_guard').' '.(\DokuWikiMcpOAuth\MediaGuard::available()?$this->e('media_guard_ready'):$this->e('media_guard_missing')).'</p>';
         echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
         $this->button('save',$this->t('save'));$this->button('rotate',$this->t('rotate'));$this->button('revoke',$this->t('revoke'));echo '</form>';
         echo '<h2>'.$this->e('diagnostics').'</h2><p>'.$this->e('storage_ok').'</p>';

@@ -106,7 +106,7 @@ def main():
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
-        for f in ("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php"):
+        for f in ("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php","action.php","remote.php"):
             shutil.copy(ROOT/f,plugin/f)
         for d in ("src","vendor","lang","docs"):
             shutil.copytree(ROOT/d,plugin/d)

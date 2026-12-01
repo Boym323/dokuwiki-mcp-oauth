@@ -25,6 +25,9 @@ final class ToolPolicy
         return $version === 'Release 2026-07-14c "Mort"';
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
+    private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia'];
+    public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true);}
+    public static function mediaWriteTools(): array {return self::MEDIA_WRITE;}
     private const ARGUMENTS = [
         'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
         'core_listPages'=>['namespace','depth','hash'], 'core_searchPages'=>['query'],
@@ -35,6 +38,10 @@ final class ToolPolicy
         'core_getMediaHistory'=>['media','first'], 'core_getMediaUsage'=>['media'],
         'core_getMedia'=>['media','rev'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
+        'core_uploadMedia'=>['media','base64','sha256'],
+        'core_replaceMedia'=>['media','base64','sha256','expected_revision','expected_sha256'],
+        'core_deleteMedia'=>['media','expected_revision','expected_sha256'],
+        'core_restoreMedia'=>['media','source_revision','source_sha256','expected_revision','expected_sha256'],
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
@@ -46,8 +53,10 @@ final class ToolPolicy
         if (!in_array('wiki:read', $scopes, true)) {
             return [];
         }
-        return in_array('wiki:write', $scopes, true)
-            ? array_merge(self::READ, self::MEDIA_READ, self::WRITE) : array_merge(self::READ, self::MEDIA_READ);
+        $tools=array_merge(self::READ,self::MEDIA_READ);
+        if(in_array('wiki:write',$scopes,true)) $tools=array_merge($tools,self::WRITE);
+        if(in_array('wiki:media:write',$scopes,true)) $tools=array_merge($tools,self::MEDIA_WRITE);
+        return $tools;
     }
 
     /**
@@ -79,7 +88,7 @@ final class ToolPolicy
         }
         foreach(get_object_vars($arguments) as $key=>$value) {
             $ok=match($key) {
-                'rev','first','depth','timestamp','expected_revision','limit','offset'=>is_int($value)&&$value>=0,
+                'rev','first','depth','timestamp','expected_revision','source_revision','limit','offset'=>is_int($value)&&$value>=0,
                 'hash','author','isminor'=>is_bool($value),
                 default=>is_string($value),
             };
@@ -102,6 +111,28 @@ final class ToolPolicy
                 ($name === 'core_getMediaHistory' && isset($arguments->first) && $arguments->first>10000)) {
                 throw new DomainException('Invalid media argument');
             }
+        }
+        if (self::isMediaWrite($name)) {
+            $id=$arguments->media??null;
+            $hash=static fn($value):bool=>is_string($value)&&preg_match('/^[a-f0-9]{64}$/D',$value)===1;
+            if(!is_string($id)||strlen($id)>255||
+                !preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) {
+                throw new DomainException('Invalid writable media ID');
+            }
+            if(in_array($name,['core_uploadMedia','core_replaceMedia'],true)) {
+                $b=$arguments->base64??null;
+                if(!is_string($b)||strlen($b)<4||strlen($b)>87384||!$hash($arguments->sha256??null))
+                    throw new DomainException('Invalid media bytes or SHA-256');
+            }
+            if($name!=='core_uploadMedia') {
+                $rev=$arguments->expected_revision??null;$expected=$arguments->expected_sha256??null;
+                if(!is_int($rev)||$rev<0||($rev===0?
+                    ($name!=='core_restoreMedia'||$expected!==''):!$hash($expected)))
+                    throw new DomainException('Invalid expected media revision or SHA-256');
+            }
+            if($name==='core_restoreMedia'&&(!is_int($arguments->source_revision??null)||
+                $arguments->source_revision<=0||!$hash($arguments->source_sha256??null)))
+                throw new DomainException('Invalid historical media revision or SHA-256');
         }
         if (in_array($name, self::WRITE, true)) {
             $page = $arguments->page ?? null;
