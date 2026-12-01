@@ -1,0 +1,77 @@
+# Přehled změn – DokuWiki MCP OAuth
+
+**Čeština** | [English](CHANGELOG.en.md)
+
+[Úvod](../README.md) · [Vydání na GitHubu](https://github.com/Boym323/dokuwiki-mcp-oauth/releases)
+
+Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají semantickému verzování. Data níže označují sloučení příslušného kódu do hlavní větve; sama o sobě nepotvrzují dostupnost instalačního ZIP. Všechna dosavadní vydání jsou předběžná. Úspěšné CI nenahrazuje ověření skutečného ChatGPT klienta, hostingu a nezávislou bezpečnostní kontrolu.
+
+## Nevydáno
+
+### Přidáno
+- Dvojjazyčný changelog s historií všech dosavadních verzí.
+- Pravidla údržby a kontrola changelogu v CI; podklady pro poznámky k novým vydáním.
+
+## v0.2.3 – 2026-12-01
+
+### Přidáno
+- Kontrola a instalace aktualizací z administrace MCP OAuth, s porovnáváním semantických verzí, zobrazením změn a výslovným potvrzením správce.
+- Kontrola SHA-256, velikosti a struktury ZIP; pevný zdroj GitHub Releases.
+- Záloha kódu v chráněném úložišti, obnova při chybě kopírování a ruční návrat k předchozí verzi.
+- Zámek požadavků a příznak nedokončené aktualizace; český a anglický návod k obnově.
+
+### Ověření a omezení
+- CI č. 147: nativní instalátor DokuWiki Mort, simulované selhání, aktualizace na testovací 0.2.4 a návrat; konfigurace, klíče, SQLite a existující OAuth přístup zůstaly zachovány.
+- První instalace aktualizátoru je ruční. Další aktualizace vyžadují PHP Zip a funkční chráněné úložiště. SHA-256 ze stejného vydání není nezávislý podpis. Při pádu PHP může být nutná ruční obnova kódu; data OAuth se nevracejí.
+- [PR #5](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/5) · [CI č. 147](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46664744007)
+
+## v0.2.2 – 2026-12-01
+
+### Přidáno
+- České a anglické administrační rozhraní včetně známých validačních chyb; anglická varianta pro ostatní jazyky.
+- Vlastní SVG logo a podklady pro registraci v katalogu DokuWiki.
+
+### Změněno
+- Název, autor a popis pluginu; dokumentace aktualizovaná pro nové rozhraní.
+
+### Ověření a omezení
+- CI č. 114: česká administrace, překlady chyb, anglická náhradní varianta a původní OAuth a migrační testy.
+- Veřejná registrace v katalogu nebyla provedena. Při kontrole historie nebyl tag v0.2.2 dostupný; záznam vychází ze sloučeného PR, nikoli z ověřeného release balíčku.
+- [PR #4](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/4) · [CI č. 114](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46660223986)
+
+## v0.2.1 – 2026-12-01
+
+### Přidáno
+- Přenositelné úložiště `@data/mcpoauth` s relativním konfiguračním ukazatelem.
+- Netajné kontrolní požadavky před vytvořením klíčů a průběžná kontrola ochrany úložiště.
+- Dvojjazyčný postup migrace při zachování veřejné URL; kompatibilita s externím úložištěm z v0.2.0.
+
+### Ověření a omezení
+- CI č. 86: přesun testovací wiki na jinou absolutní cestu, zachování OAuth tokenu, jeho obnova a revizně kontrolovaný zápis.
+- Při úložišti uvnitř datové složky je nutné zakázat veškerý HTTP přístup na proxy i backendu. Kontroly pluginu nenahrazují ochranu všech aliasů webovým serverem.
+- [PR #3](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/3) · [CI č. 86](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46658316227)
+
+## v0.2.0 – 2026-12-01
+
+### Přidáno
+- Průvodce v administraci DokuWiki s automatickým generováním RSA klíčů, OAuth klienta, tajného a šifrovacího klíče a získáním nativního tokenu.
+- Jednorázové zobrazení tajného klíče, jeho výměna, odvolání současných tokenů a lokální diagnostika.
+- Nastavení omezeného zápisu a seznamu povolených stránek přes administraci.
+
+### Ověření a omezení
+- CI č. 42: přístup správce, CSRF, soukromé úložiště, zachování existující konfigurace a revokace.
+- Ruční generování klíčů již není nutné při funkčních oprávněních PHP. Původní postup používá externí soukromý adresář.
+- [PR #2](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/2) · [CI č. 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534)
+
+## v0.1.0 – 2026-12-01
+
+### Přidáno
+- První samostatný doplněk pro přímé HTTPS/OAuth připojení k původnímu MCP pluginu bez tunelu.
+- OAuth autorizační kód s PKCE S256, metadata autorizačního serveru a chráněného zdroje, souhlas účtem DokuWiki a SQLite stav tokenů.
+- Čtení ve výchozím režimu, volitelný zápis do povolených stránek s kontrolou ACL, revize a hashe; blokování mazání a administrativních operací.
+- Ruční konfigurace, instalační návod, testy a sestavení ZIP s Composer závislostmi.
+
+### Ověření a omezení
+- CI č. 25: OAuth, bezpečnostní regrese a integrace DokuWiki Mort.
+- Předběžná verze, ruční tvorba klíčů a konfigurace. Reálné připojení ChatGPT nebylo ověřeno.
+- [PR #1](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/1) · [CI č. 25](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46649110742)
