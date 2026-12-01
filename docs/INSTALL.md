@@ -6,7 +6,7 @@
 
 ## 0. Status and architecture
 
-v0.2.5 is a prerelease. PHP 8.4 and integration tests against DokuWiki Mort passed in CI; actual Synology deployment and ChatGPT OAuth sessions have not yet been verified. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validation.
+v0.2.6 is a prerelease. PHP 8.4 and integration tests against DokuWiki Mort passed in CI; actual Synology deployment and ChatGPT OAuth sessions have not yet been verified. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validation.
 
 ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → existing mcp plugin → DokuWiki ACL.
 
@@ -41,16 +41,16 @@ Set PHP to the verified absolute executable path. Do not deploy a publicly acces
 ## 2. Install the extension
 
 1. Open [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
-2. Locate v0.2.5 and mcpoauth-v0.2.5.zip plus mcpoauth-v0.2.5.zip.sha256. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
+2. Locate v0.2.6 and mcpoauth-v0.2.6.zip plus mcpoauth-v0.2.6.zip.sha256. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
 3. Download both files and verify SHA-256 using shasum -a 256 -c on macOS or sha256sum -c on Linux.
 4. In DokuWiki → Administration → Extension Manager → Manual Install, upload the verified ZIP. Alternatively use the release asset URL if supported. Check lib/plugins/mcpoauth/plugin.info.txt and lib/plugins/mcpoauth/vendor/autoload.php exist.
 5. Keep the original mcp plugin installed and working.
 
 Expected asset URL (use only if listed in the actual release):
 
-https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.5/mcpoauth-v0.2.5.zip
+https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.6/mcpoauth-v0.2.6.zip
 
-**Recommended:** use the [v0.2.5 browser setup wizard](SETUP.md) to generate keys and configure OAuth. Default portable storage `@data/mcpoauth` requires [data-directory protection and migration precautions](MIGRATION.md). Skip section 3 if the wizard succeeds, then continue with reverse proxy and connectivity checks.
+**Recommended:** use the [v0.2.6 browser setup wizard](SETUP.md) to generate keys and configure OAuth. Default portable storage `@data/mcpoauth` requires [data-directory protection and migration precautions](MIGRATION.md). Skip section 3 if the wizard succeeds, then continue with reverse proxy and connectivity checks.
 
 ## 3. Alternative: manual private configuration
 

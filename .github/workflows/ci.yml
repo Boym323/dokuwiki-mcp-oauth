@@ -55,7 +55,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v025:
+  release-v026:
     # Publish only the validated initial prerelease, never from a PR or fork.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
@@ -63,7 +63,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.2.5
+      group: mcpoauth-v0.2.6
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -77,10 +77,10 @@ jobs:
         run: |
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          if gh release view v0.2.5 >/dev/null 2>&1; then
-            echo "v0.2.5 already exists; refusing to replace published assets."
+          if gh release view v0.2.6 >/dev/null 2>&1; then
+            echo "v0.2.6 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.2.5.zip
-          sha256sum mcpoauth-v0.2.5.zip > mcpoauth-v0.2.5.zip.sha256
-          gh release create v0.2.5 mcpoauth-v0.2.5.zip mcpoauth-v0.2.5.zip.sha256 --target "$GITHUB_SHA" --prerelease --title "v0.2.5 — Wiki-wide ACL-controlled writes preview" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.2.6.zip
+          sha256sum mcpoauth-v0.2.6.zip > mcpoauth-v0.2.6.zip.sha256
+          gh release create v0.2.6 mcpoauth-v0.2.6.zip mcpoauth-v0.2.6.zip.sha256 --target "$GITHUB_SHA" --prerelease --title "v0.2.6 — Browser OAuth origin compatibility preview" --notes-file release-notes.md

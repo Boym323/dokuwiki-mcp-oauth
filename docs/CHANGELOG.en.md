@@ -8,6 +8,15 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.2.6 – 2026-12-01
+
+### Fixed
+- OAuth GET navigation no longer uses the MCP-specific Origin restriction. Consent with an opaque `null` Origin still requires a valid session and request-bound one-time CSRF token. Explicit foreign origins on consent POST remain rejected.
+- Host, PKCE, callback, resource and scope checks remain intact. Origin checks for MCP and the token endpoint are unchanged; no CORS grant is added.
+
+### Verification and limitations
+- Integration coverage simulates ChatGPT navigation, opaque origins, rejection of foreign POST and invalid CSRF. Actual ChatGPT connectivity must be verified on the deployment.
+
 ## v0.2.5 – 2026-12-01
 
 ### Added
