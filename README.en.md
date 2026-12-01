@@ -4,7 +4,7 @@
 
 **Status: v0.2.3 preview — not yet approved for production.**
 
-[Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
+[Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
 The extension connects ChatGPT directly to DokuWiki over HTTPS and OAuth with PKCE, without a tunnel or an additional server or container. Target environment: DokuWiki Mort and PHP 8.4. The original MCP plugin and normal wiki authentication are preserved.
 
