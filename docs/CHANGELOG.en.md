@@ -8,6 +8,15 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.2.5 – 2026-12-01
+
+### Added
+- A standalone `*` in the page allowlist explicitly enables wiki-wide writes subject to the MCP account's ACL. An empty list or a mixture of wildcard and page IDs is not accepted when writes are enabled.
+- Identity, ACL, revision, hash and lock checks remain in force; deletion and administrative tools remain blocked. Configuration changes revoke existing OAuth tokens.
+
+### Verification and limitations
+- Integration coverage checks page creation outside the former allowlist and rejection of writes to an ACL-denied namespace. Actual ChatGPT connectivity requires separate validation.
+
 ## v0.2.4 – 2026-12-01
 
 ### Fixed
