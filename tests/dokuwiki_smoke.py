@@ -149,8 +149,9 @@ $conf['allowdebug']=0;
                 ctx=ssl.create_default_context(cafile=str(cert))
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-                def req(url,data=None,token=None):
+                def req(url,data=None,token=None,origin=None):
                     headers={}
+                    if origin is not None:headers["Origin"]=origin
                     if token:headers["Authorization"]="Bearer "+token
                     if isinstance(data,dict):
                         data=urllib.parse.urlencode(data).encode()
@@ -191,6 +192,7 @@ $conf['allowdebug']=0;
                 assert rm["resource"]==MCP
                 unauth=status(rpc(MCP,"tools/list"),401,"MCP authentication required")
                 assert "resource_metadata" in unauth[1]["WWW-Authenticate"]
+                status(req(MCP,b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}',origin="https://untrusted.example.invalid"),403,"cross-origin RPC denied")
                 assert result(tool("core_whoAmI",token=native,url=UPSTREAM))["login"]==USER
                 # A browser must have its own session, not the native API token session.
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
@@ -203,6 +205,8 @@ $conf['allowdebug']=0;
                 status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected")
                 status(req(url({**q,"redirect_uri":"https://other.example.invalid/"})),400,"unregistered callback rejected")
                 status(req(url(q)),403,"consent requires wiki login")
+                status(req(url({**q,"u":USER,"p":"not-a-password"})),403,"URL credentials denied")
+                status(req(url({**q,"resource":"https://other.example.invalid/mcp"})),400,"wrong resource denied")
                 login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                 assert login[0] in (200,302,303),f"Wiki login HTTP {login[0]}"
                 consent=status(req(url(q)),200,"authenticated consent")
@@ -217,9 +221,12 @@ $conf['allowdebug']=0;
                 assert values["state"]==[q["state"]]
                 body={"grant_type":"authorization_code","client_id":CLIENT,"client_secret":SECRET,"redirect_uri":CALLBACK,
                       "code":values["code"][0],"code_verifier":verifier,"resource":MCP}
+                status(req(meta["token_endpoint"],{**body,"resource":"https://other.example.invalid/mcp"}),400,"token exchange wrong resource denied")
                 status(req(meta["token_endpoint"],{**body,"code_verifier":"b"*64}),400,"wrong PKCE rejected")
                 tokens=js(status(req(meta["token_endpoint"],body),200,"OAuth exchange"))
                 token=tokens["access_token"]
+                status(req(meta["token_endpoint"],body),400,"authorization code reuse denied")
+                status(rpc(MCP,"tools/list",token=native),401,"native token not an OAuth token")
                 assert token!=native
                 initialized=js(status(rpc(MCP,"initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}},token),200,"MCP initialize"))
                 assert "protocolVersion" in initialized["result"]
@@ -243,6 +250,8 @@ $conf['allowdebug']=0;
                 rejected(tool("core_savePage",{**args,"page":"start"},token),"unlisted page denied")
                 rejected(tool("plugin_acl_addAcl",{},token),"admin tool blocked")
                 assert result(tool("core_getPageHistory",{"page":page},token))
+                assert "error" in js(rpc(MCP,"core.savePage",args,token))
+                print("PASS direct RPC bypass denied",flush=True)
                 refreshed=js(status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":CLIENT,
                     "client_secret":SECRET,"refresh_token":tokens["refresh_token"],"resource":MCP}),200,"OAuth refresh"))
                 status(rpc(MCP,"tools/list",token=token),401,"old access token revoked")
