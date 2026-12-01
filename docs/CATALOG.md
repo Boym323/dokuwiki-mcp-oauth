@@ -26,7 +26,7 @@ type       : admin
 lastupdate : 2026-12-01
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
-downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.6/mcpoauth-v0.2.6.zip
+downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.7/mcpoauth-v0.2.7.zip
 sourcerepo : https://github.com/Boym323/dokuwiki-mcp-oauth
 bugtracker : https://github.com/Boym323/dokuwiki-mcp-oauth/issues
 ----
