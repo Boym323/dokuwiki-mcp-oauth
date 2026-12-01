@@ -15,6 +15,15 @@ final class ToolPolicy
         'core_getPageInfo', 'core_getPageHistory', 'core_getPageLinks',
         'core_getRecentPageChanges',
     ];
+    // Only metadata operations; binary transfers and all media mutations remain denied.
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo'];
+    public static function isMediaRead(string $name): bool {
+        return in_array($name, self::MEDIA_READ, true);
+    }
+    public static function supportsMediaRead(mixed $version): bool {
+        // Mort c is the first baseline independently inspected for namespace media ACL.
+        return $version === 'Release 2026-07-14c "Mort"';
+    }
     private const WRITE = ['core_savePage', 'core_appendPage'];
     private const ARGUMENTS = [
         'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
@@ -22,6 +31,7 @@ final class ToolPolicy
         'core_getPage'=>['page','rev'], 'core_getPageInfo'=>['page','rev','author','hash'],
         'core_getPageHistory'=>['page','first'], 'core_getPageLinks'=>['page'],
         'core_getRecentPageChanges'=>['timestamp'],
+        'core_listMedia'=>['namespace','depth'], 'core_getMediaInfo'=>['media','rev','hash'],
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
@@ -34,7 +44,7 @@ final class ToolPolicy
             return [];
         }
         return in_array('wiki:write', $scopes, true)
-            ? array_merge(self::READ, self::WRITE) : self::READ;
+            ? array_merge(self::READ, self::MEDIA_READ, self::WRITE) : array_merge(self::READ, self::MEDIA_READ);
     }
 
     /**
@@ -71,6 +81,18 @@ final class ToolPolicy
                 default=>is_string($value),
             };
             if(!$ok) throw new DomainException('Invalid tool argument');
+        }
+        if (self::isMediaRead($name)) {
+            // Conservative ASCII IDs for the first iteration; no path traversal,
+            // wildcard ACL probes, regex patterns, URL encoding or ambiguous IDs.
+            $id = $name === 'core_listMedia' ? ($arguments->namespace ?? '') : ($arguments->media ?? '');
+            if (!is_string($id) || strlen($id)>255 ||
+                ($id !== '' && !preg_match('/^[a-z0-9_][a-z0-9_.-]*(?::[a-z0-9_][a-z0-9_.-]*)*$/D', $id)) ||
+                str_contains($id, '..') ||
+                ($name === 'core_getMediaInfo' && $id === '') ||
+                ($name === 'core_listMedia' && isset($arguments->depth) && ($arguments->depth<1 || $arguments->depth>3))) {
+                throw new DomainException('Invalid media argument');
+            }
         }
         if (in_array($name, self::WRITE, true)) {
             $page = $arguments->page ?? null;
