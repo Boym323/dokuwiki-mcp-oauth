@@ -330,10 +330,23 @@ $conf['allowdebug']=0;
                 assert not (wiki/"conf/mcpoauth.path").exists()
                 print("PASS exposed portable data rejected before credentials",flush=True)
                 Proxy.deny_data=True
+                portable.mkdir(exist_ok=True)
+                portable.chmod(0o755)
+                sentinel=portable/"existing.txt"
+                sentinel.write_text("do not modify")
+                page=status(req(admin_url),200,"nonempty portable setup form")
+                req(admin_url,{**payload,"sectok":csrf_for(page)})
+                assert sentinel.read_text()=="do not modify"
+                assert portable.stat().st_mode&0o777==0o755
+                assert not (wiki/"conf/mcpoauth.path").exists()
+                sentinel.unlink()
+                print("PASS nonempty storage and permissions preserved",flush=True)
                 page=status(req(admin_url),200,"protected portable setup form")
                 created=status(req(admin_url,{**payload,"sectok":csrf_for(page)}),200,"portable automatic setup")
                 m=re.search(rb'id="mcpoauth-new-secret">([a-f0-9]{64})</code>',created[2])
                 assert m,"Portable secret absent"
+                assert portable.stat().st_mode&0o777==0o700
+                print("PASS existing empty 0755 storage automatically secured to 0700",flush=True)
                 ps=m.group(1).decode()
                 pcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(portable/"local.php")))
                 assert pcfg["state_dir"]=="@data/mcpoauth"
@@ -436,7 +449,7 @@ $conf['allowdebug']=0;
                 assert b"Check for updates" in fallback[2]
                 # Reject update actions without explicit confirmation or CSRF,
                 # without contacting the public release API.
-                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.4"}
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.5"}
                 invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
@@ -451,7 +464,7 @@ $conf['allowdebug']=0;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.2.4"),("rollback","0.2.3")]:
+                for action,expected in [("install","0.2.5"),("rollback","0.2.4")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
