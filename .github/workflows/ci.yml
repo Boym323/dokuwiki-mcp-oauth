@@ -31,7 +31,7 @@ jobs:
       - name: Candidate package
         run: |
           mkdir -p build/mcpoauth
-          cp -a plugin.info.txt README.md composer.json composer.lock config.example.php oauth.php mcp.php src vendor build/mcpoauth/
+          cp -a plugin.info.txt README.md composer.json composer.lock config.example.php oauth.php mcp.php src docs vendor build/mcpoauth/
           (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
           (cd build && sha256sum mcpoauth-candidate.zip > mcpoauth-candidate.zip.sha256)
       - uses: actions/upload-artifact@v4
