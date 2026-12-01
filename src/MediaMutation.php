@@ -39,7 +39,7 @@ final class MediaMutation {
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);
         Storage::writeNew($path,json_encode(['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),
-            'expires'=>time()+90],JSON_THROW_ON_ERROR));
+            'expires'=>time()+90],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
         try {
             $r=$upstream->call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$nonce]);
             if(!is_array($r)||!is_bool($r['ok']??null)) self::denied('media_operation_unconfirmed');
@@ -78,7 +78,14 @@ final class MediaMutation {
         if(!in_array($args['media'],$c['media_write_ids'],true)) self::denied('media_write_denied');
         try {MediaGuard::upgrade();}
         catch(\Throwable) {self::denied('media_guard_busy');}
-        // Upgrade is not atomic; validate and consume intent only after exclusive lock.
+        // Upgrade is not atomic; re-check current policy, native identity and ACL
+        // after acquiring the exclusive guard. Another native request could have
+        // changed them during the shared-to-exclusive conversion.
+        $fresh=config();
+        if(!self::enabled($fresh)||!hash_equals(self::binding($fresh),self::binding($c))) self::denied('media_write_denied');
+        self::refreshNativeIdentity($fresh);
+        $c=$fresh;
+        // Validate and consume intent only after exclusive lock.
         clearstatcache(true,$path);
         if(!is_file($path)||is_link($path)||@file_get_contents($path)!==$raw||
             $i['expires']<time()||!@unlink($path)) self::denied('invalid_media_intent');
@@ -92,6 +99,21 @@ final class MediaMutation {
         }
         require_once DOKU_INC.'inc/media.php';
         return self::apply($c,$name,$args);
+    }
+    private static function refreshNativeIdentity(array $c): void {
+        global $auth,$AUTH_ACL,$USERINFO,$INPUT,$conf;
+        if(empty($conf['useacl'])||!$auth||$INPUT->server->str('REMOTE_USER')!==$c['user'])
+            self::denied('media_identity_changed');
+        try {
+            $jwt=\dokuwiki\JWT::validate($c['upstream_token']);
+            if($jwt->getUser()!==$c['user']) self::denied('media_identity_changed');
+        } catch(\Throwable) {self::denied('media_identity_changed');}
+        $fresh=$auth->getUserData($c['user']);
+        if(!is_array($fresh)||!in_array('mcp',(array)($fresh['grps']??[]),true)||
+            auth_isadmin($c['user'],$fresh['grps'],true)||auth_ismanager($c['user'],$fresh['grps'],false,true))
+            self::denied('media_identity_changed');
+        $USERINFO=$fresh;
+        $AUTH_ACL=auth_loadACL();
     }
     private static function safePath(string $file,string $root): void {
         $root=rtrim($root,'/');
@@ -116,12 +138,14 @@ final class MediaMutation {
         return ['revision'=>$rev,'size'=>$size,'sha256'=>$hash];
     }
     /** Return revision digest without sending file bytes through native MCP. */
-    public static function digest(string $id,int $rev): array {
+    public static function digest(string $id,int $rev,array $c): array {
         global $conf;
         if(!ToolPolicy::supportsMediaRead(getVersion())||!self::allowedId($id)||cleanID($id)!==$id||
             auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||$rev<0)
             self::denied('media_read_denied');
         try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
+        self::refreshNativeIdentity($c);
+        if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ) self::denied('media_read_denied');
         $file=mediaFN($id);
         self::safePath($file,$conf['mediadir']);
         clearstatcache(true,$file);

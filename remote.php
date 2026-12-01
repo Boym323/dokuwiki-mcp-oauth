@@ -48,7 +48,7 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
             if(empty($conf['useacl'])||$INPUT->server->str('REMOTE_USER')!==$c['user']||
                 !in_array('mcp',(array)($USERINFO['grps']??[]),true)||auth_isadmin()||auth_ismanager())
                 return ['ok'=>false,'error'=>'media_read_denied'];
-            return MediaMutation::digest($media,$rev);
+            return MediaMutation::digest($media,$rev,$c);
         } catch(\DokuWikiMcpOAuth\MediaMutationException $e) {
             return ['ok'=>false,'error'=>$e->getMessage()];
         } catch(\Throwable) {return ['ok'=>false,'error'=>'media_read_failed'];}

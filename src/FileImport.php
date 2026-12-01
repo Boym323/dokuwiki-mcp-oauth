@@ -18,7 +18,11 @@ final class FileImport {
         return $host;
     }
     public static function publicIPv4(string $ip): bool {
-        return filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_GLOBAL_RANGE)!==false;
+        if(filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_GLOBAL_RANGE)===false) return false;
+        // PHP global-range filters are version-dependent; explicitly exclude
+        // multicast/reserved class D/E and other non-unicast edge ranges.
+        $octets=explode('.',$ip);
+        return (int)$octets[0]>0 && (int)$octets[0]<224;
     }
     public static function fetch(array $c,\stdClass $file): string {
         $url=$file->download_url;
