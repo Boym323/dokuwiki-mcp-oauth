@@ -2,15 +2,17 @@
 
 **Čeština** | [English](README.en.md)
 
-**Stav: v0.2.1 – předběžná verze, zatím neschválená pro produkci.**
+**Stav: v0.2.2 – předběžná verze, zatím neschválená pro produkci.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
 
 Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAuth s PKCE, bez tunelu nebo dalšího serveru či kontejneru. Cílové prostředí je DokuWiki Mort a PHP 8.4. Původní plugin MCP a běžné přihlašování do wiki zůstávají zachovány.
 
+![Logo MCP OAuth](logo.svg)
+
 ## Rychlé nastavení
 
-1. Nainstalujte ZIP z vydání v0.2.1 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
+1. Nainstalujte ZIP z vydání v0.2.2 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
 2. Otevřete Administrace → MCP OAuth.
 3. Zadejte veřejnou HTTPS adresu wiki, přesnou URL zpětného volání z ChatGPT, existující neadministrátorský účet MCP a přenositelné úložiště @data/mcpoauth (nebo externí soukromý adresář).
 4. Průvodce vytvoří OAuth klienta, RSA a šifrovací klíče a získá nebo vytvoří nativní token. Tajný klíč klienta bezpečně uložte při jeho jednorázovém zobrazení.
@@ -20,9 +22,11 @@ SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konf
 
 ## Dokumentace
 
+Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině podle jazyka wiki; ostatní jazyky používají angličtinu. [Podklady pro registraci v katalogu](docs/CATALOG.md) jsou připravené, registrace zatím neproběhla.
+
 | Návod | Obsah |
 |---|---|
-| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.1 |
+| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.2 |
 | [Instalace na Synology](docs/INSTALACE.cs.md) | Předpoklady, alternativní ruční konfigurace, reverse proxy, kontroly a odstavení |
 | [Připojení ChatGPT](docs/CHATGPT.cs.md) | OAuth formulář, autorizace, test čtení a zápisu |
 | [Přenositelné úložiště a migrace](docs/MIGRACE.cs.md) | Přesun na jiný hosting při zachování domény |
