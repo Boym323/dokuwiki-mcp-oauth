@@ -1,10 +1,12 @@
 # Instalace DokuWiki MCP OAuth (Synology / DSM)
 
-[English installation guide](INSTALL.md) · [Konfigurace ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+[English](INSTALL.md) | **Čeština**
+
+[Úvod](../README.cs.md) · [Průvodce](PRUVODCE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
 ## 0. Stav a architektura
 
-Verze v0.1.0 je předběžná (pre-release). PHP 8.4 a integrační testy s DokuWiki Mort prošly v CI, skutečná instalace Synology a OAuth relace ChatGPT zatím nejsou ověřené. Začněte na izolované kopii wiki bez citlivých dat. Nezapínejte produkční zápisy před ověřením.
+Verze v0.2.0 je předběžná (pre-release). PHP 8.4 a integrační testy s DokuWiki Mort prošly v CI, skutečná instalace Synology a OAuth relace ChatGPT zatím nejsou ověřené. Začněte na izolované kopii wiki bez citlivých dat. Nezapínejte produkční zápisy před ověřením.
 
 ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → stávající plugin mcp → DokuWiki ACL.
 
@@ -15,7 +17,7 @@ Není potřeba tunel, další Docker ani LXC. Původní plugin mcp a běžné p�
 - DokuWiki Mort 2026-07-14c; stávající MCP plugin 2026-08-04.
 - PHP 8.4 FPM s curl, pdo_sqlite, openssl, mbstring a JSON; FPM pool musí mít kapacitu pro vnořené HTTPS požadavky na původní MCP. Samotné dva workery nestačí při souběhu více požadavků; omezte souběh na proxy nebo vyhraďte dostatečnou kapacitu.
 - HTTPS certifikát, veřejná doména, přístup správce na Synology a reverse proxy.
-- Neadministrátorský účet (např. mcp_agent), skupina mcp, povolené Remote API pro @mcp a platný nativní API token.
+- Neadministrátorský účet (např. mcp_agent), skupina mcp, povolené Remote API pro @mcp; průvodce nativní API token získá nebo vytvoří. Ruční konfigurace vyžaduje existující platný token.
 - Záloha wiki a konfigurace. Nezveřejňujte tokeny, klíče, hesla ani soukromé stránky na GitHubu.
 
 V DSM otevřete Web Station → příslušný webový portál a PHP profil. Ověřte skutečnou cestu kořenového adresáře, verzi a rozšíření PHP a uživatele příslušného FPM poolu. CLI a FPM mohou mít odlišné konfigurace; samotný výpis CLI proto není důkazem konfigurace webu.
@@ -39,16 +41,18 @@ Proměnnou PHP nastavte na ověřenou absolutní cestu binárky. Neinstalujte ve
 ## 2. Instalace rozšíření
 
 1. Otevřete [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
-2. Vyhledejte v0.1.0 a soubory mcpoauth-v0.1.0.zip a mcpoauth-v0.1.0.zip.sha256. Pokud release nebo asset ještě není dostupný, nepoužívejte automatický zdrojový ZIP; chybí mu vendor.
+2. Vyhledejte v0.2.0 a soubory mcpoauth-v0.2.0.zip a mcpoauth-v0.2.0.zip.sha256. Pokud release nebo asset ještě není dostupný, nepoužívejte automatický zdrojový ZIP; chybí mu vendor.
 3. Stáhněte oba soubory a ověřte SHA-256. Na macOS lze použít shasum -a 256 -c, na Linuxu sha256sum -c.
 4. V DokuWiki → Administrace → Správce rozšíření → Ruční instalace nahrajte ověřený ZIP. Případně použijte adresu release assetu, pokud správce rozšíření podporuje instalaci přes URL. Po instalaci ověřte, že existuje lib/plugins/mcpoauth/plugin.info.txt a lib/plugins/mcpoauth/vendor/autoload.php.
 5. Ponechte původní mcp plugin nainstalovaný a funkční.
 
 Předběžná očekávaná URL assetu (používejte pouze pokud je skutečně uveden na stránce vydání):
 
-https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.1.0/mcpoauth-v0.1.0.zip
+https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.0/mcpoauth-v0.2.0.zip
 
-## 3. Připravte soukromou konfiguraci
+**Doporučeno:** použijte [průvodce v0.2.0 v administraci](PRUVODCE.cs.md) pro vytvoření klíčů a nastavení OAuth. Pokud průvodce uspěje, přeskočte část 3 a pokračujte nastavením reverse proxy a kontrolami připojení.
+
+## 3. Alternativa: ruční soukromá konfigurace
 
 Následující příkazy jsou šablona, nikoliv univerzální DSM skript. Nastavte skutečné hodnoty WIKI_ROOT, STATE_DIR, PHP, FPM_USER a FPM_GROUP podle Web Station. STATE_DIR musí ležet mimo všechny veřejné webové kořeny a aliasy. Použijte nový prázdný adresář; nepřegenerovávejte existující klíče bez plánované revokace. Příkazy spouštějte v administrátorském SSH shellu (bash/sh); na macOS se přihlaste přes SSH.
 
