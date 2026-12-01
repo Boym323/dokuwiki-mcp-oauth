@@ -1,0 +1,15 @@
+<?php
+// Copy to a PRIVATE directory outside the web root; never commit real values.
+return [
+    'issuer' => 'https://wiki.example.invalid/lib/plugins/mcpoauth',
+    'resource' => 'https://wiki.example.invalid/lib/plugins/mcpoauth/mcp.php',
+    'upstream' => 'https://wiki.example.invalid/lib/plugins/mcp/mcp.php',
+    'user' => 'mcp_agent',
+    'upstream_token' => 'REPLACE',
+    'client_id' => 'chatgpt-dokuwiki',
+    'client_secret_hash' => 'REPLACE_WITH_PASSWORD_HASH',
+    'redirect_uri' => 'REPLACE_WITH_EXACT_CHATGPT_CALLBACK',
+    'state_dir' => '/private/path/mcpoauth',
+    'encryption_key' => 'REPLACE_WITH_RANDOM_SECRET',
+    'enable_writes' => false,
+];
