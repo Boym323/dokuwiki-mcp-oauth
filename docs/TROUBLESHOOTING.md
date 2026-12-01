@@ -9,7 +9,8 @@
 | Symptom | What to check |
 |---|---|
 | ZIP installation fails | Use the actual release asset containing vendor/autoload.php, not GitHub's source ZIP; verify the mcpoauth root directory. |
-| Setup wizard missing or fails | Admin browser session, original MCP enabled, PHP modules, writable conf and empty private directory outside all web aliases, mode 0700, open_basedir. |
+| Setup wizard missing or fails | Admin browser session, original MCP enabled, PHP modules, writable conf and empty protected storage inaccessible through all web aliases, mode 0700, open_basedir. |
+| Portable storage check fails | Deny all HTTP access to data at the proxy and backend, verify TLS/DNS and server-side access to the public domain. See [migration](MIGRATION.md). |
 | HTTP 404 | Plugin path, Web Station rules, exact well-known rewrites and wiki subdirectory. |
 | HTTP 500 server_error | PHP 8.4 FPM and modules, conf/mcpoauth.path, private directory/key permissions, open_basedir, readable vendor, PHP error log. |
 | HTTP 401 without a token | Expected; check WWW-Authenticate with resource_metadata. |
