@@ -62,10 +62,32 @@ try {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
         if(ToolPolicy::isMediaRead($name)) {
-            $mediaId=$name==='core_listMedia'?($args['namespace']??''):($args['media']??'');
+            $mediaId=in_array($name,['core_listMedia','core_searchMedia'],true)?($args['namespace']??''):($args['media']??'');
             if(!$mediaSupported || ($mediaId!=='' && cleanID($mediaId)!==$mediaId)) {
                 json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Media operation unavailable or invalid ID.']],'isError'=>true]]);
             }
+        }
+        if($name==='core_searchMedia') {
+            try {
+                $items=$upstream->call('core_listMedia',['namespace'=>$args['namespace']??'','depth'=>$args['depth']??1]);
+                if(!is_array($items)||!array_is_list($items)) throw new WikiToolException('invalid_media_listing');
+                $query=strtolower(trim($args['query']));
+                $matches=[];
+                foreach($items as $item) {
+                    if(!is_array($item)||!is_string($item['id']??null)||
+                        !is_int($item['permission']??null)||$item['permission']<1) throw new WikiToolException('invalid_media_listing');
+                    if(str_contains(strtolower($item['id']),$query)) $matches[]=$item;
+                }
+                usort($matches,static fn($a,$b)=>strcmp($a['id'],$b['id']));
+                $offset=$args['offset']??0;
+                $limit=$args['limit']??50;
+                $value=['total'=>count($matches),'offset'=>$offset,'limit'=>$limit,
+                    'items'=>array_slice($matches,$offset,$limit)];
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>'Media search unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
         if($name==='core_getMedia') {
             try {
@@ -115,6 +137,19 @@ try {
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
         $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || $tool->name!=='core_getMedia')));
+        if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
+            in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
+            $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_searchMedia'));
+            $tools[]=(object)['name'=>'core_searchMedia',
+                'description'=>'Search readable media IDs by a literal ASCII substring. Search is limited to the requested namespace and depth; pagination is over the current result, not a snapshot.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                    'namespace'=>(object)['type'=>'string','default'=>''],
+                    'depth'=>(object)['type'=>'integer','minimum'=>1,'maximum'=>3,'default'=>1],
+                    'query'=>(object)['type'=>'string','minLength'=>1,'maxLength'=>100],
+                    'limit'=>(object)['type'=>'integer','minimum'=>1,'maximum'=>100,'default'=>50],
+                    'offset'=>(object)['type'=>'integer','minimum'=>0,'maximum'=>10000,'default'=>0]],
+                    'required'=>['query'],'additionalProperties'=>false]];
+        }
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
             $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
