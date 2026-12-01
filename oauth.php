@@ -150,6 +150,22 @@ try {
         $_SESSION['mcpoauth_consents_v027']=$pending;
         unset($_SESSION['mcpoauth_consent']); // discard pre-upgrade forms
         if(!session_write_close()) mcpoauthConsentFailure($cs,'session_save_failed');
+        // Chromium/WebKit may apply form-action to the redirect after POST.
+        // Permit only the configured HTTPS callback origin; exact callback URI
+        // is independently enforced above and by the OAuth library. Never
+        // interpolate request parameters or arbitrary URL components into CSP.
+        $callback=parse_url($c['redirect_uri']);
+        $host=$callback['host']??'';
+        if(($callback['scheme']??'')!=='https'||!is_string($host)||
+            !(preg_match('/\A[a-zA-Z0-9.-]+\z/D',$host)===1||
+              (str_starts_with($host,'[')&&str_ends_with($host,']')&&
+               filter_var(substr($host,1,-1),FILTER_VALIDATE_IP,FILTER_FLAG_IPV6)!==false))) {
+            json(['error'=>'invalid_request'],400);
+        }
+        $port=$callback['port']??443;
+        if(!is_int($port)||$port<1||$port>65535) json(['error'=>'invalid_request'],400);
+        $callbackOrigin='https://'.$host.($port===443?'':':'.$port);
+        header("Content-Security-Policy: default-src 'none'; form-action 'self' ".$callbackOrigin."; frame-ancestors 'none'; base-uri 'none'");
         $formUrl=$c['issuer'].'/oauth.php?'.http_build_query($q,'','&',PHP_QUERY_RFC3986);
         $h=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
         $access=$cs?'Čtení dokumentace':'Read documentation';
