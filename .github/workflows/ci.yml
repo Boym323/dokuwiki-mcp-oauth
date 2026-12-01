@@ -47,7 +47,25 @@ jobs:
       - name: DokuWiki Mort end-to-end smoke test (including real Chromium)
         env:
           MCP_BROWSER_TEST: '1'
-        run: python3 tests/dokuwiki_smoke.py
+          MCP_FILE_IMPORT_TEST: '1'
+        run: |
+          set -euo pipefail
+          # Disposable runner only: reserved DNS names point to an isolated local
+          # TLS fixture. The public-form address never leaves the runner.
+          old_port=$(sysctl -n net.ipv4.ip_unprivileged_port_start)
+          hosts_backup=$(mktemp)
+          cp /etc/hosts "$hosts_backup"
+          cleanup() {
+            sudo cp "$hosts_backup" /etc/hosts
+            sudo ip addr del 93.184.216.34/32 dev lo || true
+            sudo sysctl -w net.ipv4.ip_unprivileged_port_start="$old_port" >/dev/null
+            rm -f "$hosts_backup"
+          }
+          trap cleanup EXIT
+          sudo ip addr add 93.184.216.34/32 dev lo
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443 >/dev/null
+          printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
+          python3 tests/dokuwiki_smoke.py
       - name: Candidate package
         run: |
           mkdir -p build/mcpoauth

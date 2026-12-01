@@ -89,6 +89,40 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+class AttachmentFixture(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+    def do_GET(self):
+        if self.path=="/redirect":
+            self.send_response(302)
+            self.send_header("Location","https://127.0.0.1/private")
+            self.end_headers()
+            return
+        if self.path=="/oversize":
+            payload=b"x"*(8388608+1)
+        elif self.path=="/large.png":
+            payload=self.server.first
+        elif self.path=="/replacement.png":
+            payload=self.server.second
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type","application/octet-stream")
+        self.send_header("Content-Length",str(len(payload)))
+        self.end_headers()
+        with contextlib.suppress(BrokenPipeError,ConnectionResetError,ssl.SSLError):
+            self.wfile.write(payload)
+
+def large_png(seed):
+    import random,struct,zlib
+    rng=random.Random(seed)
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    w=h=256
+    raw=b"".join(b"\0"+rng.randbytes(w*3) for _ in range(h))
+    return bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*_args,**_kwargs):
         return None
@@ -153,7 +187,7 @@ $conf['mediarevisions']=1;
         assert len(native)>60 and native.count(".")==2,"Fixture native token generation"
         cert=tmp/"cert.pem";certkey=tmp/"cert.key"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost",
-            "-addext","subjectAltName=DNS:localhost","-keyout",str(certkey),"-out",str(cert)],
+            "-addext","subjectAltName=DNS:localhost,DNS:files.example.com","-keyout",str(certkey),"-out",str(cert)],
             check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         subprocess.run(["openssl","genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out",str(state/"private.pem")],check=True,
                        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -166,7 +200,7 @@ $conf['mediarevisions']=1;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com'],\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -177,6 +211,14 @@ $conf['mediarevisions']=1;
             tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,certkey)
             server.socket=tls.wrap_socket(server.socket,server_side=True)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            attachment=None
+            if os.environ.get("MCP_FILE_IMPORT_TEST")=="1":
+                # The CI runner alone maps this globally routable address to loopback
+                # and the reserved example hostname to that address. No external traffic.
+                attachment=http.server.ThreadingHTTPServer(("93.184.216.34",443),AttachmentFixture)
+                attachment.first=large_png(1);attachment.second=large_png(2)
+                attachment.socket=tls.wrap_socket(attachment.socket,server_side=True)
+                threading.Thread(target=attachment.serve_forever,daemon=True).start()
             try:
                 ctx=ssl.create_default_context(cafile=str(cert))
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
@@ -410,6 +452,32 @@ $conf['mediarevisions']=1;
                 assert urllib.parse.parse_qs(urllib.parse.urlsplit(link["url"]).query)["media"]==["mediaopen:large.txt"]
                 rejected(tool("core_getMediaDownloadLink",{"media":"secret:hidden.txt"},mt),"media link ACL")
                 print("PASS file input descriptor, blocked external URL, large digest and ACL-aware browser link",flush=True)
+                if attachment is not None:
+                    lid="mediawrite:large_import.png"
+                    lf=wiki/"data/media/mediawrite/large_import.png"
+                    def from_file(path,host="files.example.com"):
+                        return {"media":lid,"file":{"file_id":"file_fixture","download_url":"https://"+host+path}}
+                    rejected(tool("core_uploadMediaFile",from_file("/large.png","private.example.com"),mt),"private resolved address denied")
+                    rejected(tool("core_uploadMediaFile",from_file("/redirect"),mt),"attachment redirect denied")
+                    rejected(tool("core_uploadMediaFile",from_file("/oversize"),mt),"oversized HTTPS attachment denied")
+                    assert not lf.exists()
+                    large=result(tool("core_uploadMediaFile",from_file("/large.png"),mt))
+                    assert large["ok"] and large["size"]>65536 and lf.read_bytes()==attachment.first
+                    assert large["sha256"]==hashlib.sha256(attachment.first).hexdigest()
+                    time.sleep(1.1)
+                    second_large=result(tool("core_replaceMediaFile",{**from_file("/replacement.png"),
+                        "expected_revision":large["revision"],"expected_sha256":large["sha256"]},mt))
+                    assert lf.read_bytes()==attachment.second and second_large["sha256"]==hashlib.sha256(attachment.second).hexdigest()
+                    historical=result(tool("core_getMediaDigest",{"media":lid,"rev":large["revision"]},mt))
+                    assert historical["sha256"]==large["sha256"]
+                    rejected(tool("core_getMedia",{"media":lid},mt),"inline cap preserved for imported file")
+                    time.sleep(1.1)
+                    deleted_large=result(tool("core_deleteMedia",{"media":lid,"expected_revision":second_large["revision"],"expected_sha256":second_large["sha256"]},mt))
+                    assert deleted_large["deleted"] and not lf.exists()
+                    restored_large=result(tool("core_restoreMedia",{"media":lid,"source_revision":large["revision"],
+                        "source_sha256":large["sha256"],"expected_revision":0,"expected_sha256":""},mt))
+                    assert restored_large["ok"] and lf.read_bytes()==attachment.first
+                    print("PASS real TLS fixture large upload/replace/digest/delete/restore and inline cap",flush=True)
                 mid="mediawrite:sample.png"
                 mfile=wiki/"data/media/mediawrite/sample.png"
                 def upload_args(mid,data):
@@ -717,6 +785,8 @@ $conf['mediarevisions']=1;
 
 
             finally:
+                if attachment is not None:
+                    attachment.shutdown();attachment.server_close()
                 server.shutdown();server.server_close()
                 with contextlib.suppress(ProcessLookupError):os.killpg(proc.pid,signal.SIGTERM)
                 proc.wait(timeout=10)

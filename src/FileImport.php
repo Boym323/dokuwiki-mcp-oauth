@@ -36,7 +36,7 @@ final class FileImport {
         $curl=curl_init($url);
         if(!$curl) throw new MediaMutationException('file_fetch_failed');
         try {
-            curl_setopt_array($curl,[
+            $configured=curl_setopt_array($curl,[
                 CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_FOLLOWLOCATION=>false,
                 CURLOPT_MAXREDIRS=>0,CURLOPT_PROXY=>'',CURLOPT_NOPROXY=>'*',
                 CURLOPT_RESOLVE=>[$host.':443:'.$ips[0]],CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,
@@ -49,6 +49,7 @@ final class FileImport {
                     $bytes.=$chunk;return strlen($chunk);
                 },
             ]);
+            if(!$configured) throw new MediaMutationException('file_fetch_failed');
             $ok=curl_exec($curl);
             if($overflow) throw new MediaMutationException('file_too_large');
             if($ok!==true||curl_getinfo($curl,CURLINFO_RESPONSE_CODE)!==200||
