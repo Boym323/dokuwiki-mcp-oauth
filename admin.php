@@ -25,6 +25,53 @@ class admin_plugin_mcpoauth extends AdminPlugin
             !isset($_SERVER['HTTP_AUTHORIZATION'])&&!isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])&&
             !isset($_SERVER['HTTP_X_DOKUWIKI_TOKEN'])&&!isset($_SERVER['PHP_AUTH_USER']);
     }
+    private function t(string $key): string {return $this->getLang($key);}
+    private function e(string $key): string {return self::esc($this->t($key));}
+    private function error(Throwable $e,string $fallback): string {
+        if(get_class($e)!==RuntimeException::class) return $this->t($fallback);
+        $message=$e->getMessage();
+        if(preg_match('/^Missing PHP extension: ([a-z_]+)$/D',$message,$m)) return sprintf($this->t('error_extension'),$m[1]);
+        $keys = [
+            'Confirm that storage is inaccessible through all web aliases and accessible only to PHP/admin.'=>'confirm_storage',
+            'Confirm token revocation and configuration change.'=>'confirm_change',
+            'Unknown action.'=>'unknown',
+            'Install the release ZIP including vendor.'=>'error_vendor',
+            'PHP 8.4+ is required.'=>'error_php',
+            'Install and enable the original MCP plugin first.'=>'error_original',
+            'Invalid HTTPS URL.'=>'error_url',
+            'Enable ACL and Remote API and select an existing account.'=>'error_account',
+            'Account must be in mcp, allowed by Remote API, and not an admin or manager.'=>'error_account_role',
+            'Enter an absolute private directory.'=>'error_absolute',
+            'Choose a directory below a private parent outside the web roots.'=>'error_parent',
+            'Cannot create private directory. Use DSM File Station to grant access.'=>'error_mkdir',
+            'Directory must be private (0700), writable by PHP, and outside web roots.'=>'error_dir',
+            'Choose an empty private directory; existing data is not overwritten.'=>'error_empty',
+            'Cannot create private configuration file.'=>'error_config_create',
+            'Cannot write private configuration file.'=>'error_config_write',
+            'Already configured. Existing configuration is not overwritten.'=>'error_existing',
+            'DokuWiki conf directory must be writable by PHP.'=>'error_conf',
+            'RSA key generation failed.'=>'error_rsa',
+            'RSA public key generation failed.'=>'error_rsa_public',
+            'Existing configuration is not managed at state_dir/local.php; retain manual administration.'=>'error_managed',
+            'Token exchange in progress. Try again.'=>'error_lock',
+            'Write allowlist must contain exact canonical wiki IDs.'=>'error_allowlist',
+            'Write mode requires an explicit page allowlist.'=>'error_allowlist_empty',
+            'Unknown setup action.'=>'error_action',
+            'Cannot replace private configuration.'=>'error_replace',
+            'DokuWiki data directory unavailable.'=>'error_data',
+            'Custom in-web-root data directories are not supported.'=>'error_custom_data',
+            'Portable storage must not be a symlink.'=>'error_symlink',
+            'Storage HTTP protection check failed; verify TLS, DNS and proxy access.'=>'error_http',
+            'Storage is not HTTP-protected. Deny all access to DokuWiki data before continuing.'=>'error_protected',
+            'Cannot create private storage file.'=>'error_file_create',
+            'Cannot write private storage file.'=>'error_file_write',
+            'Portable data directory must be writable and mode 0700.'=>'error_portable_dir',
+            'Portable storage directory must be empty; existing files are not overwritten.'=>'error_portable_empty',
+            'Storage check did not reach this wiki instance.'=>'error_instance',
+            'Portable storage guard missing.'=>'error_guard',
+        ];
+        return isset($keys[$message])?$this->t($keys[$message]):$this->t($fallback);
+    }
     private function load(): void {
         if(!is_file(__DIR__.'/vendor/autoload.php')) throw new RuntimeException('Install the release ZIP including vendor.');
         require_once __DIR__.'/vendor/autoload.php';
@@ -46,7 +93,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!isset($_POST['mcpoauth_action'])) return;
         $token=self::field('sectok');
         if($token===''||!checkSecurityToken($token)) {
-            $this->message='CSRF validation failed.';return;
+            $this->message=$this->t('csrf');return;
         }
         try {
             $this->load();
@@ -55,19 +102,19 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 if(self::field('private_confirm')!=='yes') throw new RuntimeException('Confirm that storage is inaccessible through all web aliases and accessible only to PHP/admin.');
                 $r=Setup::install(self::field('base_url'),self::field('callback'),self::field('mcp_user'),self::field('private_dir'));
                 $this->newSecret=$r['secret'];
-                $this->message='OAuth configuration created. Copy the client secret now; it will not be shown again.';
+                $this->message=$this->t('created');
             } elseif(in_array($action,['rotate','revoke','save'],true)) {
                 if(self::field('change_confirm')!=='yes') throw new RuntimeException('Confirm token revocation and configuration change.');
                 $writes=self::field('enable_writes')==='yes';
                 $pages=preg_split('/\R/u',self::field('write_pages'),-1,PREG_SPLIT_NO_EMPTY)?:[];
                 $pages=array_values(array_filter(array_map('trim',$pages),fn($p)=>$p!==''));
                 $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages);
-                $this->message='Operation completed. Reconnect ChatGPT if necessary.';
+                $this->message=$this->t('completed');
             } else throw new RuntimeException('Unknown action.');
             $this->success=true;
         } catch(Throwable $e) {
             // Known Setup validation messages contain no credentials. Unexpected exceptions are generic.
-            $this->message=get_class($e)===RuntimeException::class?$e->getMessage():'Setup failed. Check PHP configuration and permissions.';
+            $this->message=$this->error($e,'setup_failed');
         }
     }
 
@@ -87,55 +134,55 @@ class admin_plugin_mcpoauth extends AdminPlugin
 
     public function html() {
         global $conf;
-        if(!$this->adminSession()) {echo '<p>Administrator browser login required.</p>';return;}
-        echo '<h1>DokuWiki MCP OAuth</h1><p>Direct HTTPS OAuth connection. No tunnel. Read-only by default.</p>';
+        if(!$this->adminSession()) {echo '<p>'.$this->e('admin_required').'</p>';return;}
+        echo '<h1><img src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/logo.svg').'" alt="" width="40" height="40" style="vertical-align:middle"> DokuWiki MCP OAuth</h1><p>'.$this->e('release').' · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth">'.$this->e('documentation').'</a></p><p>'.$this->e('intro').'</p>';
         if($this->message!==null) echo '<p role="status">'.($this->success?'✓ ':'✗ ').self::esc($this->message).'</p>';
         try {$this->load();Setup::checkEnvironment();}
-        catch(Throwable $e) {echo '<p>'.self::esc(get_class($e)===RuntimeException::class?$e->getMessage():'PHP environment check failed.').'</p>';return;}
-        echo '<p>PHP extensions and original MCP plugin: OK.</p>';
+        catch(Throwable $e) {echo '<p>'.self::esc($this->error($e,'environment_failed')).'</p>';return;}
+        echo '<p>'.$this->e('environment_ok').'</p>';
         if(!file_exists(DOKU_CONF.'mcpoauth.path')&&!is_link(DOKU_CONF.'mcpoauth.path')) {
-            echo '<h2>Initial setup</h2><p>Enter the exact callback shown by ChatGPT. The existing MCP user must be non-admin, in group mcp and allowed by Remote API. Its existing native token is reused or created by DokuWiki.</p>';
+            echo '<h2>'.$this->e('initial').'</h2><p>'.$this->e('initial_help').'</p>';
             $base='';
             if(is_string($conf['baseurl']??null)&&str_starts_with($conf['baseurl'],'https://')) {
                 $base=rtrim($conf['baseurl'],'/').rtrim($conf['basedir']??'','/');
             }
             $this->formStart();
-            $this->input('base_url','Public wiki base URL (HTTPS)',$base,'url');
-            $this->input('callback','Exact ChatGPT OAuth callback','','url');
-            $this->input('mcp_user','Existing MCP account','mcp_agent');
-            $this->input('private_dir','Storage path (@data/mcpoauth for portable DokuWiki data storage, or an external absolute path)','@data/mcpoauth');
-            echo '<p><strong>Portable storage:</strong> deny all HTTP access to DokuWiki data (including aliases) in your web server before setup. Non-secret probes must pass before any keys are created. Migration requires the same protection on the new host before copying private data.</p>';
-            echo '<p><label><input type="checkbox" name="private_confirm" value="yes" required> I verified that storage is inaccessible through all web aliases/shared folders, writable by PHP, and the entire data directory is HTTP-denied if using portable mode.</label></p>';
-            $this->button('install','Generate keys and configure OAuth');echo '</form>';
-            echo '<p>If PHP cannot create a private directory, use DSM File Station to create an empty private folder with appropriate permissions. Never use a publicly served directory.</p>';
+            $this->input('base_url',$this->t('base'),$base,'url');
+            $this->input('callback',$this->t('callback'),'','url');
+            $this->input('mcp_user',$this->t('user'),'mcp_agent');
+            $this->input('private_dir',$this->t('storage'),'@data/mcpoauth');
+            echo '<p><strong>'.$this->e('portable').'</strong> '.$this->e('portable_help').'</p>';
+            echo '<p><label><input type="checkbox" name="private_confirm" value="yes" required> '.$this->e('storage_check').'</label></p>';
+            $this->button('install',$this->t('generate'));echo '</form>';
+            echo '<p>'.$this->e('folder_help').'</p>';
             return;
         }
         try {$c=config();}
-        catch(Throwable) {echo '<p>Existing configuration is invalid or inaccessible. No files have been overwritten. Review the installation guide.</p>';return;}
-        echo '<h2>Connection details</h2><dl>';
-        foreach(['resource'=>'MCP server URL','issuer'=>'Issuer','client_id'=>'Client ID','redirect_uri'=>'Callback','user'=>'Wiki account'] as $key=>$label) {
+        catch(Throwable) {echo '<p>'.$this->e('invalid_config').'</p>';return;}
+        echo '<h2>'.$this->e('connection').'</h2><dl>';
+        foreach(['resource'=>$this->t('resource'),'issuer'=>$this->t('issuer'),'client_id'=>$this->t('client_id'),'redirect_uri'=>$this->t('callback_label'),'user'=>$this->t('wiki_account')] as $key=>$label) {
             echo '<dt>'.self::esc($label).'</dt><dd><code>'.self::esc($c[$key]).'</code></dd>';
         }
-        foreach(['authorize'=>'Authorization URL','token'=>'Token URL'] as $action=>$label) {
+        foreach(['authorize'=>$this->t('authorize'),'token'=>$this->t('token')] as $action=>$label) {
             echo '<dt>'.self::esc($label).'</dt><dd><code>'.self::esc($c['issuer'].'/oauth.php?action='.$action).'</code></dd>';
         }
-        echo '<dt>Scopes</dt><dd><code>'.($c['enable_writes']?'wiki:read wiki:write':'wiki:read').'</code></dd></dl>';
+        echo '<dt>'.$this->e('scopes').'</dt><dd><code>'.($c['enable_writes']?'wiki:read wiki:write':'wiki:read').'</code></dd></dl>';
         if($this->newSecret!==null) {
-            echo '<p><strong>New client secret — shown once. Copy to your password manager and ChatGPT.</strong></p><p><code id="mcpoauth-new-secret">'.self::esc($this->newSecret).'</code></p>';
-        } else echo '<p>Client secret is not stored in readable form. Rotate to generate a replacement.</p>';
-        echo '<p>OAuth method: client_secret_basic (or client_secret_post), PKCE S256, OIDC disabled.</p>';
-        echo '<h2>Configuration and revocation</h2><p>Changes revoke the current tokens. Enable writes only after a successful isolated test and review; existing wiki ACL still applies.</p>';
+            echo '<p><strong>'.$this->e('new_secret').'</strong></p><p><code id="mcpoauth-new-secret">'.self::esc($this->newSecret).'</code></p>';
+        } else echo '<p>'.$this->e('secret_hidden').'</p>';
+        echo '<p>'.$this->e('method').'</p>';
+        echo '<h2>'.$this->e('config').'</h2><p>'.$this->e('config_help').'</p>';
         $this->formStart();
-        $this->input('callback','Exact ChatGPT OAuth callback',$c['redirect_uri'],'url');
-        echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> Enable restricted writes</label></p>';
-        echo '<p><label>Exact write page IDs (one per line)<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
-        echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> I understand that this operation revokes current OAuth tokens.</label></p>';
-        $this->button('save','Save configuration');$this->button('rotate','Rotate client secret');$this->button('revoke','Revoke all current tokens');echo '</form>';
-        echo '<h2>Local diagnostics</h2><p>Private configuration, key permissions and storage checks: OK.</p>';
+        $this->input('callback',$this->t('callback'),$c['redirect_uri'],'url');
+        echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
+        echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
+        echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
+        $this->button('save',$this->t('save'));$this->button('rotate',$this->t('rotate'));$this->button('revoke',$this->t('revoke'));echo '</form>';
+        echo '<h2>'.$this->e('diagnostics').'</h2><p>'.$this->e('storage_ok').'</p>';
         try {
             $jwt=\dokuwiki\JWT::validate($c['upstream_token']);
-            echo '<p>Native token: '.($jwt->getUser()===$c['user']?'valid for configured user':'identity mismatch').'</p>';
-        } catch(Throwable) {echo '<p>Native token invalid. Review the original MCP account.</p>';}
-        echo '<p>Public reverse proxy, TLS, well-known metadata, effective ACL and ChatGPT authorization still need an end-to-end check.</p>';
+            echo '<p>'.$this->e('native').' '.($jwt->getUser()===$c['user']?$this->e('native_valid'):$this->e('native_mismatch')).'</p>';
+        } catch(Throwable) {echo '<p>'.$this->e('native_invalid').'</p>';}
+        echo '<p>'.$this->e('diagnostics_help').'</p>';
     }
 }
