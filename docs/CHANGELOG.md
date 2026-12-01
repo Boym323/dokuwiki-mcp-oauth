@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.3.1 – 2026-12-01
+
+### Migrační meziverze (kandidát)
+- Updater přijímá přesně dva budoucí kořenové soubory action.php a remote.php. Samotný balíček je neobsahuje, takže jej přijme původní updater v0.3.0. Ostatní omezení ZIP a bezpečnostní kontroly zůstávají.
+- Tato meziverze nepřidává mediální nástroje ani nemění OAuth data. Před publikací v0.4.0 musí být dostupná a nainstalovaná v0.3.1; později starý updater vybírá nejvyšší verzi a může meziverzi přeskočit. Bez ověření instalace a rollbacku nevydávat.
+
 ## v0.3.0 – 2026-12-01
 
 ### Stabilní vydání

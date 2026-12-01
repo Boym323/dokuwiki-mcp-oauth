@@ -19,7 +19,7 @@ final class Updater
     private const MAX_EXPANDED=64*1024*1024;
     private const MAX_FILES=5000;
     private const ROOT_FILES=['VERSION','plugin.info.txt','README.md','README.en.md','composer.json','composer.lock',
-        'config.example.php','oauth.php','mcp.php','admin.php','admin.svg','logo.svg','storage-check.php'];
+        'config.example.php','oauth.php','mcp.php','admin.php','admin.svg','logo.svg','storage-check.php','action.php','remote.php'];
     private const ROOT_DIRS=['src','docs','lang','vendor'];
 
     public static function version(?string $root=null): string {

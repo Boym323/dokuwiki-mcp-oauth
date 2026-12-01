@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.3.1 – 2026-12-01
+
+### Migration bridge (candidate)
+- The updater accepts exactly two future root files, action.php and remote.php. The bridge package itself does not contain them, so the v0.3.0 updater accepts it. All other ZIP security restrictions remain.
+- The bridge introduces no media tools or OAuth state changes. Publish and install v0.3.1 before publishing v0.4.0; the old updater selects the highest version and could otherwise skip the bridge. Do not release until installation and rollback have been verified.
+
 ## v0.3.0 – 2026-12-01
 
 ### Stable release
