@@ -4,7 +4,7 @@
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Preview v0.2.4. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
+Preview v0.2.5. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
 ## 1. Obtain the callback URL
 
@@ -72,3 +72,5 @@ Test scenario:
 - If a write result is ambiguous, reread the actual page and history before retrying. Do not blindly repeat the request.
 
 Do not use the same service account concurrently for writes outside the gateway. The gateway uses a local mutex and wiki lock, not a universal transaction against arbitrary direct file/API changes. Add real page IDs to write_pages only after validation. Read existing documentation before editing and preserve context and revisions.
+
+For wiki-wide writes, enter `*` alone in the writable page list in MCP OAuth administration, enable writes and confirm saving. MCP account ACLs remain enforced. Reauthorize ChatGPT after the change.
