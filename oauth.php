@@ -8,6 +8,8 @@ use function DokuWikiMcpOAuth\{config,json,emit,metadata,protectedMetadata};
 if(!defined('DOKU_INC')) define('DOKU_INC',__DIR__.'/../../../');
 if (($_GET['action']??'metadata')!=='authorize') define('NOSESSION',true);
 require_once DOKU_INC.'inc/init.php';
+// DokuWiki uses &amp; for HTML links. OAuth Location is a raw HTTP URI.
+ini_set('arg_separator.output','&');
 require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';
@@ -58,7 +60,7 @@ try {
     }
     if($action!=='authorize'||!in_array($method,['GET','POST'],true)) json(['error'=>'invalid_request'],405);
     // Browser consent uses the existing wiki login, never a bearer-authenticated request.
-    if(isset($_SERVER['HTTP_AUTHORIZATION']) || isset($_SERVER['PHP_AUTH_USER']) || isset($_SERVER['HTTP_X_DOKUWIKI_TOKEN'])) json(['error'=>'access_denied'],403);
+    if(isset($_SERVER['HTTP_AUTHORIZATION']) || isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']) || isset($_SERVER['PHP_AUTH_USER']) || isset($_SERVER['HTTP_X_DOKUWIKI_TOKEN'])) json(['error'=>'access_denied'],403);
     $q=$request->getQueryParams();
     if(($q['client_id']??null)!==$c['client_id']||($q['redirect_uri']??null)!==$c['redirect_uri']||
       ($q['response_type']??null)!=='code'||($q['code_challenge_method']??null)!=='S256'||
