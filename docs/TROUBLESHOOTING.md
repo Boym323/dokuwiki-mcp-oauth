@@ -1,0 +1,62 @@
+# Troubleshooting and operations
+
+**English** | [Čeština](DIAGNOSTIKA.cs.md)
+
+[Home](../README.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md)
+
+## Quick diagnostics
+
+| Symptom | What to check |
+|---|---|
+| ZIP installation fails | Use the actual release asset containing vendor/autoload.php, not GitHub's source ZIP; verify the mcpoauth root directory. |
+| Setup wizard missing or fails | Admin browser session, original MCP enabled, PHP modules, writable conf and empty private directory outside all web aliases, mode 0700, open_basedir. |
+| HTTP 404 | Plugin path, Web Station rules, exact well-known rewrites and wiki subdirectory. |
+| HTTP 500 server_error | PHP 8.4 FPM and modules, conf/mcpoauth.path, private directory/key permissions, open_basedir, readable vendor, PHP error log. |
+| HTTP 401 without a token | Expected; check WWW-Authenticate with resource_metadata. |
+| HTTP 401 after authorization | Check the new OAuth token (not the native token), expiration/renewal, RSA public.pem and configuration changes. |
+| HTTP 403 invalid_host | Proxy must preserve the public Host, including the port when used. |
+| HTTP 403 invalid_origin | MCP rejects foreign Origin values. Do not bypass with a wildcard; record actual client behavior without secrets. |
+| OAuth discovery fails | Both well-known URLs must return JSON with exactly matching issuer and resource; check direct metadata endpoints. |
+| OAuth invalid_request | Exact callback, ID, state, response_type=code, PKCE S256 and resource. |
+| OAuth invalid_client | ID and original client secret, not its hash; client_secret_basic or client_secret_post. |
+| OAuth invalid_scope | Start with wiki:read only. wiki:write requires enable_writes=true and new consent. |
+| OAuth invalid_grant | Expired or reused authorization code/refresh token, incorrect verifier or redirect URI. Start a new authorization flow. |
+| HTTP 503 temporarily_unavailable | Another token exchange is in progress; retry after Retry-After. Check concurrency and SQLite if repeated. |
+| Consent returns 403 | Sign in through the standard DokuWiki login as mcp_agent in the authorization browser; admin, manager and token sessions are rejected. |
+| MCP call 500 / timeout | TLS/DNS and upstream MCP reachability from Synology, native token, Remote API group, core_whoAmI identity, PHP-FPM and proxy capacity. |
+| write_page_denied | Writes disabled or page ID not exactly listed in write_pages. |
+| write_acl_denied | ACL for mcp_agent: creation requires create; modification requires edit. |
+| page_locked / another_write_in_progress | An edit is in progress. Do not override the lock without checking. |
+| revision_conflict | The document changed. Read the current content, hash and revision, then prepare a new change. |
+| write_not_confirmed / write_confirmation_failed | State uncertain; read actual content and history before retrying. |
+
+## Server checks without credentials
+
+```sh
+BASE=https://wiki.example.invalid
+ISSUER="$BASE/lib/plugins/mcpoauth"
+
+curl -fsS "$ISSUER/oauth.php?action=metadata"
+curl -fsS "$ISSUER/oauth.php?action=resource-metadata"
+curl -fsS "$BASE/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"
+curl -fsS "$BASE/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php"
+curl -sS -i -X POST -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$ISSUER/mcp.php"
+```
+
+Expect HTTP 200 for metadata and HTTP 401 for anonymous MCP. No secrets are required. Verify that requests do not redirect to insecure HTTP. If direct metadata works but well-known routes do not, troubleshoot the reverse proxy.
+
+## Security and routine maintenance
+
+- Track updates to DokuWiki, upstream MCP, PHP and Composer dependencies. Repeat CI and staging integration tests after changes.
+- Keep keys, token database and local.php outside public directories and aliases. Backups of these files are sensitive.
+- Limit logging, request sizes and concurrency at the proxy. Never include tokens in logs, screenshots, issues or chat. Share only necessary sanitized errors.
+- Only one registered client and wiki account are supported. Do not enable unrestricted anonymous access or public dynamic registration.
+- If the native token may have leaked, revoke it in DokuWiki. Do not rely on switching configuration back for permanent revocation; stop traffic, revoke tokens and rotate keys as needed.
+- During an incident, follow the safe shutdown section of the installation guide.
+
+## Reporting GitHub issues
+
+Include plugin, DokuWiki, PHP and DSM versions, web server/proxy type, sanitized HTTP response, expected and actual behavior, reproduction steps and whether the problem occurs during discovery, consent, token exchange or MCP calls. Never attach actual local.php, JWTs, client secrets, token databases, private wiki content or private keys.
+
+Current limits: isolated DokuWiki is tested in CI; real ChatGPT connectivity, Synology PHP-FPM capacity and independent security review remain production prerequisites.
