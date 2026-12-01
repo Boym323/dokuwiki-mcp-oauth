@@ -1,53 +1,180 @@
-# Installation on Synology (staging candidate only)
+# Installation on Synology (DSM)
 
-Do not install this on a public production wiki until the real DokuWiki integration test and security review pass. The original `mcp` plugin must remain installed and working; this companion has base name `mcpoauth`.
+**English** | [Čeština](INSTALACE.cs.md)
 
-## Prerequisites
+[Home](../README.md) · [Setup wizard](SETUP.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-- DokuWiki Mort, PHP 8.4 FPM with curl, pdo_sqlite, openssl, mbstring and JSON; a PHP-FPM pool with at least two available workers (the companion calls the upstream endpoint over HTTPS).
-- Existing non-admin account `mcp_agent`, group `mcp`, Remote API allowed for that group, verified native API token. Never put credentials into GitHub, ChatGPT messages or shell history.
-- Preserve the public HTTP Host at the reverse proxy. Browser RPC requests from foreign origins are rejected; server-to-server requests without Origin are allowed. Configure proxy rate and request-size limits before making the endpoints public. TLS verification and server-side DNS/routing to the existing native MCP endpoint must succeed. Disable sensitive upstream debug logging; do not log request/response bodies or OAuth query parameters.
-- Exact OAuth callback URI shown by the ChatGPT form. Register one confidential client manually, with a cryptographically random secret. No dynamic registration.
-- Back up DokuWiki; test on an isolated copy without sensitive production data.
+## 0. Status and architecture
 
-## Installation package
+v0.2.0 is a prerelease. PHP 8.4 and integration tests against DokuWiki Mort passed in CI; actual Synology deployment and ChatGPT OAuth sessions have not yet been verified. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validation.
 
-For the published v0.1.0 prerelease, use the `mcpoauth-v0.1.0.zip` asset from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases). Verify its SHA-256 against the companion `.sha256` asset. Install by release asset URL in DokuWiki Extension Manager, or upload the verified ZIP. For development CI artifacts, extract the outer Actions archive first. Ensure the installed directory is `lib/plugins/mcpoauth`, not nested. The ZIP includes Composer dependencies and lock file. The GitHub source archive alone does not include them.
+ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → existing mcp plugin → DokuWiki ACL.
 
-## Private configuration
+No tunnel, additional Docker container or LXC is needed. The original mcp plugin and regular wiki login are preserved. mcpoauth supports one registered OAuth client and one configured non-admin DokuWiki account.
 
-Create a private directory outside the web root, owner the PHP-FPM account, mode 0700. Generate a 2048-bit or larger RSA key pair (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out private.pem`, then `openssl pkey -in private.pem -pubout -out public.pem`), mode 0600. Set the directory as `state_dir`. Copy the example configuration to that directory as `local.php`, mode 0600. Generate a random encryption key (at least 32 bytes of entropy). Generate the client secret separately and store only its `password_hash(..., PASSWORD_DEFAULT)` in the configuration; enter the original secret in the ChatGPT form. Do not copy secret values into the public repo. Point `conf/mcpoauth.path` at the absolute private config file path, one line. The PHP-FPM user must be able to read it. Keep write mode false.
+## 1. Prerequisites
 
-Set the URLs using your actual wiki base URL and exact callback:
+- DokuWiki Mort 2026-07-14c and existing MCP plugin 2026-08-04.
+- PHP 8.4 FPM with curl, pdo_sqlite, openssl, mbstring and JSON; FPM must have capacity for nested HTTPS requests to the original MCP. Two workers alone are insufficient under concurrent load; limit concurrency at the proxy or reserve adequate capacity.
+- HTTPS certificate, public domain and administrative access to Synology and the reverse proxy.
+- Non-admin account (e.g. mcp_agent), group mcp, Remote API allowed for @mcp; the wizard reuses or creates a native API token. Manual setup requires an existing valid token.
+- Backup of wiki and configuration. Never publish tokens, keys, passwords or private wiki pages on GitHub.
 
-- issuer: `https://<wiki-host>/lib/plugins/mcpoauth`
-- resource: `https://<wiki-host>/lib/plugins/mcpoauth/mcp.php`
-- upstream: `https://<wiki-host>/lib/plugins/mcp/mcp.php`
+In DSM, open Web Station → the relevant web portal and PHP profile. Verify the actual document root, PHP version/extensions and FPM pool identity. CLI and FPM may use different configurations; CLI output alone does not establish web configuration.
 
-Configure the reverse proxy to route the following exact paths to the respective PHP endpoints (preserve TLS, never add anonymous access):
+Optional SSH checks:
 
-- `/.well-known/oauth-authorization-server/lib/plugins/mcpoauth` → `/lib/plugins/mcpoauth/oauth.php?action=metadata`
-- `/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php` → `/lib/plugins/mcpoauth/oauth.php?action=resource-metadata`
+```sh
+command -v php php84 openssl
+ps aux | grep '[p]hp-fpm'
+```
 
-For a wiki in a subdirectory, use the complete issuer/resource path in the well-known route. Validate the proxy configuration before reloading. The 401 challenge also advertises the protected resource metadata URL directly.
+After locating the actual PHP 8.4 executable:
 
-## ChatGPT
+```sh
+"$PHP" -v
+"$PHP" -m | grep -Ei 'curl|PDO|pdo_sqlite|openssl|mbstring|json'
+```
 
-Create a custom MCP plugin: server URL = resource above, authentication = OAuth, user-defined client, exact registered client ID and original secret, token endpoint auth = client_secret_basic (or client_secret_post), PKCE S256, default and base scope wiki:read. If discovery is unavailable, enter issuer and endpoint URLs manually:
+Set PHP to the verified absolute executable path. Do not deploy a publicly accessible phpinfo.php.
 
-- authorization URL: issuer + `/oauth.php?action=authorize`
-- token URL: issuer + `/oauth.php?action=token`
-- resource: exact resource URL above
-- no registration URL, no OIDC
+## 2. Install the extension
 
-Log into DokuWiki in the authorization browser as the configured non-admin MCP user (not as admin), then approve the explicit consent request. Verify core_whoAmI, core_searchPages, core_getPageInfo. Discovery, consent, refresh and tools/list must be tested in the actual ChatGPT client.
+1. Open [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
+2. Locate v0.2.0 and mcpoauth-v0.2.0.zip plus mcpoauth-v0.2.0.zip.sha256. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
+3. Download both files and verify SHA-256 using shasum -a 256 -c on macOS or sha256sum -c on Linux.
+4. In DokuWiki → Administration → Extension Manager → Manual Install, upload the verified ZIP. Alternatively use the release asset URL if supported. Check lib/plugins/mcpoauth/plugin.info.txt and lib/plugins/mcpoauth/vendor/autoload.php exist.
+5. Keep the original mcp plugin installed and working.
 
-## Write validation
+Expected asset URL (use only if listed in the actual release):
 
-Only after a successful read-only test and independent review, enable writes and set the exact allowlisted staging page ID. Changing config invalidates existing tokens; reauthorize with wiki:read and wiki:write. Create a test page with expected_revision=0 and expected_hash="", read info, update with the exact current revision/hash, verify new content and history. Attempt a stale-revision write, a blank write, an unlisted-page write and an admin call; all must fail. Do not perform live concurrent edits using the same service account outside the gateway. The native API remains independent and must be kept restricted.
+https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.0/mcpoauth-v0.2.0.zip
 
-Only after these tests, add `nodered` to the write allowlist. Read its existing contents/history and preserve them when documenting the actual Node-RED installation.
+**Recommended:** use the [v0.2.0 browser setup wizard](SETUP.md) to generate keys and configure OAuth. Skip section 3 if the wizard succeeds, then continue with reverse proxy and connectivity checks.
 
-## Revocation and rollback
+## 3. Alternative: manual private configuration
 
-Disable the companion in Extension Manager and remove the private config pointer; check the endpoint is inaccessible. To revoke all companion tokens, stop new traffic and remove/rotate the private OAuth database and encryption/signing keys; rotate the client secret and revoke the original DokuWiki API token if exposure is suspected. Restore the original native plugin/config if necessary. Do not delete the original wiki pages or history. Keep PHP-FPM and reverse proxy request size/time/rate limits in place.
+These commands are a template, not a universal DSM script. Set the actual WIKI_ROOT, STATE_DIR, PHP, FPM_USER and FPM_GROUP according to Web Station. STATE_DIR must be outside all public roots and aliases. Use a new empty directory; do not regenerate existing keys without planned revocation. Run the commands in an administrative SSH shell (bash/sh); on macOS connect via SSH.
+
+```sh
+# EXAMPLES: adapt to your installation.
+WIKI_ROOT=/volume1/web/dokuwiki
+STATE_DIR=/volume1/mcpoauth-private
+PHP=/usr/local/bin/php84
+FPM_USER=http
+FPM_GROUP=http
+
+# Verify paths and identity; stop if any check fails.
+test -f "$WIKI_ROOT/inc/init.php"
+test -f "$WIKI_ROOT/lib/plugins/mcpoauth/vendor/autoload.php"
+"$PHP" -v
+id "$FPM_USER"
+# The state directory must not already contain a working configuration.
+test ! -e "$STATE_DIR"
+```
+
+Review every check manually. Do not run the following commands if any fail. Check open_basedir and DSM ACLs as well.
+
+```sh
+umask 077
+mkdir -m 700 "$STATE_DIR"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 \
+  -out "$STATE_DIR/private.pem"
+openssl pkey -in "$STATE_DIR/private.pem" -pubout \
+  -out "$STATE_DIR/public.pem"
+cp "$WIKI_ROOT/lib/plugins/mcpoauth/config.example.php" "$STATE_DIR/local.php"
+chmod 600 "$STATE_DIR/private.pem" "$STATE_DIR/public.pem" "$STATE_DIR/local.php"
+```
+
+Generate a random OAuth client secret in a secure local terminal:
+
+```sh
+openssl rand -hex 32
+```
+
+Save it in a password manager. Only the original secret is entered into ChatGPT. Use the following command to hash it via hidden input rather than a command-line argument:
+
+```bash
+read -r -s -p 'OAuth client secret: ' CLIENT_SECRET
+printf '\n'
+printf '%s' "$CLIENT_SECRET" | "$PHP" -r \
+  'echo password_hash(stream_get_contents(STDIN), PASSWORD_DEFAULT), PHP_EOL;'
+unset CLIENT_SECRET
+```
+
+Separately generate an encryption_key with openssl rand -hex 32. Do not reuse the client secret. Keep outputs in a local password manager/private configuration, not public logs or chat.
+
+Edit STATE_DIR/local.php locally. Example for a wiki at the root of its own domain:
+
+```php
+<?php
+return [
+    'issuer' => 'https://wiki.example.invalid/lib/plugins/mcpoauth',
+    'resource' => 'https://wiki.example.invalid/lib/plugins/mcpoauth/mcp.php',
+    'upstream' => 'https://wiki.example.invalid/lib/plugins/mcp/mcp.php',
+    'user' => 'mcp_agent',
+    'upstream_token' => 'REPLACE_WITH_NATIVE_DOKUWIKI_TOKEN',
+    'client_id' => 'chatgpt-dokuwiki',
+    'client_secret_hash' => 'REPLACE_WITH_GENERATED_PASSWORD_HASH',
+    'redirect_uri' => 'REPLACE_WITH_EXACT_CHATGPT_CALLBACK',
+    'state_dir' => '/volume1/mcpoauth-private',
+    'encryption_key' => 'REPLACE_WITH_SEPARATE_RANDOM_SECRET',
+    'enable_writes' => false,
+    'write_pages' => ['playground:mcpoauth_test'],
+];
+```
+
+Replace every placeholder. Copy the exact callback URL from the ChatGPT form according to the [guide](CHATGPT.md). Never use a wildcard or guessed URL.
+
+Set ownership and the configuration pointer:
+
+```sh
+"$PHP" -l "$STATE_DIR/local.php"
+chown "$FPM_USER:$FPM_GROUP" "$STATE_DIR" "$STATE_DIR/"*.pem "$STATE_DIR/local.php"
+chmod 700 "$STATE_DIR"
+chmod 600 "$STATE_DIR/"*.pem "$STATE_DIR/local.php"
+printf '%s\n' "$STATE_DIR/local.php" > "$WIKI_ROOT/conf/mcpoauth.path"
+chown root:"$FPM_GROUP" "$WIKI_ROOT/conf/mcpoauth.path"
+chmod 640 "$WIKI_ROOT/conf/mcpoauth.path"
+```
+
+If the SSH account lacks permissions, use the appropriate DSM administrative procedure. Never use chmod 777. Verify FPM readability and inaccessibility through all web aliases. Do not expose the service if checks fail.
+
+## 4. Reverse proxy / Nginx Proxy Manager
+
+For a wiki at the domain root, add two exact internal rewrites to the existing Proxy Host, e.g. in Advanced configuration when inserted in the server context:
+
+```nginx
+location = /.well-known/oauth-authorization-server/lib/plugins/mcpoauth {
+    rewrite ^ /lib/plugins/mcpoauth/oauth.php?action=metadata? last;
+}
+location = /.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php {
+    rewrite ^ /lib/plugins/mcpoauth/oauth.php?action=resource-metadata? last;
+}
+```
+
+The last rewrite must pass processing to the existing DokuWiki proxy location. This is not a client redirect and does not allow anonymous MCP access. For a wiki in a subdirectory, adjust both paths. Do not duplicate existing locations. NPM configurations vary; validate the generated configuration with nginx -t in the running NPM environment before applying it. Preserve the public Host and HTTPS, limit concurrent requests, request rate and body size. Do not send wildcard CORS. Keep native MCP protected. Disable logging of bodies, authorization headers and sensitive OAuth query parameters in production.
+
+## 5. Checks before connecting
+
+Verify HTTPS from your computer and, where possible, from Synology. Replace the example domain:
+
+```sh
+BASE=https://wiki.example.invalid
+curl -fsS "$BASE/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"
+curl -fsS "$BASE/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php"
+curl -sS -i -X POST \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  "$BASE/lib/plugins/mcpoauth/mcp.php"
+```
+
+The first two requests should return HTTP 200 with JSON metadata. The third must return HTTP 401 and WWW-Authenticate containing resource_metadata. HTTP 200 with tools and no token means stop immediately. Do not use curl -k.
+
+The server must also reach the original mcp.php over HTTPS; check DNS, trust stores and hairpin NAT. The companion calls the upstream MCP through that URL and must not disable TLS validation.
+
+Continue with [ChatGPT setup](CHATGPT.md).
+
+## 6. Safe shutdown
+
+First block new requests to mcpoauth at the proxy, disable the extension and remove or securely relocate conf/mcpoauth.path. Verify the endpoint no longer exposes tools. Do not remove the original mcp or wiki content. If compromise is suspected, revoke the native token, change the OAuth client secret, revoke tokens and safely rotate private keys and the token database while the service is offline. Merely reverting configuration is not reliable revocation; old tokens may match the former settings again.
