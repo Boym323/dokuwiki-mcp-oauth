@@ -55,8 +55,10 @@ function config(): array {
         $p=$dir.'/'.$file;
         if(is_link($p)||(file_exists($p)&&(!is_file($p)||(fileperms($p)&0077)!==0))) throw new \RuntimeException('Unsafe state file');
     }
-    foreach ($c['write_pages'] as $page) {
-        if(!is_string($page)||$page===''||cleanID($page)!==$page) throw new \RuntimeException('Invalid write page');
+    if($c['write_pages']!==['*']) {
+        foreach ($c['write_pages'] as $page) {
+            if(!is_string($page)||$page===''||str_contains($page,'*')||cleanID($page)!==$page) throw new \RuntimeException('Invalid write page');
+        }
     }
     if($portable) Storage::verify($dir,substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')));
     $c['state_dir']=$dir;

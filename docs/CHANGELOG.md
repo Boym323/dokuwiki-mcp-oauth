@@ -8,6 +8,15 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.2.5 – 2026-12-01
+
+### Přidáno
+- Samostatná hodnota `*` v seznamu povolených stránek umožní výslovně povolit zápis do celé wiki podle ACL účtu MCP. Prázdný seznam ani kombinace hvězdičky a ID stránek nejsou při povoleném zápisu přijaty.
+- Zachovány kontroly identity, ACL, revize, hashe, zámků a zákaz mazání i administrativních nástrojů. Změna konfigurace odvolává dosavadní OAuth tokeny.
+
+### Ověření a omezení
+- Integrační test ověřuje vytvoření stránky mimo původní seznam a odmítnutí zápisu do jmenného prostoru zakázaného ACL. Skutečné připojení ChatGPT vyžaduje samostatné ověření.
+
 ## v0.2.4 – 2026-12-01
 
 ### Opraveno

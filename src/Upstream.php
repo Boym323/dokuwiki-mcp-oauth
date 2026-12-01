@@ -46,11 +46,11 @@ final class Upstream {
             ($who['isadmin']??true)!==false||($who['ismanager']??true)!==false||
             !in_array('mcp',$who['groups']??[],true)) throw new \RuntimeException('Unexpected upstream identity');
     }
-    /** A single fixed non-admin account, exact write-page allowlist, optimistic precondition + wiki lock. */
+    /** A single fixed non-admin account, explicit page allowlist or wiki-wide ACL mode, optimistic precondition + wiki lock. */
     public function write(string $name,array $args): void {
         $page=$args['page'];
-        if(!$this->c['enable_writes']||!in_array($page,$this->c['write_pages'],true)||
-            cleanID($page)!==$page) throw new WikiToolException('write_page_denied');
+        if(!$this->c['enable_writes']||($this->c['write_pages']!==['*']&&!in_array($page,$this->c['write_pages'],true))||
+            !is_string($page)||$page===''||str_contains($page,'*')||cleanID($page)!==$page) throw new WikiToolException('write_page_denied');
         $revision=$args['expected_revision']; $hash=$args['expected_hash'];
         unset($args['expected_revision'],$args['expected_hash']);
         $mutex=fopen($this->c['state_dir'].'/write.lock','c');

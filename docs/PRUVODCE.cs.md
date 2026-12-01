@@ -1,4 +1,4 @@
-# Průvodce nastavením v0.2.4 bez SSH
+# Průvodce nastavením v0.2.5 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
@@ -8,7 +8,7 @@ Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čten
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.2.4.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.2.5.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -42,3 +42,5 @@ U v0.1.0 a v0.2.0 lze spravovat existující konfiguraci uloženou v state_dir/l
 Pokud průvodce selže, přejděte na [diagnostiku](DIAGNOSTIKA.cs.md). Ruční tvorba klíčů zůstává jako alternativní postup, nikoli běžný požadavek.
 
 Další verze lze instalovat z administrace: [aktualizace a obnova](AKTUALIZACE.cs.md).
+
+Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny stránky, ke kterým má účet MCP odpovídající ACL. Pro úpravu je nutné ACL Edit, pro vytvoření Create. Mazání zůstává zakázáno. Změna odvolá současné OAuth tokeny.

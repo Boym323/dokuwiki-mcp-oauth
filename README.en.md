@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Status: v0.2.4 preview — not yet approved for production.**
+**Status: v0.2.5 preview — not yet approved for production.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -12,7 +12,7 @@ The extension connects ChatGPT directly to DokuWiki over HTTPS and OAuth with PK
 
 ## Quick setup
 
-1. Install the v0.2.4 release ZIP containing Composer dependencies, not the automatically generated source archive.
+1. Install the v0.2.5 release ZIP containing Composer dependencies, not the automatically generated source archive.
 2. Open Administration → MCP OAuth.
 3. Enter the public HTTPS wiki URL, exact callback URL from ChatGPT, existing non-admin MCP account and portable @data/mcpoauth storage (or a private external directory).
 4. The wizard generates the OAuth client, RSA and encryption keys and retrieves or creates the native token. Save the client secret securely when it is displayed once.
@@ -26,7 +26,7 @@ The administration interface follows the wiki's Czech or English language; other
 
 | Guide | Contents |
 |---|---|
-| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.4 procedure |
+| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.5 procedure |
 | [Installation on Synology](docs/INSTALL.md) | Prerequisites, alternative manual setup, reverse proxy, checks and shutdown |
 | [Connect ChatGPT](docs/CHATGPT.md) | OAuth form, authorization, read and write tests |
 | [Portable storage and migration](docs/MIGRATION.md) | Relocate to a new host while retaining the domain |
@@ -56,3 +56,5 @@ Actual ChatGPT connectivity and Synology deployment have not yet been verified. 
 - [ChatGPT authentication](https://developers.openai.com/plugins/build/auth)
 - [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [Reference fork (not safe to deploy unmodified)](https://github.com/NFAcz/dokuwiki-plugin-mcp)
+
+Wiki-wide write mode: enable restricted writes and enter `*` alone in the page allowlist. MCP account ACLs and deletion protection still apply. The change revokes existing OAuth tokens.
