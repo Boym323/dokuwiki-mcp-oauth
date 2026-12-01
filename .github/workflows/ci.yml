@@ -55,7 +55,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v023:
+  release-v024:
     # Publish only the validated initial prerelease, never from a PR or fork.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
@@ -63,7 +63,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.2.3
+      group: mcpoauth-v0.2.4
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -77,10 +77,10 @@ jobs:
         run: |
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          if gh release view v0.2.3 >/dev/null 2>&1; then
-            echo "v0.2.3 already exists; refusing to replace published assets."
+          if gh release view v0.2.4 >/dev/null 2>&1; then
+            echo "v0.2.4 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.2.3.zip
-          sha256sum mcpoauth-v0.2.3.zip > mcpoauth-v0.2.3.zip.sha256
-          gh release create v0.2.3 mcpoauth-v0.2.3.zip mcpoauth-v0.2.3.zip.sha256 --target "$GITHUB_SHA" --prerelease --title "v0.2.3 — Verified updater preview" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.2.4.zip
+          sha256sum mcpoauth-v0.2.4.zip > mcpoauth-v0.2.4.zip.sha256
+          gh release create v0.2.4 mcpoauth-v0.2.4.zip mcpoauth-v0.2.4.zip.sha256 --target "$GITHUB_SHA" --prerelease --title "v0.2.4 — Automatic storage permissions preview" --notes-file release-notes.md
