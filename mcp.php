@@ -168,50 +168,7 @@ try {
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $media=(object)['type'=>'string','description'=>'Explicitly allowed canonical media ID'];
             $rev=(object)['type'=>'integer','minimum'=>1,'description'=>'Current revision'];
-            $sha=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}
-            $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
-            $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::isMediaWrite($tool->name)?['wiki:read','wiki:media:write']:($write?['wiki:read','wiki:write']:['wiki:read'])]];
-            $tool->securitySchemes=$scheme;
-            $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
-            if($tool->name==='core_listMedia') {
-                unset($tool->inputSchema->properties->pattern,$tool->inputSchema->properties->hash);
-                if(isset($tool->inputSchema->properties->depth)) {
-                    $tool->inputSchema->properties->depth->minimum=1;
-                    $tool->inputSchema->properties->depth->maximum=3;
-                }
-            }
-            if($tool->name==='core_getMediaInfo') {
-                unset($tool->inputSchema->properties->author);
-            }
-            if($tool->name==='core_getMedia') {
-                $tool->description.=' Inline Base64 JSON with revision, size and SHA-256; maximum 64 KiB of original bytes. Requires disabled native debug logging. Does not provide a downloadable client file.';
-            }
-            if($tool->name==='core_getMediaHistory') {
-                $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted.';
-                if(isset($tool->inputSchema->properties->first)) $tool->inputSchema->properties->first->maximum=10000;
-            }
-            if($tool->name==='core_getMediaUsage') {
-                $tool->description.=' Returns indexed references visible to the caller only; an empty list is not proof that deletion is safe.';
-            }
-            if($tool->name==='core_aclCheck') {
-                unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
-            }
-            if($write) {
-                $tool->description.=' Requires the current revision and MD5 hash from core_getPageInfo; for a new page use revision 0 and empty hash. Writes require DokuWiki ACL and either an explicitly allowed page ID or administrator-enabled wiki-wide write mode.';
-                $tool->inputSchema->properties->expected_revision=(object)['type'=>'integer','description'=>'Current revision, or 0 for creation'];
-                $tool->inputSchema->properties->expected_hash=(object)['type'=>'string','description'=>'Current MD5 hash, or empty for creation'];
-                $tool->inputSchema->required=array_values(array_unique(array_merge($tool->inputSchema->required??[],['expected_revision','expected_hash'])));
-            }
-            $tool->inputSchema->additionalProperties=false;
-        }
-        $response['result']->tools=$tools;
-    }
-    json($response);
-} catch(Throwable $e) {
-    error_log('mcpoauth: MCP request failed');
-    json(['error'=>'server_error'],500);
-}
-,'description'=>'SHA-256 of exact bytes'];
+            $sha=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$','description'=>'SHA-256 of exact bytes'];
             $data=(object)['type'=>'string','maxLength'=>87384,'description'=>'Canonical Base64; original bytes max 64 KiB'];
             $defs=[
                 'core_uploadMedia'=>['Create a new attachment; never overwrite.',['media'=>$media,'base64'=>$data,'sha256'=>$sha]],
@@ -222,50 +179,7 @@ try {
                 'core_restoreMedia'=>['Restore a historical media revision; use revision 0 and empty expected SHA-256 if the current file was deleted.',
                     ['media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha,
                         'expected_revision'=>(object)['type'=>'integer','minimum'=>0],
-                        'expected_sha256'=>(object)['type'=>'string','pattern'=>'^(|[a-f0-9]{64})
-            $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
-            $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
-            $tool->securitySchemes=$scheme;
-            $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
-            if($tool->name==='core_listMedia') {
-                unset($tool->inputSchema->properties->pattern,$tool->inputSchema->properties->hash);
-                if(isset($tool->inputSchema->properties->depth)) {
-                    $tool->inputSchema->properties->depth->minimum=1;
-                    $tool->inputSchema->properties->depth->maximum=3;
-                }
-            }
-            if($tool->name==='core_getMediaInfo') {
-                unset($tool->inputSchema->properties->author);
-            }
-            if($tool->name==='core_getMedia') {
-                $tool->description.=' Inline Base64 JSON with revision, size and SHA-256; maximum 64 KiB of original bytes. Requires disabled native debug logging. Does not provide a downloadable client file.';
-            }
-            if($tool->name==='core_getMediaHistory') {
-                $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted.';
-                if(isset($tool->inputSchema->properties->first)) $tool->inputSchema->properties->first->maximum=10000;
-            }
-            if($tool->name==='core_getMediaUsage') {
-                $tool->description.=' Returns indexed references visible to the caller only; an empty list is not proof that deletion is safe.';
-            }
-            if($tool->name==='core_aclCheck') {
-                unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
-            }
-            if($write) {
-                $tool->description.=' Requires the current revision and MD5 hash from core_getPageInfo; for a new page use revision 0 and empty hash. Writes require DokuWiki ACL and either an explicitly allowed page ID or administrator-enabled wiki-wide write mode.';
-                $tool->inputSchema->properties->expected_revision=(object)['type'=>'integer','description'=>'Current revision, or 0 for creation'];
-                $tool->inputSchema->properties->expected_hash=(object)['type'=>'string','description'=>'Current MD5 hash, or empty for creation'];
-                $tool->inputSchema->required=array_values(array_unique(array_merge($tool->inputSchema->required??[],['expected_revision','expected_hash'])));
-            }
-            $tool->inputSchema->additionalProperties=false;
-        }
-        $response['result']->tools=$tools;
-    }
-    json($response);
-} catch(Throwable $e) {
-    error_log('mcpoauth: MCP request failed');
-    json(['error'=>'server_error'],500);
-}
-]]],
+                        'expected_sha256'=>(object)['type'=>'string','pattern'=>'^(|[a-f0-9]{64})$']]],
             ];
             foreach($defs as $name=>[$description,$properties]) {
                 $tools[]=(object)['name'=>$name,'description'=>$description.' Requires the dedicated media write scope, exact allowlist, native ACL and request guard.',
@@ -275,7 +189,7 @@ try {
         }
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
-            $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
+            $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::isMediaWrite($tool->name)?['wiki:read','wiki:media:write']:($write?['wiki:read','wiki:write']:['wiki:read'])]];
             $tool->securitySchemes=$scheme;
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
             if($tool->name==='core_listMedia') {
