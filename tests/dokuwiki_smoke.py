@@ -357,10 +357,17 @@ $conf['allowdebug']=0;
                 for ext in ("private.pem","oauth.sqlite","local.php","storage-guard.txt"):
                     status(req(BASE+"/data/mcpoauth/"+ext),403,"direct private file blocked: "+ext)
                 # Change settings using the real wizard, preserving the portable marker.
+                original_config=(portable/"local.php").read_bytes()
+                req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
+                    "callback":CALLBACK,"enable_writes":"yes","write_pages":"*\nplayground:mcpoauth_portable","change_confirm":"yes",
+                    "sectok":csrf_for(created)})
+                assert (portable/"local.php").read_bytes()==original_config,"mixed wildcard accepted"
+                print("PASS mixed wildcard rejected",flush=True)
                 saved=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
-                    "callback":CALLBACK,"enable_writes":"yes","write_pages":"playground:mcpoauth_portable","change_confirm":"yes",
+                    "callback":CALLBACK,"enable_writes":"yes","write_pages":"*","change_confirm":"yes",
                     "sectok":csrf_for(created)}),200,"portable write configuration")
                 assert "'state_dir' => '@data/mcpoauth'" in (portable/"local.php").read_text()
+                assert json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(portable/"local.php")))["write_pages"]==["*"]
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
@@ -376,7 +383,14 @@ $conf['allowdebug']=0;
                 token=pt["access_token"]
                 ppage="playground:mcpoauth_portable"
                 result(tool("core_savePage",{"page":ppage,"text":"Before migration","expected_revision":0,"expected_hash":""},token))
+                result(tool("core_savePage",{"page":"another:mcpoauth_new","text":"Wiki-wide test","expected_revision":0,"expected_hash":""},token))
+                assert result(tool("core_getPage",{"page":"another:mcpoauth_new"},token))=="Wiki-wide test"
+                denied=tool("core_savePage",{"page":"secret:mcpoauth_denied","text":"Must fail","expected_revision":0,"expected_hash":""},token)
+                rejected(denied,"wiki-wide mode respects ACL")
+                assert not (wiki/"data/pages/secret/mcpoauth_denied.txt").exists()
+                rejected(tool("core_savePage",{"page":ppage,"text":" ","expected_revision":0,"expected_hash":""},token),"wiki-wide blank write denied")
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
+                print("PASS wiki-wide creation with native ACL and deletion protection",flush=True)
                 # Simulate host losing its data deny rule. Only synthetic fixture data exists.
                 Proxy.deny_data=False
                 status(rpc(MCP,"tools/list",token=token),500,"portable runtime guard blocks unprotected storage")
@@ -449,7 +463,7 @@ $conf['allowdebug']=0;
                 assert b"Check for updates" in fallback[2]
                 # Reject update actions without explicit confirmation or CSRF,
                 # without contacting the public release API.
-                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.5"}
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.6"}
                 invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
@@ -464,7 +478,7 @@ $conf['allowdebug']=0;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.2.5"),("rollback","0.2.4")]:
+                for action,expected in [("install","0.2.6"),("rollback","0.2.5")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
