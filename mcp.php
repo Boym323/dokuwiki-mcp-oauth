@@ -8,6 +8,8 @@ if(!defined('DOKU_INC')) define('DOKU_INC',__DIR__.'/../../../');
 // Do not let the wiki authenticate the OAuth access token as a native wiki token.
 define('NOSESSION',true);
 require_once DOKU_INC.'inc/init.php';
+require_once __DIR__.'/src/UpdateLock.php';
+\DokuWikiMcpOAuth\UpdateLock::endpoint();
 require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';

@@ -16,6 +16,8 @@ if (($_GET['action']??'metadata')==='authorize' &&
 }
 if (($_GET['action']??'metadata')!=='authorize') define('NOSESSION',true);
 require_once DOKU_INC.'inc/init.php';
+require_once __DIR__.'/src/UpdateLock.php';
+\DokuWikiMcpOAuth\UpdateLock::endpoint();
 // DokuWiki uses &amp; for HTML links. OAuth Location is a raw HTTP URI.
 ini_set('arg_separator.output','&');
 require_once __DIR__.'/vendor/autoload.php';

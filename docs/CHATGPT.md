@@ -4,7 +4,7 @@
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Preview v0.2.2. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
+Preview v0.2.3. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
 ## 1. Obtain the callback URL
 

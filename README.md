@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Stav: v0.2.2 – předběžná verze, zatím neschválená pro produkci.**
+**Stav: v0.2.3 – předběžná verze, zatím neschválená pro produkci.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
 
@@ -12,7 +12,7 @@ Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAut
 
 ## Rychlé nastavení
 
-1. Nainstalujte ZIP z vydání v0.2.2 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
+1. Nainstalujte ZIP z vydání v0.2.3 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
 2. Otevřete Administrace → MCP OAuth.
 3. Zadejte veřejnou HTTPS adresu wiki, přesnou URL zpětného volání z ChatGPT, existující neadministrátorský účet MCP a přenositelné úložiště @data/mcpoauth (nebo externí soukromý adresář).
 4. Průvodce vytvoří OAuth klienta, RSA a šifrovací klíče a získá nebo vytvoří nativní token. Tajný klíč klienta bezpečně uložte při jeho jednorázovém zobrazení.
@@ -26,10 +26,11 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 
 | Návod | Obsah |
 |---|---|
-| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.2 |
+| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.3 |
 | [Instalace na Synology](docs/INSTALACE.cs.md) | Předpoklady, alternativní ruční konfigurace, reverse proxy, kontroly a odstavení |
 | [Připojení ChatGPT](docs/CHATGPT.cs.md) | OAuth formulář, autorizace, test čtení a zápisu |
 | [Přenositelné úložiště a migrace](docs/MIGRACE.cs.md) | Přesun na jiný hosting při zachování domény |
+| [Aktualizace přímo z DokuWiki](docs/AKTUALIZACE.cs.md) | Ověřené aktualizace z GitHubu a obnova kódu |
 | [Diagnostika a provoz](docs/DIAGNOSTIKA.cs.md) | Chybové stavy, údržba, hlášení problémů |
 
 ## Architektura a bezpečnost

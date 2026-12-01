@@ -1,4 +1,4 @@
-# Průvodce nastavením v0.2.2 bez SSH
+# Průvodce nastavením v0.2.3 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
@@ -8,7 +8,7 @@ Předběžná verze. Instalujte na testovací kopii wiki a začněte pouze čten
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.2.2.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.2.3.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -40,3 +40,5 @@ Pro autorizaci se v prohlížeči ChatGPT přihlaste do wiki účtem mcp_agent, 
 U v0.1.0 a v0.2.0 lze spravovat existující konfiguraci uloženou v state_dir/local.php, pokud je zapisovatelná PHP a má správná oprávnění. Jiné ruční umístění je nutné ponechat v ruční správě; průvodce ho automaticky nepřesouvá.
 
 Pokud průvodce selže, přejděte na [diagnostiku](DIAGNOSTIKA.cs.md). Ruční tvorba klíčů zůstává jako alternativní postup, nikoli běžný požadavek.
+
+Další verze lze instalovat z administrace: [aktualizace a obnova](AKTUALIZACE.cs.md).

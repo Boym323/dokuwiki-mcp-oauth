@@ -3,6 +3,7 @@
 All accounts, credentials and pages are disposable; nothing contacts production.
 """
 import base64
+import fcntl
 import contextlib
 import hashlib
 import http.client
@@ -97,9 +98,9 @@ def main():
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
-        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php"):
+        for f in ("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php"):
             shutil.copy(ROOT/f,plugin/f)
-        for d in ("src","vendor","lang"):
+        for d in ("src","vendor","lang","docs"):
             shutil.copytree(ROOT/d,plugin/d)
         (wiki/"conf/local.php").write_text("""<?php
 $conf['title']='MCP disposable fixture';
@@ -431,6 +432,33 @@ $conf['allowdebug']=0;
                 fallback=status(req(admin_url),200,"English plugin fallback in German wiki")
                 assert b"Local diagnostics" in fallback[2]
                 print("PASS Czech localization and English fallback preserve settings",flush=True)
+
+                assert b"Check for updates" in fallback[2]
+                # Reject update actions without explicit confirmation or CSRF,
+                # without contacting the public release API.
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.4"}
+                invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
+                assert not (moved/"conf/mcpoauth-update.pending").exists()
+                unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
+                assert b"Explicit confirmation is required." in unconfirmed[2]
+                with (moved/"conf/mcpoauth-update.lock").open("a+b") as held:
+                    fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    status(rpc(MCP,"tools/list",token=token),503,"MCP blocked by updater lock")
+                    status(req(ISSUER+"/oauth.php?action=metadata"),503,"OAuth blocked by updater lock")
+                    fcntl.flock(held,fcntl.LOCK_UN)
+                marker=moved/"conf/mcpoauth-update.pending"
+                marker.touch()
+                status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
+                marker.unlink()
+                archive=tmp/"verified-fixture-update.zip"
+                for action,expected in [("install","0.2.4"),("rollback","0.2.3")]:
+                    subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
+                        str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
+                    assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
+                    assert result(tool("core_whoAmI",token=token))["login"]==USER
+                    assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                    print("PASS existing OAuth access and page data survive "+action,flush=True)
+
 
 
 

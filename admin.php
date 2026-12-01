@@ -2,16 +2,20 @@
 declare(strict_types=1);
 
 use dokuwiki\Extension\AdminPlugin;
-use DokuWikiMcpOAuth\Setup;
+use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException};
 use function DokuWikiMcpOAuth\config;
 
 if(!defined('DOKU_INC')) die();
+require_once __DIR__.'/src/UpdateLock.php';
+require_once __DIR__.'/src/Updater.php';
 
 class admin_plugin_mcpoauth extends AdminPlugin
 {
     private ?string $message=null;
     private ?string $newSecret=null;
     private bool $success=false;
+    private bool $updateChecked=false;
+    private ?array $updateInfo=null;
 
     public function getMenuText($language) {return 'MCP OAuth';}
     public function forAdminOnly() {return true;}
@@ -28,10 +32,18 @@ class admin_plugin_mcpoauth extends AdminPlugin
     private function t(string $key): string {return $this->getLang($key);}
     private function e(string $key): string {return self::esc($this->t($key));}
     private function error(Throwable $e,string $fallback): string {
+        if($e instanceof UpdateException) {
+            $localized=$this->t($e->getMessage());
+            return $localized!==''?$localized:$this->t('update_failed');
+        }
         if(get_class($e)!==RuntimeException::class) return $this->t($fallback);
         $message=$e->getMessage();
         if(preg_match('/^Missing PHP extension: ([a-z_]+)$/D',$message,$m)) return sprintf($this->t('error_extension'),$m[1]);
         $keys = [
+            'Update lock unavailable.'=>'update_busy',
+            'Update recovery required.'=>'update_recovery',
+            'Cannot create maintenance marker.'=>'update_backup',
+            'Cannot clear maintenance marker.'=>'update_recovery',
             'Confirm that storage is inaccessible through all web aliases and accessible only to PHP/admin.'=>'confirm_storage',
             'Confirm token revocation and configuration change.'=>'confirm_change',
             'Unknown action.'=>'unknown',
@@ -96,14 +108,33 @@ class admin_plugin_mcpoauth extends AdminPlugin
             $this->message=$this->t('csrf');return;
         }
         try {
-            $this->load();
             $action=self::field('mcpoauth_action');
-            if($action==='install') {
+            $updateAction=in_array($action,['update_check','update_apply','update_rollback'],true);
+            UpdateLock::acquire(in_array($action,['update_apply','update_rollback'],true),$updateAction);
+            if($action==='update_check') {
+                $this->updateInfo=Updater::check();
+                $this->updateChecked=true;
+                $this->message=$this->t('update_checked');
+            } elseif(in_array($action,['update_apply','update_rollback'],true)) {
+                if(self::field('update_confirm')!=='yes') throw new UpdateException('update_confirm_required');
+                $this->load();
+                $cfg=config();
+                if($action==='update_apply') {
+                    if(UpdateLock::pending()) throw new UpdateException('update_recovery');
+                    Updater::install($cfg,self::field('update_version'));
+                    $this->message=$this->t('update_installed');
+                } else {
+                    Updater::rollback($cfg);
+                    $this->message=$this->t('update_rolled_back');
+                }
+            } elseif($action==='install') {
+                $this->load();
                 if(self::field('private_confirm')!=='yes') throw new RuntimeException('Confirm that storage is inaccessible through all web aliases and accessible only to PHP/admin.');
                 $r=Setup::install(self::field('base_url'),self::field('callback'),self::field('mcp_user'),self::field('private_dir'));
                 $this->newSecret=$r['secret'];
                 $this->message=$this->t('created');
             } elseif(in_array($action,['rotate','revoke','save'],true)) {
+                $this->load();
                 if(self::field('change_confirm')!=='yes') throw new RuntimeException('Confirm token revocation and configuration change.');
                 $writes=self::field('enable_writes')==='yes';
                 $pages=preg_split('/\R/u',self::field('write_pages'),-1,PREG_SPLIT_NO_EMPTY)?:[];
@@ -132,15 +163,60 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<button type="submit" class="button" name="mcpoauth_action" value="'.self::esc($action).'">'.self::esc($label).'</button> ';
     }
 
+    private function updaterPanel(?array $cfg): void {
+        echo '<h2>'.$this->e('update_title').'</h2>';
+        echo '<p>'.$this->e('update_help').'</p>';
+        try {$current=Updater::version();}
+        catch(Throwable) {echo '<p>'.$this->e('update_version_invalid').'</p>';return;}
+        echo '<p>'.$this->e('update_current').': <code>'.self::esc($current).'</code> · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth/releases">GitHub Releases</a></p>';
+        if(UpdateLock::pending()) echo '<p role="alert">'.$this->e('update_recovery').'</p>';
+        if(!class_exists(\ZipArchive::class)) echo '<p>'.$this->e('update_zip_missing').'</p>';
+        if($cfg===null) echo '<p>'.$this->e('update_config_required').'</p>';
+        $this->formStart();
+        $this->button('update_check',$this->t('update_check'));
+        echo '</form>';
+        if($this->updateChecked) {
+            $r=$this->updateInfo;
+            if($r===null) echo '<p>'.$this->e('update_no_release').'</p>';
+            else {
+                echo '<p>'.$this->e('update_available').': <code>'.self::esc($r['version']).'</code>'.($r['preview']?' ('.$this->e('update_preview').')':'').'</p>';
+                if($r['notes']!=='') echo '<pre style="white-space:pre-wrap">'.self::esc($r['notes']).'</pre>';
+                if(version_compare($r['version'],$current,'>')) {
+                    if($cfg!==null&&class_exists(\ZipArchive::class)&&!UpdateLock::pending()) {
+                        $this->formStart();
+                        echo '<input type="hidden" name="update_version" value="'.self::esc($r['version']).'">';
+                        echo '<p><label><input type="checkbox" name="update_confirm" value="yes" required> '.$this->e('update_confirm').'</label></p>';
+                        $this->button('update_apply',$this->t('update_apply'));echo '</form>';
+                    }
+                } else echo '<p>'.$this->e('update_latest').'</p>';
+            }
+        }
+        if($cfg!==null) {
+            try {$previous=Updater::previous($cfg);}
+            catch(Throwable) {echo '<p>'.$this->e('update_backup').'</p>';return;}
+            if($previous!==null) {
+                echo '<p>'.$this->e('update_previous').': <code>'.self::esc($previous).'</code></p>';
+                $this->formStart();
+                echo '<p><label><input type="checkbox" name="update_confirm" value="yes" required> '.$this->e('update_rollback_confirm').'</label></p>';
+                $this->button('update_rollback',$this->t('update_rollback'));echo '</form>';
+            }
+        }
+    }
+
     public function html() {
         global $conf;
         if(!$this->adminSession()) {echo '<p>'.$this->e('admin_required').'</p>';return;}
-        echo '<h1><img src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/logo.svg').'" alt="" width="40" height="40" style="vertical-align:middle"> DokuWiki MCP OAuth</h1><p>'.$this->e('release').' · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth">'.$this->e('documentation').'</a></p><p>'.$this->e('intro').'</p>';
+        try {UpdateLock::acquire(false,true);}
+        catch(Throwable $e) {echo '<p>'.$this->e('update_busy').'</p>';return;}
+        try {$displayVersion=Updater::version();} catch(Throwable) {$displayVersion='?';}
+        echo '<h1><img src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/logo.svg').'" alt="" width="40" height="40" style="vertical-align:middle"> DokuWiki MCP OAuth</h1><p>'.self::esc(sprintf($this->t('release'),$displayVersion)).' · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth">'.$this->e('documentation').'</a></p><p>'.$this->e('intro').'</p>';
         if($this->message!==null) echo '<p role="status">'.($this->success?'✓ ':'✗ ').self::esc($this->message).'</p>';
         try {$this->load();Setup::checkEnvironment();}
-        catch(Throwable $e) {echo '<p>'.self::esc($this->error($e,'environment_failed')).'</p>';return;}
+        catch(Throwable $e) {echo '<p>'.self::esc($this->error($e,'environment_failed')).'</p>';$this->updaterPanel(null);return;}
         echo '<p>'.$this->e('environment_ok').'</p>';
         if(!file_exists(DOKU_CONF.'mcpoauth.path')&&!is_link(DOKU_CONF.'mcpoauth.path')) {
+            $this->updaterPanel(null);
+            if(UpdateLock::pending()) return;
             echo '<h2>'.$this->e('initial').'</h2><p>'.$this->e('initial_help').'</p>';
             $base='';
             if(is_string($conf['baseurl']??null)&&str_starts_with($conf['baseurl'],'https://')) {
@@ -158,7 +234,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
             return;
         }
         try {$c=config();}
-        catch(Throwable) {echo '<p>'.$this->e('invalid_config').'</p>';return;}
+        catch(Throwable) {echo '<p>'.$this->e('invalid_config').'</p>';$this->updaterPanel(null);return;}
+        $this->updaterPanel($c);
+        if(UpdateLock::pending()) return;
         echo '<h2>'.$this->e('connection').'</h2><dl>';
         foreach(['resource'=>$this->t('resource'),'issuer'=>$this->t('issuer'),'client_id'=>$this->t('client_id'),'redirect_uri'=>$this->t('callback_label'),'user'=>$this->t('wiki_account')] as $key=>$label) {
             echo '<dt>'.self::esc($label).'</dt><dd><code>'.self::esc($c[$key]).'</code></dd>';
