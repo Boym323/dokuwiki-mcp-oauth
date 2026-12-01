@@ -64,12 +64,20 @@ function config(): array {
     $c['state_dir']=$dir;
     return $c;
 }
-/** Reject cross-origin browser RPC and unexpected Host headers; no CORS grant. */
-function checkRequestOrigin(array $c): void {
+/** Reject unexpected Host and cross-origin RPC; allow only the browser consent flow's documented exceptions. No CORS grant. */
+function checkRequestOrigin(array $c,bool $browserConsent=false): void {
     $parts=parse_url($c['resource']);
     $host=$parts['host'].(isset($parts['port'])?':'.$parts['port']:'');
     if(strcasecmp($_SERVER['HTTP_HOST']??'',$host)!==0) json(['error'=>'invalid_host'],403);
     $origin=$_SERVER['HTTP_ORIGIN']??null;
+    if($browserConsent) {
+        $method=$_SERVER['REQUEST_METHOD']??'';
+        // Authorization GET is a browser navigation, not an RPC or approval.
+        // POST may have an opaque Origin ("null") due to no-referrer or a
+        // browser context. Approval still requires the exact authenticated
+        // wiki session, request-bound one-time CSRF token and valid PKCE.
+        if($method==='GET'||($method==='POST'&&$origin==='null')) return;
+    }
     if($origin!==null && $origin!=='https://'.$host) json(['error'=>'invalid_origin'],403);
 }
 function metadata(array $c): array {
