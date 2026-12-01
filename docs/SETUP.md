@@ -1,8 +1,8 @@
 # v0.2.0 setup wizard without SSH
 
-**English** | [Čeština](PRUVODCE.cs.md)
+[Čeština](PRUVODCE.cs.md) | **English**
 
-[Home](../README.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
+[Home](../README.en.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
 Preview release. Install on an isolated wiki copy and start with read-only access. Real ChatGPT connectivity and Synology configuration have not yet been verified.
 
