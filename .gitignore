@@ -1,0 +1,4 @@
+/vendor/
+*.pem
+*.sqlite*
+/local.php
