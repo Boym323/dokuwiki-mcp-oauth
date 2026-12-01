@@ -8,6 +8,15 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.2.8 – 2026-12-01
+
+### Opraveno
+- Autorizační stránka povolí v CSP `form-action` vlastní doménu a výhradně původ (HTTPS origin) registrované callback adresy. Prohlížeč tak může dokončit přesměrování po potvrzení souhlasu. Přesná callback URL, jednorázový souhlas, PKCE a ACL se nadále kontrolují; CSP ostatních odpovědí se nemění.
+
+### Ověření a omezení
+- HTTP integrační test kontroluje CSP; CI nově zahrnuje skutečný Chromium s lokálním klientem na odlišném originu, potvrzením souhlasu a výměnou kódu za token. Nejde o produkční ChatGPT ani Safari. Skutečné chování hostingu vyžaduje ověření.
+- Po aktualizaci zahajte novou autorizaci. Klíče a konfigurace zůstávají zachovány.
+
 ## v0.2.7 – 2026-12-01
 
 ### Opraveno
