@@ -375,6 +375,12 @@ $conf['mediarevisions']=1;
                 rejected(tool("core_deleteMedia",{"media":"mediaopen:sample.txt"},token),"direct media deletion denied")
                 print("PASS native media metadata, discovery and namespace ACL",flush=True)
                 # Independent OAuth consent for mutations, without page-write scope.
+                # Native bearer calls may have replaced the cookie session. Use
+                # a fresh ordinary wiki browser login for the separate consent.
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                assert login[0] in (200,302,303)
                 mv=secrets.token_urlsafe(64)
                 mq={**q,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
                     "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(mv.encode()).digest()).decode().rstrip("=")}

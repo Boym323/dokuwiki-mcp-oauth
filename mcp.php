@@ -191,6 +191,11 @@ try {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
             $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::isMediaWrite($tool->name)?['wiki:read','wiki:media:write']:($write?['wiki:read','wiki:write']:['wiki:read'])]];
             $tool->securitySchemes=$scheme;
+            if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
+                $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name),
+                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia'],true),
+                    'openWorldHint'=>false,'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)];
+            }
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
             if($tool->name==='core_listMedia') {
                 unset($tool->inputSchema->properties->pattern,$tool->inputSchema->properties->hash);
