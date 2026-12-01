@@ -15,8 +15,8 @@ final class ToolPolicy
         'core_getPageInfo', 'core_getPageHistory', 'core_getPageLinks',
         'core_getRecentPageChanges',
     ];
-    // Only metadata operations; binary transfers and all media mutations remain denied.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage'];
+    // Read-only media operations; all media mutations remain denied.
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -33,6 +33,7 @@ final class ToolPolicy
         'core_getRecentPageChanges'=>['timestamp'],
         'core_listMedia'=>['namespace','depth'], 'core_getMediaInfo'=>['media','rev','hash'],
         'core_getMediaHistory'=>['media','first'], 'core_getMediaUsage'=>['media'],
+        'core_getMedia'=>['media','rev'],
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
