@@ -30,7 +30,7 @@ BASE = "https://localhost:18443"
 ISSUER = BASE + "/lib/plugins/mcpoauth"
 MCP = ISSUER + "/mcp.php"
 UPSTREAM = BASE + "/lib/plugins/mcp/mcp.php"
-CALLBACK = "https://client.example.invalid/callback"
+CALLBACK = "https://127.0.0.1:18443/callback"
 USER = "mcp_agent"
 PASSWORD = secrets.token_hex(24)
 SECRET = secrets.token_hex(32)
@@ -52,6 +52,14 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         self.forward()
     def forward(self):
         path = self.path
+        # Local cross-origin OAuth client fixture. Never log the callback query.
+        if self.headers.get("Host")=="127.0.0.1:18443" and urllib.parse.urlsplit(path).path=="/callback":
+            body=b"Fixture callback reached"
+            self.send_response(200)
+            self.send_header("Content-Type","text/plain")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers();self.wfile.write(body);return
         if self.deny_data and urllib.parse.urlsplit(path).path.startswith("/data/"):
             self.send_response(403)
             self.send_header("Content-Length", "0")
@@ -219,6 +227,37 @@ $conf['allowdebug']=0;
                 login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                 assert login[0] in (200,302,303),f"Wiki login HTTP {login[0]}"
                 first=status(req(url(q),origin="null"),200,"opaque-origin OAuth navigation")
+                assert "form-action 'self' https://127.0.0.1:18443;" in first[1]["Content-Security-Policy"]
+                assert "frame-ancestors 'none'" in first[1]["Content-Security-Policy"]
+                # Real browser regression: unlike urllib, Chromium enforces CSP
+                # on redirects after form POST. Separate browser login/session.
+                if os.environ.get("MCP_BROWSER_TEST")=="1":
+                    from playwright.sync_api import sync_playwright
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True)
+                        context=browser.new_context(ignore_https_errors=True)
+                        page=context.new_page()
+                        page.goto(BASE+"/doku.php?do=login")
+                        page.locator('input[name="u"]').fill(USER)
+                        page.locator('input[name="p"]').fill(PASSWORD)
+                        page.locator('input[name="p"]').press("Enter")
+                        page.wait_for_load_state("load")
+                        browser_q={**q,"state":secrets.token_hex(24),"ui_locales":"cs-CZ"}
+                        page.goto(url(browser_q))
+                        assert page.get_by_role("button",name="Povolit",exact=True).is_visible()
+                        page.get_by_role("button",name="Povolit",exact=True).click()
+                        page.wait_for_url(re.compile(re.escape(CALLBACK)+r"\?.+"),timeout=15000)
+                        browser_values=urllib.parse.parse_qs(urllib.parse.urlparse(page.url).query)
+                        assert browser_values.get("state")==[browser_q["state"]] and browser_values.get("code")
+                        assert "Fixture callback reached" in page.locator("body").inner_text()
+                        # Verify the received authorization code can actually be exchanged.
+                        browser_tokens=js(status(req(meta["token_endpoint"],{
+                            "grant_type":"authorization_code","client_id":CLIENT,"client_secret":SECRET,
+                            "redirect_uri":CALLBACK,"code":browser_values["code"][0],
+                            "code_verifier":verifier,"resource":MCP}),200,"real browser callback code exchanged"))
+                        assert result(tool("core_whoAmI",token=browser_tokens["access_token"]))["login"]==USER
+                        context.close();browser.close()
+                    print("PASS Chromium consent POST follows registered cross-origin callback",flush=True)
                 csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',first[2]).group(1).decode()
                 # A second form or reload must not overwrite the first pending consent.
                 second=status(req(url({**q,"ui_locales":"cs-CZ"}),origin="https://chatgpt.com"),200,"cross-origin Czech OAuth navigation")
@@ -479,7 +518,7 @@ $conf['allowdebug']=0;
                 assert b"Check for updates" in fallback[2]
                 # Reject update actions without explicit confirmation or CSRF,
                 # without contacting the public release API.
-                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.8"}
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.2.9"}
                 invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
@@ -494,7 +533,7 @@ $conf['allowdebug']=0;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.2.8"),("rollback","0.2.7")]:
+                for action,expected in [("install","0.2.9"),("rollback","0.2.8")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected

@@ -8,6 +8,15 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.2.8 – 2026-12-01
+
+### Fixed
+- Consent-page CSP `form-action` allows self and only the registered HTTPS callback origin, permitting the browser to follow the redirect after form submission. Exact callback URL, one-time consent, PKCE and ACL checks remain enforced; other responses retain their existing CSP.
+
+### Verification and limitations
+- HTTP integration checks the CSP; CI adds real Chromium with a local client on a different origin, consent submission and code exchange. This is not production ChatGPT or Safari. Live hosting still requires verification.
+- Start a fresh authorization after upgrading. Existing keys and configuration remain intact.
+
 ## v0.2.7 – 2026-12-01
 
 ### Fixed
