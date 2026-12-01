@@ -32,15 +32,36 @@ function config(): array {
         $u=parse_url($c[$k]);
         if(!$u||($u['scheme']??'')!=='https'||empty($u['host'])||(isset($u['user'])||isset($u['pass']))||isset($u['fragment'])) throw new \RuntimeException('Invalid URL');
     }
-    if ($c['resource']!==$c['issuer'].'/mcp.php'||$c['upstream']===$c['resource']||
+    if (!str_ends_with($c['issuer'],'/lib/plugins/mcpoauth')||
+        $c['resource']!==$c['issuer'].'/mcp.php'||
+        $c['upstream']!==substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')).'/lib/plugins/mcp/mcp.php'||
         strlen($c['encryption_key'])<32||!is_bool($c['enable_writes']??null)||!is_array($c['write_pages']??null)||
-       preg_match('/[\r\n]/',$c['upstream_token'])||!str_starts_with($c['upstream'],substr($c['issuer'],0,strpos($c['issuer'],'/lib/plugins/')).'/lib/plugins/mcp/')) throw new \RuntimeException('Invalid configuration');
+       preg_match('/[\x00-\x20\x7f]/',$c['upstream_token'])!==0) throw new \RuntimeException('Invalid configuration');
     $dir=realpath($c['state_dir']);
     if(!$dir||str_starts_with($dir.DIRECTORY_SEPARATOR,$root.DIRECTORY_SEPARATOR)||
        str_starts_with($dir.DIRECTORY_SEPARATOR,$web.DIRECTORY_SEPARATOR)||
        (fileperms($dir)&0077)!==0) throw new \RuntimeException('Unsafe state directory');
+    foreach (['private.pem','public.pem'] as $key) {
+        $p=$dir.'/'.$key;
+        if(!is_file($p)||is_link($p)||(fileperms($p)&0077)!==0) throw new \RuntimeException('Unsafe key file');
+    }
+    foreach (['oauth.sqlite','exchange.lock','write.lock'] as $file) {
+        $p=$dir.'/'.$file;
+        if(is_link($p)||(file_exists($p)&&(!is_file($p)||(fileperms($p)&0077)!==0))) throw new \RuntimeException('Unsafe state file');
+    }
+    foreach ($c['write_pages'] as $page) {
+        if(!is_string($page)||$page===''||cleanID($page)!==$page) throw new \RuntimeException('Invalid write page');
+    }
     $c['state_dir']=$dir;
     return $c;
+}
+/** Reject cross-origin browser RPC and unexpected Host headers; no CORS grant. */
+function checkRequestOrigin(array $c): void {
+    $parts=parse_url($c['resource']);
+    $host=$parts['host'].(isset($parts['port'])?':'.$parts['port']:'');
+    if(strcasecmp($_SERVER['HTTP_HOST']??'',$host)!==0) json(['error'=>'invalid_host'],403);
+    $origin=$_SERVER['HTTP_ORIGIN']??null;
+    if($origin!==null && $origin!=='https://'.$host) json(['error'=>'invalid_origin'],403);
 }
 function metadata(array $c): array {
     return ['issuer'=>$c['issuer'],'authorization_endpoint'=>$c['issuer'].'/oauth.php?action=authorize',
