@@ -4,7 +4,7 @@
 
 [Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Předběžná verze v0.2.5. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+Předběžná verze v0.2.6. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
 ## 1. Získání callback URL
 
@@ -74,3 +74,5 @@ Základní testovací scénář:
 Při zápisu nepoužívejte souběžně tentýž servisní účet mimo tuto bránu. Brána používá místní zámek a wiki lock, nejedná se však o univerzální transakci proti libovolným přímým změnám souborů či API. Až po validaci přidejte do write_pages konkrétní skutečné stránky. Před úpravou existující dokumentace vždy načtěte původní obsah a zachovejte kontext i revize.
 
 Pro zápis do celé wiki zadejte v administraci MCP OAuth samotnou `*` do seznamu povolených stránek, povolte zápis a potvrďte uložení. ACL účtu MCP nadále platí. Po změně znovu autorizujte ChatGPT.
+
+Při chybě `invalid_origin` během přechodu na autorizační stránku aktualizujte plugin alespoň na v0.2.6. Tato verze rozlišuje navigaci OAuth od MCP a neoslabuje kontrolu Origin na MCP ani tokenovém endpointu. Pokud chyba přetrvává, ověřte, zda nastala při otevření souhlasu, jeho potvrzení, nebo výměně tokenu; nezveřejňujte tajné údaje.
