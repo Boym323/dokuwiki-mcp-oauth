@@ -12,4 +12,6 @@ return [
     'state_dir' => '/private/path/mcpoauth',
     'encryption_key' => 'REPLACE_WITH_RANDOM_SECRET',
     'enable_writes' => false,
+    // Exact canonical IDs only. Start with a dedicated staging/test page.
+    'write_pages' => ['playground:mcpoauth_test'],
 ];
