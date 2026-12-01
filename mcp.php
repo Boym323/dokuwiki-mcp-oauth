@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream};
+use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException};
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\ResourceServer;
 use function DokuWikiMcpOAuth\{config,json,challenge};
@@ -32,7 +32,7 @@ try {
         json(['jsonrpc'=>'2.0','id'=>null,'error'=>['code'=>-32700,'message'=>'Parse error']]);
     }
     $id=($rpc instanceof stdClass)?($rpc->id??null):null;
-    if(!is_null($id)&&!is_string($id)&&!is_int($id)) $id=null;
+    if(!is_string($id)&&!is_int($id)) $id=null;
     try{ToolPolicy::assertAllowed($rpc,$scopes);}catch(DomainException) {
         json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Request denied']]);
     }
@@ -40,19 +40,50 @@ try {
     if(in_array($method,['notifications/initialized','notifications/cancelled'],true)) {
         http_response_code(202);exit;
     }
-    if(!property_exists($rpc,'id')) json(['error'=>'id_required'],400);
+    if($id===null) json(['error'=>'id_required'],400);
     if($method==='ping') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>(object)[]]);
     $upstream=new Upstream($c);
     $upstream->assertIdentity();
-    // Writes deliberately remain blocked until a revision-aware integration test and review.
-    if($method==='tools/call' && in_array($rpc->params->name,['core_savePage','core_appendPage'],true)) {
-        json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Writes disabled pending integration validation']],'isError'=>true]]);
+    $forward=['jsonrpc'=>'2.0','id'=>$id,'method'=>$method];
+    if($method==='tools/call') {
+        $name=$rpc->params->name;
+        $args=(array)($rpc->params->arguments??new stdClass());
+        if(in_array($name,['core_savePage','core_appendPage'],true)) {
+            try {
+                $upstream->write($name,$args);
+                $result=['content'=>[['type'=>'text','text'=>'Page write confirmed. Re-read the page and its revision.']],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous write failed.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if($name==='core_getPageInfo') $args['hash']=true;
+        $forward['params']=['name'=>$name,'arguments'=>(object)$args];
+    } elseif($method==='initialize') {
+        if(!($rpc->params??null) instanceof stdClass) json(['error'=>'invalid_request'],400);
+        $forward['params']=$rpc->params;
     }
-    $forward=json_decode($body,true,128,JSON_THROW_ON_ERROR);
     $response=$upstream->rpc($forward);
-    if($method==='tools/list' && isset($response['result']['tools'])) {
-        $allowed=ToolPolicy::allowedTools(['wiki:read']);
-        $response['result']['tools']=array_values(array_filter($response['result']['tools'],fn($tool)=>in_array($tool['name']??null,$allowed,true)));
+    if($method==='tools/list' && isset($response['result']->tools)) {
+        $allowed=ToolPolicy::allowedTools($scopes);
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true)));
+        foreach($tools as $tool) {
+            $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
+            $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
+            $tool->securitySchemes=$scheme;
+            $tool->_meta=(object)((array)($tool->_meta??new stdClass())+['securitySchemes'=>$scheme]);
+            if($tool->name==='core_aclCheck') {
+                unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
+            }
+            if($write) {
+                $tool->description.=' Requires the current revision and MD5 hash from core_getPageInfo; for a new page use revision 0 and empty hash. Only explicitly allowed page IDs can be written.';
+                $tool->inputSchema->properties->expected_revision=(object)['type'=>'integer','description'=>'Current revision, or 0 for creation'];
+                $tool->inputSchema->properties->expected_hash=(object)['type'=>'string','description'=>'Current MD5 hash, or empty for creation'];
+                $tool->inputSchema->required=array_values(array_unique(array_merge($tool->inputSchema->required??[],['expected_revision','expected_hash'])));
+            }
+            $tool->inputSchema->additionalProperties=false;
+        }
+        $response['result']->tools=$tools;
     }
     json($response);
 } catch(Throwable $e) {
