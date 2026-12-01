@@ -1,0 +1,77 @@
+# Changelog – DokuWiki MCP OAuth
+
+[Čeština](CHANGELOG.md) | **English**
+
+[Home](../README.en.md) · [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases)
+
+Notable changes are listed newest first. Version numbers follow semantic versioning. The dates below identify the corresponding code merges into main; they do not establish that an installation ZIP is available. All versions to date are previews. Passing CI does not replace verification of the actual ChatGPT client, hosting environment or independent security review.
+
+## Unreleased
+
+### Added
+- Bilingual changelog covering all previous versions.
+- Maintenance rules and CI changelog validation; input for new release notes.
+
+## v0.2.3 – 2026-12-01
+
+### Added
+- Update checks and installation from MCP OAuth administration, with semantic version comparison, release notes and explicit administrator confirmation.
+- SHA-256, size and ZIP structure validation; fixed GitHub Releases source.
+- Code backup in protected storage, recovery after copy failures and manual rollback.
+- Request lock and incomplete-update marker; Czech and English recovery guides.
+
+### Verification and limitations
+- CI run 147: native DokuWiki Mort installer, simulated failure, update to test version 0.2.4 and rollback; configuration, keys, SQLite and existing OAuth access remained intact.
+- Initial updater installation is manual. Subsequent updates require PHP Zip and working protected storage. SHA-256 from the same release is not an independent signature. A PHP crash may require manual code recovery; OAuth data is not rolled back.
+- [PR #5](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/5) · [CI run 147](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46664744007)
+
+## v0.2.2 – 2026-12-01
+
+### Added
+- Czech and English administration, including known validation errors; English fallback for other languages.
+- Original SVG logo and DokuWiki catalog submission draft.
+
+### Changed
+- Plugin name, author and description; documentation updated for the new interface.
+
+### Verification and limitations
+- CI run 114: Czech administration, translated errors, English fallback and existing OAuth/migration tests.
+- Public catalog registration has not been performed. The v0.2.2 tag was unavailable when reconstructing this history; this entry is based on the merged PR, not a verified release package.
+- [PR #4](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/4) · [CI run 114](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46660223986)
+
+## v0.2.1 – 2026-12-01
+
+### Added
+- Portable `@data/mcpoauth` storage with a relative configuration pointer.
+- Non-secret preflight probes before key generation and runtime storage protection checks.
+- Bilingual migration guide for retaining the public URL; compatibility with v0.2.0 external storage.
+
+### Verification and limitations
+- CI run 86: relocation of a test wiki to a different absolute path, existing OAuth token, refresh and revision-checked writes.
+- In-tree storage requires denial of all HTTP access at the proxy and backend. Plugin checks do not replace web-server protection of all aliases.
+- [PR #3](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/3) · [CI run 86](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46658316227)
+
+## v0.2.0 – 2026-12-01
+
+### Added
+- DokuWiki admin wizard generating RSA keys, OAuth client credentials and encryption key, and retrieving a native token.
+- One-time secret display, secret rotation, current token revocation and local diagnostics.
+- Administration settings for restricted writes and exact page allowlist.
+
+### Verification and limitations
+- CI run 42: administrator access, CSRF, private storage, preservation of existing configuration and revocation.
+- Manual key generation is no longer needed when PHP permissions are adequate. The original wizard uses an external private directory.
+- [PR #2](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/2) · [CI run 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534)
+
+## v0.1.0 – 2026-12-01
+
+### Added
+- Initial standalone companion for direct HTTPS/OAuth access to the original MCP plugin without a tunnel.
+- Authorization code flow with PKCE S256, authorization-server and protected-resource metadata, consent through a DokuWiki account and SQLite token state.
+- Read-only by default, optional writes to allowlisted pages with ACL, revision and hash checks; deletion and administration blocked.
+- Manual configuration, installation guide, tests and ZIP build with Composer dependencies.
+
+### Verification and limitations
+- CI run 25: OAuth, security regressions and DokuWiki Mort integration.
+- Preview release, manual key generation and configuration. Actual ChatGPT connectivity was not verified.
+- [PR #1](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/1) · [CI run 25](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46649110742)
