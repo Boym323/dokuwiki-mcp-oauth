@@ -310,7 +310,7 @@ $conf['mediarevisions']=1;
                 tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
-                assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage"} <= names, "Media tools missing from OAuth discovery"
+                assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
                 assert not ({"core_saveMedia","core_deleteMedia"} & names)
                 public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
                 assert public["id"]=="mediaopen:sample.txt"
@@ -326,6 +326,14 @@ $conf['mediarevisions']=1;
                     rejected(denied_listing,"restricted media list denied")
                 root_listing=result(tool("core_listMedia",{"namespace":"","depth":3},token))
                 assert not any(item["id"].startswith("secret:") for item in root_listing)
+                search=result(tool("core_searchMedia",{"query":".TXT","namespace":"mediaopen","depth":1,"limit":1},token))
+                assert search["total"]==2 and search["items"][0]["id"]=="mediaopen:large.txt"
+                search_next=result(tool("core_searchMedia",{"query":".txt","namespace":"mediaopen","depth":1,"limit":1,"offset":1},token))
+                assert search_next["items"][0]["id"]=="mediaopen:sample.txt"
+                hidden=result(tool("core_searchMedia",{"query":"hidden.txt","depth":3},token))
+                assert hidden["total"]==0 and hidden["items"]==[]
+                rejected(tool("core_searchMedia",{"query":".*","depth":3},token),"media search regex denied")
+                print("PASS literal media search pagination and ACL",flush=True)
                 binary=result(tool("core_getMedia",{"media":"mediaopen:sample.txt"},token))
                 assert binary["id"]=="mediaopen:sample.txt" and binary["revision"]==public["revision"]
                 assert binary["encoding"]=="base64" and binary["size"]==len(b"fixture-media-allowed")

@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Vyhledávání příloh podle doslovné části ID, s omezením hloubky a stránkováním výsledků filtrovaných nativními ACL. Opraven test historie: používá dvě platné PNG revize namísto TXT, které Mort výchozí konfigurací zakazuje.
+
 - Rozpracované čtení příloh do 64 KiB v Base64 s kontrolou revize, velikosti a SHA-256; při zapnutém nativním debug logu je binární čtení blokováno. Historie vrací pouze ID, revizi, typ a změnu velikosti; odkazy pouze v rozsahu viditelném uživateli. Zápis a mazání zůstávají zakázány; klientský přenos souborů není ověřen.
 
 ### Přidáno

@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Literal media ID substring search with bounded depth and pagination of ACL-filtered results. Fixed the history fixture to use two valid PNG revisions rather than TXT, which Mort disallows by default.
+
 - Work-in-progress inline media reads up to 64 KiB as Base64 with revision, size and SHA-256 checks; binary reads are disabled when native debug logging is enabled. History projects only ID, revision, type and size change; references are caller-visible only. Media writes and deletion remain denied; client file transfer is not verified.
 
 ### Added
