@@ -1,7 +1,6 @@
 base mcpoauth
-author DokuWiki MCP OAuth contributors
-email 
+author Boym323
 date 2026-12-01
-name DokuWiki MCP OAuth 0.2.1 (preview)
-desc OAuth companion endpoint for the upstream MCP plugin
+name DokuWiki MCP OAuth
+desc v0.2.2 (preview) — Propojení DokuWiki s ChatGPT přes OAuth a MCP, čtení a řízený zápis.
 url https://github.com/Boym323/dokuwiki-mcp-oauth
