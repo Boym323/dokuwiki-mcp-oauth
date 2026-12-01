@@ -6,6 +6,7 @@ use League\OAuth2\Server\{AuthorizationServer,Exception\OAuthServerException};
 use League\OAuth2\Server\Grant\{AuthCodeGrant,RefreshTokenGrant};
 use function DokuWikiMcpOAuth\{config,json,emit,metadata,protectedMetadata};
 if(!defined('DOKU_INC')) define('DOKU_INC',__DIR__.'/../../../');
+if (($_GET['action']??'metadata')!=='authorize') define('NOSESSION',true);
 require_once DOKU_INC.'inc/init.php';
 require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/src/bootstrap.php';
@@ -50,13 +51,14 @@ try {
             $store->db->commit();
         } catch(Throwable $e) {
             if($store->db->inTransaction()) $store->db->rollBack();
+            if($store->refreshReplay) $store->revokeBinding();
             throw $e;
         } finally {flock($lock,LOCK_UN); fclose($lock);}
         emit($response);
     }
     if($action!=='authorize'||!in_array($method,['GET','POST'],true)) json(['error'=>'invalid_request'],405);
     // Browser consent uses the existing wiki login, never a bearer-authenticated request.
-    if(isset($_SERVER['HTTP_AUTHORIZATION']) || isset($_SERVER['PHP_AUTH_USER'])) json(['error'=>'access_denied'],403);
+    if(isset($_SERVER['HTTP_AUTHORIZATION']) || isset($_SERVER['PHP_AUTH_USER']) || isset($_SERVER['HTTP_X_DOKUWIKI_TOKEN'])) json(['error'=>'access_denied'],403);
     $q=$request->getQueryParams();
     if(($q['client_id']??null)!==$c['client_id']||($q['redirect_uri']??null)!==$c['redirect_uri']||
       ($q['response_type']??null)!=='code'||($q['code_challenge_method']??null)!=='S256'||
