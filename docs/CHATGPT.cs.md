@@ -1,0 +1,72 @@
+# Připojení ChatGPT přímo k DokuWiki
+
+[Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+
+Předběžná verze v0.1.0. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+
+## 1. Získání callback URL
+
+V ChatGPT otevřete správu vlastních pluginů/konektorů MCP a vytvořte nový. Vyberte Adresa URL serveru, OAuth a Uživatelem definovaný klient OAuth. Z rozšířených nastavení zkopírujte přesnou URL zpětného volání do soukromého local.php na Synology. Pokud klient vyžaduje nejprve funkční metadata, lze zkusit ruční vyplnění polí; nepoužívejte odhadnutý callback ani wildcard. Pokud URL nelze získat, zastavte konfiguraci a řešte to před aktivací.
+
+## 2. Hodnoty ve formuláři
+
+Příklad pro vlastní doménu wiki v kořeni webu:
+
+| Pole | Hodnota |
+|---|---|
+| Název | DokuWiki |
+| Popis | Čtení a řízená aktualizace dokumentace |
+| Připojení | Adresa URL serveru (ne Tunel) |
+| Adresa serveru | https://wiki.example.invalid/lib/plugins/mcpoauth/mcp.php |
+| Ověřování | OAuth |
+| Registrace klienta | Uživatelem definovaný klient OAuth |
+| URL zpětného volání | Přesná URL zobrazená ChatGPT |
+| ID klienta | chatgpt-dokuwiki (musí souhlasit s local.php) |
+| Tajný klíč klienta | Původní náhodný client secret, nikoliv jeho hash |
+| Metoda ověřování token endpointu | client_secret_basic (podporován je i client_secret_post) |
+| Základní rozsah | wiki:read |
+| Výchozí rozsah | wiki:read |
+| PKCE | S256 |
+| OIDC | Vypnuto |
+| Registrace URL | Prázdná |
+
+Do tajného klíče nevkládejte nativní DokuWiki API token. Ten zůstává pouze na serveru.
+
+Pokud discovery nevyplní údaje automaticky, použijte tyto hodnoty (nahraďte doménu):
+
+| OAuth pole | Hodnota |
+|---|---|
+| Autorizační URL | https://wiki.example.invalid/lib/plugins/mcpoauth/oauth.php?action=authorize |
+| URL tokenu | https://wiki.example.invalid/lib/plugins/mcpoauth/oauth.php?action=token |
+| Základní URL autorizačního serveru (issuer) | https://wiki.example.invalid/lib/plugins/mcpoauth |
+| Zdroj (resource) | https://wiki.example.invalid/lib/plugins/mcpoauth/mcp.php |
+
+Před vytvořením zkontrolujte důvěryhodnost serveru a oprávnění. Potvrďte rizika pouze v případě, že jde o vaši vlastní instalaci.
+
+## 3. Autorizace
+
+V prohlížeči, který se používá pro OAuth, se přihlaste do vlastní DokuWiki jako nakonfigurovaný neadministrátorský účet. Pokud máte běžně otevřenou relaci administrátora, použijte oddělený profil/prohlížeč, pokud jej klient pro autorizaci podporuje. Autorizace s admin účtem je záměrně zamítnuta. Na vlastní doméně potvrďte souhlas s wiki:read. Pokud se zobrazí výzva k přihlášení, otevřete wiki v další kartě, přihlaste se a obnovte autorizační stránku.
+
+## 4. Akceptační test v chatu
+
+Po připojení vyberte plugin DokuWiki v nabídce nástrojů a požádejte postupně:
+
+1. „Pomocí DokuWiki MCP ověř, pod jakým účtem jsi přihlášený.“
+2. „Vyhledej stránky obsahující Node-RED. Nic neměň.“
+3. „Načti stránku nodered a informaci o její revizi. Nic neupravuj.“
+
+Jde o příklad názvu stránky, použijte existující ID ve své wiki. Ověřte, že core_whoAmI hlásí očekávaný účet, skupinu mcp, isadmin=false a ismanager=false. Vyzkoušejte zamítnutí čtení stránky, ke které účet podle ACL přístup nemá. Nástroje pro zápis nesmějí být v režimu wiki:read dostupné. Znovu ověřte připojení po vypršení krátkodobého tokenu (15 minut), aby se prokázala obnova relace. Automatické CI testy nejsou důkazem kompatibility s konkrétním účtem ChatGPT.
+
+## 5. Zápis (až po bezpečnostní kontrole)
+
+Po úspěšném read-only testu a nezávislé kontrole použijte izolovanou testovací wiki. Nastavte enable_writes=true a write_pages pouze na vyhrazené testovací ID. Změna konfiguračního bindingu zneplatní dřívější tokeny pro aktuální konfiguraci; při požadavku na definitivní revokaci použijte postup v instalačním návodu. Odpojte a znovu autorizujte konektor s rozsahy wiki:read a wiki:write.
+
+Základní testovací scénář:
+
+- Vytvořit testovací stránku s expected_revision=0 a expected_hash="".
+- Načíst core_getPageInfo, následně uložit nebo připojit text s aktuálním expected_revision a expected_hash.
+- Ověřit obsah a historii pomocí core_getPage a core_getPageHistory.
+- Pokus o uložení se starým hashem/revizí, prázdným textem, zakázaným ID a administrátorským nástrojem musí skončit odmítnutím.
+- Pokud výsledek zápisu není jednoznačný, nejprve znovu načtěte stránku a historii. Neposílejte slepě stejný požadavek.
+
+Při zápisu nepoužívejte souběžně tentýž servisní účet mimo tuto bránu. Brána používá místní zámek a wiki lock, nejedná se však o univerzální transakci proti libovolným přímým změnám souborů či API. Až po validaci přidejte do write_pages konkrétní skutečné stránky. Před úpravou existující dokumentace vždy načtěte původní obsah a zachovejte kontext i revize.
