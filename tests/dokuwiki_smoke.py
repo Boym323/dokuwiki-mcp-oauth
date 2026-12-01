@@ -341,9 +341,15 @@ $conf['mediarevisions']=1;
                 rejected(tool("core_getMediaUsage",{"media":"secret:hidden.txt"},token),"media references ACL")
                 rejected(tool("core_getMediaHistory",{"media":"secret:hidden.txt"},token),"media history ACL")
                 # Seed a real media changelog through the native API in this disposable wiki.
-                hid="mediahistory:fixture.txt"
-                first=b"First media revision"
-                second=b"Second media revision"
+                # Mort disables txt uploads by default; use valid distinct PNGs.
+                import struct,zlib
+                def fixture_png(rgb):
+                    def chunk(kind,data):
+                        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+                    return bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(bytes([0,*rgb])))+chunk(b"IEND",b"")
+                hid="mediahistory:fixture.png"
+                first=fixture_png((255,0,0))
+                second=fixture_png((0,0,255))
                 assert result(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(first).decode(),"overwrite":False},native,UPSTREAM)) in (1,"1",True)
                 original=result(tool("core_getMediaInfo",{"media":hid},token))
                 time.sleep(1.1)
