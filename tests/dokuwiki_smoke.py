@@ -192,6 +192,9 @@ $conf['allowdebug']=0;
                 unauth=status(rpc(MCP,"tools/list"),401,"MCP authentication required")
                 assert "resource_metadata" in unauth[1]["WWW-Authenticate"]
                 assert result(tool("core_whoAmI",token=native,url=UPSTREAM))["login"]==USER
+                # A browser must have its own session, not the native API token session.
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 verifier=secrets.token_urlsafe(64)
                 challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
                 q={"action":"authorize","client_id":CLIENT,"redirect_uri":CALLBACK,"response_type":"code","scope":"wiki:read wiki:write",
@@ -200,7 +203,8 @@ $conf['allowdebug']=0;
                 status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected")
                 status(req(url({**q,"redirect_uri":"https://other.example.invalid/"})),400,"unregistered callback rejected")
                 status(req(url(q)),403,"consent requires wiki login")
-                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                assert login[0] in (200,302,303),f"Wiki login HTTP {login[0]}"
                 consent=status(req(url(q)),200,"authenticated consent")
                 csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
                 status(req(url(q),{"csrf":"invalid","approve":"yes"}),403,"CSRF rejected")
