@@ -1,8 +1,8 @@
 # Installation on Synology (DSM)
 
-**English** | [Čeština](INSTALACE.cs.md)
+[Čeština](INSTALACE.cs.md) | **English**
 
-[Home](../README.md) · [Setup wizard](SETUP.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
+[Home](../README.en.md) · [Setup wizard](SETUP.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
 ## 0. Status and architecture
 
