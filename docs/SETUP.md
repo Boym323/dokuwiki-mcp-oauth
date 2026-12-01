@@ -1,4 +1,4 @@
-# v0.2.3 setup wizard without SSH
+# v0.2.4 setup wizard without SSH
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
@@ -8,7 +8,7 @@ Preview release. Install on an isolated wiki copy and start with read-only acces
 
 ## 1. Installation
 
-- Download **mcpoauth-v0.2.3.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download **mcpoauth-v0.2.4.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 
@@ -16,7 +16,7 @@ Preview release. Install on an isolated wiki copy and start with read-only acces
 
 Enter the public HTTPS wiki URL, the exact callback URL from the ChatGPT form, an existing non-admin account (e.g. mcp_agent), and the default @data/mcpoauth storage value or an absolute external private directory path. The account must belong to group mcp, be allowed to use the Remote API, and have restricted ACLs.
 
-Portable @data/mcpoauth uses DokuWiki's data directory and requires HTTP denial of the entire data directory. See [migration and server protection](MIGRATION.md). An external private directory must be outside all web roots and aliases. In both cases the directory must be empty, mode 0700 and writable by PHP-FPM. The plugin creates it if a safe existing parent is writable. On Synology you may need to create a private folder using DSM File Station and configure PHP-FPM permissions; also check open_basedir. Use verified local paths rather than guesses. Never grant access to all users or use chmod 777.
+Portable @data/mcpoauth uses DokuWiki's data directory and requires HTTP denial of the entire data directory. See [migration and server protection](MIGRATION.md). An external private directory must be outside all web roots and aliases. In both cases the directory must be empty, mode 0700 and writable by PHP-FPM. The plugin creates it if a safe existing parent is writable and automatically sets mode 0700 on existing empty storage. It never changes ownership or nonempty directories. On Synology you may need to create a private folder using DSM File Station and configure PHP-FPM permissions; also check open_basedir. Use verified local paths rather than guesses. Never grant access to all users or use chmod 777.
 
 Confirm the private location and click Generate keys and configure OAuth. The wizard generates RSA 3072 keys, a random Client ID and Client Secret, its hash, and a separate encryption key. It reuses the selected user's native API token or creates it through DokuWiki. Configuration is stored in protected storage, with a pointer in conf; portable paths are relative to the wiki data directory. SQLite is initialized on first use. Existing configuration is not overwritten.
 
