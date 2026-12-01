@@ -17,7 +17,8 @@ class admin_plugin_mcpoauth extends AdminPlugin
     public function forAdminOnly() {return true;}
 
     private function adminSession(): bool {
-        return auth_isadmin()&&session_status()===PHP_SESSION_ACTIVE&&
+        // doku.php closes the authenticated session before dispatching admin actions.
+        return auth_isadmin()&&session_id()!==''&&
             !empty($_SESSION[DOKU_COOKIE]['auth']['user'])&&
             ($_SESSION[DOKU_COOKIE]['auth']['user']===($_SERVER['REMOTE_USER']??null))&&
             !isset($_SESSION[DOKU_COOKIE]['auth']['token'])&&
