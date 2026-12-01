@@ -1,8 +1,8 @@
 # Diagnostika a provoz
 
-[English](TROUBLESHOOTING.md) | **Čeština**
+**Čeština** | [English](TROUBLESHOOTING.md)
 
-[Úvod](../README.cs.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md)
+[Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md)
 
 ## Rychlá diagnostika
 
