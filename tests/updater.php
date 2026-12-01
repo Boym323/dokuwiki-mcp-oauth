@@ -1,0 +1,72 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../src/Updater.php';
+use DokuWikiMcpOAuth\{Updater,UpdateException};
+function check(bool $ok,string $label): void {
+    if(!$ok) throw new RuntimeException('FAIL '.$label);
+    echo 'PASS '.$label.PHP_EOL;
+}
+function denied(callable $fn,string $key,string $label): void {
+    try {$fn();} catch(UpdateException $e) {check($e->getMessage()===$key,$label);return;}
+    throw new RuntimeException('FAIL '.$label);
+}
+function release(string $v,bool $draft=false,bool $preview=true): array {
+    $name='mcpoauth-v'.$v.'.zip';
+    $url='https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v'.$v.'/';
+    return ['tag_name'=>'v'.$v,'draft'=>$draft,'prerelease'=>$preview,'body'=>'<script>not trusted</script>',
+        'assets'=>[['name'=>$name,'state'=>'uploaded','size'=>100,'browser_download_url'=>$url.$name],
+            ['name'=>$name.'.sha256','state'=>'uploaded','size'=>100,'browser_download_url'=>$url.$name.'.sha256']]];
+}
+$a=release('0.2.10');$b=release('0.2.9');$c=release('1.0.0',true);
+check(Updater::select([$b,$c,$a])['version']==='0.2.10','semantic order, draft excluded');
+check(Updater::select([$a])['preview']===true,'preview labelled');
+check(Updater::select([release('0.3.0',false,false)])['preview']===false,'stable labelled');
+$bad=release('9.9.9');$bad['assets'][0]['browser_download_url']='https://evil.example.invalid/a.zip';
+check(Updater::select([$bad,$a])['version']==='0.2.10','foreign asset URL rejected');
+$bad=release('9.9.9');array_pop($bad['assets']);
+check(Updater::select([$bad])===null,'missing checksum asset rejected');
+$bad=release('9.9.9');$bad['assets'][0]['size']=1000000000;
+check(Updater::select([$bad])===null,'oversized asset rejected');
+$bad=release('9.9.9');$bad['assets'][0]['digest']='sha1:abc';
+check(Updater::select([$bad])===null,'unexpected digest rejected');
+$bad=release('9.9.9');$bad['assets'][]=$bad['assets'][0];
+check(Updater::select([$bad])===null,'duplicate asset rejected');
+$hash=str_repeat('a',64);
+check(Updater::checksum($hash.'  mcpoauth-v0.2.4.zip'."\n",'mcpoauth-v0.2.4.zip')===$hash,'sha256sum format');
+denied(fn()=>Updater::checksum($hash.'  wrong.zip','mcpoauth-v0.2.4.zip'),'update_checksum','wrong checksum filename');
+denied(fn()=>Updater::checksum($hash.'  mcpoauth-v0.2.4.zip'."\n".$hash.'  x','mcpoauth-v0.2.4.zip'),'update_checksum','multiple checksum lines');
+$dir=sys_get_temp_dir().'/mcpoauth-update-test-'.bin2hex(random_bytes(12));
+mkdir($dir,0700);
+try {
+    $path=$dir.'/test.zip';
+    $files=['VERSION'=>"0.2.4\n",'plugin.info.txt'=>"base mcpoauth\n",'admin.php'=>'test','mcp.php'=>'test','oauth.php'=>'test',
+        'src/Updater.php'=>'test','src/UpdateLock.php'=>'test','vendor/autoload.php'=>'test','lang/en/lang.php'=>'test','lang/cs/lang.php'=>'test'];
+    $make=static function(array $extra=[],bool $symlink=false) use($path,$files):string {
+        $zip=new ZipArchive();
+        if($zip->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('Cannot make fixture');
+        foreach($files+$extra as $n=>$body) $zip->addFromString('mcpoauth/'.$n,$body);
+        if($symlink) {
+            $zip->addFromString('mcpoauth/src/link','../other.php');
+            $zip->setExternalAttributesName('mcpoauth/src/link',ZipArchive::OPSYS_UNIX,0120777<<16);
+        }
+        $zip->close();
+        return hash_file('sha256',$path);
+    };
+    $sha=$make();
+    $m=Updater::inspect($path,'0.2.4',$sha);
+    check(count($m)===count($files)&&$m['VERSION']===hash('sha256',"0.2.4\n"),'valid ZIP manifest');
+    denied(fn()=>Updater::inspect($path,'0.2.4',str_repeat('0',64)),'update_checksum','corrupted checksum rejected');
+    denied(fn()=>Updater::inspect($path,'0.2.5',$sha),'update_archive','wrong embedded version rejected');
+    $sha=$make(['../outside.php'=>'bad']);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','path traversal rejected');
+    $sha=$make(['src/plugin.info.txt'=>"base other\n"]);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','nested extension rejected');
+    $sha=$make(['local.php'=>'private']);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','unapproved root file rejected');
+    $sha=$make(['src/UPDATER.PHP'=>'bad']);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','case collision rejected');
+    $sha=$make(['src/Updater.php/extra'=>'bad']);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','file-directory collision rejected');
+    $sha=$make([],true);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','symlink rejected');
+} finally {if(is_file($dir.'/test.zip')) unlink($dir.'/test.zip');rmdir($dir);}
