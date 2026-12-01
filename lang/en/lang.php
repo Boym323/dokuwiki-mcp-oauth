@@ -21,7 +21,7 @@ $lang['portable'] = 'Portable storage:';
 $lang['portable_help'] = 'deny all HTTP access to DokuWiki data (including aliases) in your web server before setup. Non-secret probes must pass before any keys are created. Migration requires the same protection on the new host before copying private data.';
 $lang['storage_check'] = 'I verified that storage is inaccessible through all web aliases/shared folders, writable by PHP, and the entire data directory is HTTP-denied if using portable mode.';
 $lang['generate'] = 'Generate keys and configure OAuth';
-$lang['folder_help'] = 'If PHP cannot create a private directory, use DSM File Station to create an empty private folder with appropriate permissions. Never use a publicly served directory.';
+$lang['folder_help'] = 'The plugin creates empty storage and attempts to set mode 0700. If PHP or hosting ACLs prevent this, adjust permissions only on the dedicated directory or its parent. Never use publicly accessible storage.';
 $lang['invalid_config'] = 'Existing configuration is invalid or inaccessible. No files have been overwritten. Review the installation guide.';
 $lang['connection'] = 'Connection details';
 $lang['resource'] = 'MCP server URL';
@@ -119,3 +119,7 @@ $lang['update_no_backup'] = 'No previous code backup is available.';
 $lang['update_failed'] = 'Update operation failed. Review server logs and the recovery guide.';
 $lang['update_installed'] = 'Verified update installed. Reload the page and check MCP/OAuth connectivity.';
 $lang['update_rolled_back'] = 'Previous plugin code restored. Reload the page and verify connectivity.';
+
+$lang['error_storage_create'] = 'Cannot create storage directory. Check PHP write access to its parent.';
+$lang['error_storage_inspect'] = 'Cannot inspect storage directory. Check PHP access.';
+$lang['error_storage_chmod'] = 'Cannot set storage permissions to 0700. Check PHP ownership or hosting ACL.';
