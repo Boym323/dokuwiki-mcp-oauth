@@ -1,0 +1,43 @@
+name: PHP validation and candidate package
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, pdo_sqlite, openssl, mbstring
+          tools: composer:v2
+          coverage: none
+      - name: PHP syntax
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Dependency resolution and audit
+        run: |
+          composer validate --no-check-lock
+          composer install --no-interaction --no-dev --prefer-dist
+          composer audit --no-dev
+      - name: Security policy tests
+        run: php tests/tool_policy.php
+      - name: OAuth library integration tests
+        run: php tests/oauth_flow.php
+      - name: Candidate package
+        run: |
+          mkdir -p build/mcpoauth
+          cp -a plugin.info.txt README.md composer.json composer.lock config.example.php oauth.php mcp.php src vendor build/mcpoauth/
+          (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
+          (cd build && sha256sum mcpoauth-candidate.zip > mcpoauth-candidate.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpoauth-candidate
+          path: |
+            build/mcpoauth-candidate.zip
+            build/mcpoauth-candidate.zip.sha256
+          if-no-files-found: error
