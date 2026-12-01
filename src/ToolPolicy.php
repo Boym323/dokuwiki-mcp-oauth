@@ -16,7 +16,7 @@ final class ToolPolicy
         'core_getRecentPageChanges',
     ];
     // Read-only media operations; all media mutations remain denied.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -38,6 +38,7 @@ final class ToolPolicy
         'core_listMedia'=>['namespace','depth'], 'core_getMediaInfo'=>['media','rev','hash'],
         'core_getMediaHistory'=>['media','first'], 'core_getMediaUsage'=>['media'],
         'core_getMedia'=>['media','rev'],
+        'core_getMediaDigest'=>['media','rev'], 'core_getMediaDownloadLink'=>['media','rev'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
         'core_uploadMedia'=>['media','base64','sha256'],
         'core_uploadMediaFile'=>['media','file'],

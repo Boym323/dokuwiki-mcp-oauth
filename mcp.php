@@ -81,6 +81,29 @@ try {
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
+        if(in_array($name,['core_getMediaDigest','core_getMediaDownloadLink'],true)) {
+            try {
+                if($name==='core_getMediaDigest') {
+                    if(!\DokuWikiMcpOAuth\MediaGuard::available()) throw new WikiToolException('media_guard_unavailable');
+                    $value=$upstream->call('plugin_mcpoauth_mediaDigest',['media'=>$args['media'],'rev'=>$args['rev']??0]);
+                    if(!is_array($value)||($value['ok']??false)!==true||($value['id']??null)!==$args['media']||
+                        !is_int($value['size']??null)||!is_int($value['revision']??null)||!is_string($value['sha256']??null)||
+                        !preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new WikiToolException('media_digest_unavailable');
+                } else {
+                    $info=$upstream->call('core_getMediaInfo',['media'=>$args['media'],'rev'=>$args['rev']??0]);
+                    if(!is_array($info)||($info['id']??null)!==$args['media']||!is_int($info['revision']??null)||
+                        $info['revision']<=0||!is_int($info['size']??null)) throw new WikiToolException('media_missing_or_changed');
+                    $base=substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth'));
+                    $value=['id'=>$args['media'],'revision'=>$info['revision'],'size'=>$info['size'],
+                        'url'=>$base.'/lib/exe/fetch.php?'.http_build_query(['media'=>$args['media'],'rev'=>$info['revision']], '', '&', PHP_QUERY_RFC3986),
+                        'requires_wiki_login'=>true];
+                }
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(Throwable) {
+                $result=['content'=>[['type'=>'text','text'=>'Media digest or download link unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
         if($name==='core_searchMedia') {
             try {
                 $items=$upstream->call('core_listMedia',['namespace'=>$args['namespace']??'','depth'=>$args['depth']??1]);
@@ -203,6 +226,18 @@ try {
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false],
                     '_meta'=>(object)['openai/fileParams'=>['file']]];
+            }
+        }
+        if($mediaSupported) {
+            $readDefs=['core_getMediaDownloadLink'=>'Returns a native wiki download URL for a readable media revision. The browser must independently satisfy wiki ACL; no credentials or public access are granted.'];
+            if(\DokuWikiMcpOAuth\MediaGuard::available() && in_array('plugin_mcpoauth_mediaDigest',
+                array_map(static fn($t)=>$t->name??null,$response['result']->tools),true))
+                $readDefs['core_getMediaDigest']='Get SHA-256, revision and size without returning file bytes (max 8 MiB; requires native request guard).';
+            foreach($readDefs as $name=>$description) if(in_array($name,$allowed,true)) {
+                $tools[]=(object)['name'=>$name,'description'=>$description,
+                    'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                        'media'=>(object)['type'=>'string'],'rev'=>(object)['type'=>'integer','minimum'=>0,'default'=>0]],
+                        'required'=>['media'],'additionalProperties'=>false]];
             }
         }
         foreach($tools as $tool) {

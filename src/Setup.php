@@ -124,7 +124,7 @@ final class Setup
     }
 
     /** Change an existing managed config without replacing keys or native token. */
-    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null): ?string {
+    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null): ?string {
         self::checkEnvironment();
         $cfg=config();
         $dir=$cfg['state_dir'];
@@ -171,6 +171,18 @@ final class Setup
                         $cfg['media_write_epoch']=bin2hex(random_bytes(32));
                     }
                 }
+                if($fileHosts!==null) {
+                    if(count($fileHosts)>10) throw new RuntimeException('Invalid media file host policy.');
+                    foreach($fileHosts as $host) if(!is_string($host)||!FileImport::validHost($host))
+                        throw new RuntimeException('Invalid media file host policy.');
+                    $fileHosts=array_values(array_unique($fileHosts));
+                    if($fileHosts&&empty($cfg['media_write_ids'])) throw new RuntimeException('File imports require media write IDs.');
+                    if($fileHosts!==($cfg['media_file_hosts']??[])) {
+                        $cfg['media_file_hosts']=$fileHosts;
+                        $cfg['media_write_epoch']=bin2hex(random_bytes(32));
+                    }
+                }
+                if(empty($cfg['media_write_ids'])) $cfg['media_file_hosts']=[];
             } else throw new RuntimeException('Unknown setup action.');
             // Permanently revoke old binding before changing configuration. Failure is fail-closed.
             $store->revokeBinding();

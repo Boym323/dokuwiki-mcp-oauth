@@ -29,4 +29,28 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
             return ['ok'=>false,'error'=>'media_operation_failed'];
         }
     }
+    /**
+     * Return a bounded file digest under the native wiki identity and media ACL.
+     *
+     * @param string $media Canonical media ID
+     * @param int $rev Revision timestamp, zero for current
+     * @return array Digest metadata
+     */
+    public function mediaDigest(string $media,int $rev=0): array {
+        require_once __DIR__.'/vendor/autoload.php';
+        require_once __DIR__.'/src/bootstrap.php';
+        require_once __DIR__.'/src/ToolPolicy.php';
+        require_once __DIR__.'/src/UpdateLock.php';
+        try {
+            \DokuWikiMcpOAuth\UpdateLock::acquire();
+            $c=\DokuWikiMcpOAuth\config();
+            global $INPUT,$USERINFO,$conf;
+            if(empty($conf['useacl'])||$INPUT->server->str('REMOTE_USER')!==$c['user']||
+                !in_array('mcp',(array)($USERINFO['grps']??[]),true)||auth_isadmin()||auth_ismanager())
+                return ['ok'=>false,'error'=>'media_read_denied'];
+            return MediaMutation::digest($media,$rev);
+        } catch(\DokuWikiMcpOAuth\MediaMutationException $e) {
+            return ['ok'=>false,'error'=>$e->getMessage()];
+        } catch(\Throwable) {return ['ok'=>false,'error'=>'media_read_failed'];}
+    }
 }

@@ -127,3 +127,5 @@ $lang['update_rolled_back'] = 'Předchozí kód pluginu byl obnoven. Obnovte str
 $lang['error_storage_create'] = 'Nelze vytvořit úložiště. Ověřte právo PHP zapisovat do nadřazeného adresáře.';
 $lang['error_storage_inspect'] = 'Nelze zkontrolovat obsah úložiště. Ověřte přístup PHP.';
 $lang['error_storage_chmod'] = 'Nelze nastavit oprávnění úložiště na 0700. Ověřte vlastníka a ACL hostingu.';
+
+$lang['media_file_hosts'] = 'Schválené přesné HTTPS domény pro import souborů (jedna na řádek; prázdné = vypnuto)';

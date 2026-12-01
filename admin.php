@@ -144,7 +144,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 $pages=array_values(array_filter(array_map('trim',$pages),fn($p)=>$p!==''));
                 $mediaIds=preg_split('/\R/u',self::field('media_write_ids'),-1,PREG_SPLIT_NO_EMPTY)?:[];
                 $mediaIds=array_values(array_filter(array_map('trim',$mediaIds),fn($p)=>$p!==''));
-                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds);
+                $fileHosts=preg_split('/\R/u',self::field('media_file_hosts'),-1,PREG_SPLIT_NO_EMPTY)?:[];
+                $fileHosts=array_values(array_filter(array_map('trim',$fileHosts),fn($p)=>$p!==''));
+                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds,$fileHosts);
                 $this->message=$this->t('completed');
             } else throw new RuntimeException('Unknown action.');
             $this->success=true;
@@ -260,6 +262,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
         echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
         echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="4" cols="55">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';
+        echo '<p><label>'.$this->e('media_file_hosts').'<br><textarea name="media_file_hosts" rows="3" cols="55">'.self::esc(implode("\n",$c['media_file_hosts']??[])).'</textarea></label></p>';
         echo '<p>'.$this->e('media_guard').' '.(\DokuWikiMcpOAuth\MediaGuard::available()?$this->e('media_guard_ready'):$this->e('media_guard_missing')).'</p>';
         echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
         $this->button('save',$this->t('save'));$this->button('rotate',$this->t('rotate'));$this->button('revoke',$this->t('revoke'));echo '</form>';

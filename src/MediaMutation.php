@@ -115,6 +115,27 @@ final class MediaMutation {
         if(!is_string($hash)) self::denied('media_read_failed');
         return ['revision'=>$rev,'size'=>$size,'sha256'=>$hash];
     }
+    /** Return revision digest without sending file bytes through native MCP. */
+    public static function digest(string $id,int $rev): array {
+        global $conf;
+        if(!ToolPolicy::supportsMediaRead(getVersion())||!self::allowedId($id)||cleanID($id)!==$id||
+            auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||$rev<0)
+            self::denied('media_read_denied');
+        try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
+        $file=mediaFN($id);
+        self::safePath($file,$conf['mediadir']);
+        clearstatcache(true,$file);
+        if($rev!==0&&(!is_file($file)||filemtime($file)!==$rev)) {
+            $file=mediaFN($id,$rev);
+            self::safePath($file,$conf['mediaolddir']);
+        }
+        // Native requests normally hold a shared guard. Digest reads require the
+        // exclusive guard to avoid concurrent web uploads during hashing.
+        $value=self::snapshot($file);
+        if($value===null) self::denied('media_missing_or_changed');
+        if($rev!==0) $value['revision']=$rev;
+        return ['ok'=>true,'id'=>$id]+$value;
+    }
     private static function matchExpected(?array $current,int $revision,string $hash): void {
         if($revision===0) {
             if($current!==null||$hash!=='') self::denied('revision_conflict');

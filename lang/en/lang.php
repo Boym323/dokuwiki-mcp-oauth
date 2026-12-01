@@ -127,3 +127,5 @@ $lang['update_rolled_back'] = 'Previous plugin code restored. Reload the page an
 $lang['error_storage_create'] = 'Cannot create storage directory. Check PHP write access to its parent.';
 $lang['error_storage_inspect'] = 'Cannot inspect storage directory. Check PHP access.';
 $lang['error_storage_chmod'] = 'Cannot set storage permissions to 0700. Check PHP ownership or hosting ACL.';
+
+$lang['media_file_hosts'] = 'Approved exact HTTPS attachment hosts (one per line; empty disables imports)';
