@@ -2,30 +2,41 @@
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
 
+final class WikiToolException extends \RuntimeException {}
+
 /** Fixed HTTPS upstream; no client-supplied URL, cookies, headers or redirects. */
 final class Upstream {
     public function __construct(private array $c) {}
     public function rpc(array $request): array {
         $curl=curl_init($this->c['upstream']);
+        $out='';
         curl_setopt_array($curl,[
             CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($request,JSON_THROW_ON_ERROR),
             CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$this->c['upstream_token'],'Content-Type: application/json','Accept: application/json'],
-            CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
+            CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
             CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,
+            CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$out): int {
+                if(strlen($out)+strlen($chunk)>16*1024*1024) return 0;
+                $out.=$chunk; return strlen($chunk);
+            },
         ]);
-        $out=curl_exec($curl);
+        $ok=curl_exec($curl);
         $status=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
         curl_close($curl);
-        if(!is_string($out)||$status!==200||strlen($out)>16*1024*1024) throw new \RuntimeException('Upstream unavailable');
-        $data=json_decode($out,true,512,JSON_THROW_ON_ERROR);
-        if(!is_array($data)||($data['jsonrpc']??null)!=='2.0') throw new \RuntimeException('Invalid upstream response');
-        return $data;
+        if($ok===false||$status!==200) throw new \RuntimeException('Upstream unavailable');
+        $data=json_decode($out,false,128,JSON_THROW_ON_ERROR);
+        if(!$data instanceof \stdClass||($data->jsonrpc??null)!=='2.0'||
+            ($data->id??null)!==($request['id']??null)) throw new \RuntimeException('Invalid upstream response');
+        return (array)$data;
     }
     public function call(string $name,array $args=[]): mixed {
         $r=$this->rpc(['jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>(object)$args]]);
-        if(isset($r['error'])||($r['result']['isError']??true)!==false) throw new \RuntimeException('Wiki tool failed');
-        $text=$r['result']['content'][0]['text']??null;
+        $result=$r['result']??null;
+        $text=$result->content[0]->text??null;
         if(!is_string($text)) throw new \RuntimeException('Invalid wiki response');
+        if(($result->isError??true)!==false) {
+            throw new WikiToolException($text==='The requested page (revision) does not exist'?'missing_page':'wiki_error');
+        }
         $decoded=json_decode($text,true);
         return json_last_error()===JSON_ERROR_NONE?$decoded:$text;
     }
@@ -34,5 +45,45 @@ final class Upstream {
         if(!is_array($who)||($who['login']??null)!==$this->c['user']||
             ($who['isadmin']??true)!==false||($who['ismanager']??true)!==false||
             !in_array('mcp',$who['groups']??[],true)) throw new \RuntimeException('Unexpected upstream identity');
+    }
+    /** A single fixed non-admin account, exact write-page allowlist, optimistic precondition + wiki lock. */
+    public function write(string $name,array $args): void {
+        $page=$args['page'];
+        if(!$this->c['enable_writes']||!in_array($page,$this->c['write_pages'],true)||
+            cleanID($page)!==$page) throw new WikiToolException('write_page_denied');
+        $revision=$args['expected_revision']; $hash=$args['expected_hash'];
+        unset($args['expected_revision'],$args['expected_hash']);
+        $mutex=fopen($this->c['state_dir'].'/write.lock','c');
+        if(!$mutex||!flock($mutex,LOCK_EX|LOCK_NB)) {
+            if(is_resource($mutex)) fclose($mutex);
+            throw new WikiToolException('another_write_in_progress');
+        }
+        $locked=false;
+        try {
+            $acl=$this->call('core_aclCheck',['page'=>$page]);
+            if(!is_int($acl)||$acl<($revision===0?4:2)) throw new WikiToolException('write_acl_denied');
+            $locked=in_array($page,(array)$this->call('core_lockPages',['pages'=>[$page]]),true);
+            if(!$locked) throw new WikiToolException('page_locked');
+            try {$info=$this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);}
+            catch(WikiToolException $e) {
+                if($e->getMessage()!=='missing_page') throw $e;
+                $info=null;
+            }
+            if($revision===0 ? $info!==null : (!is_array($info)||($info['revision']??null)!==$revision||
+                !is_string($info['hash']??null)||!hash_equals($hash,$info['hash']))) {
+                throw new WikiToolException('revision_conflict');
+            }
+            $args['summary']='MCP: '.substr($args['summary']??'documentation update',0,200);
+            if($this->call($name,$args)!==1) throw new WikiToolException('write_not_confirmed');
+            $after=$this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);
+            if(!is_array($after)||($after['revision']??0)===0) throw new WikiToolException('write_confirmation_failed');
+            // No text, credentials, or request body in audit logs.
+            error_log('mcpoauth: write confirmed page='.$page.' revision='.(int)$after['revision']);
+        } finally {
+            if($locked) {
+                try {$this->call('core_unlockPages',['pages'=>[$page]]);} catch(\Throwable) {error_log('mcpoauth: unlock check failed');}
+            }
+            flock($mutex,LOCK_UN); fclose($mutex);
+        }
     }
 }
