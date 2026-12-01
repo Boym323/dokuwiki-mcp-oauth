@@ -6,6 +6,8 @@ use DokuWikiMcpOAuth\ToolPolicy;
 
 $read = ['wiki:read'];
 $write = ['wiki:read', 'wiki:write'];
+$mediaWrite=['wiki:read','wiki:media:write'];
+$sha=str_repeat('a',64);
 $call = static fn(string $name, array $args = []) => (object)[
     'jsonrpc' => '2.0', 'method' => 'tools/call',
     'params' => (object)['name' => $name, 'arguments' => (object)$args],
@@ -56,6 +58,21 @@ $cases = [
     ['media search result limit', $call('core_searchMedia', ['query'=>'png','limit'=>101]), $read, false],
     ['media search offset limit', $call('core_searchMedia', ['query'=>'png','offset'=>10001]), $read, false],
     ['media search depth limit', $call('core_searchMedia', ['query'=>'png','depth'=>0]), $read, false],
+    ['dedicated media scope upload', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,true],
+    ['page scope cannot upload', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$write,false],
+    ['media scope cannot edit page', $call('core_savePage',['page'=>'test','text'=>'x','expected_revision'=>0,'expected_hash'=>'']),$mediaWrite,false],
+    ['media scope requires read', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),['wiki:media:write'],false],
+    ['media upload root denied', $call('core_uploadMedia',['media'=>'logo.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,false],
+    ['media double extension denied', $call('core_uploadMedia',['media'=>'ppstudio:logo.php.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,false],
+    ['media upload hash required', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj']),$mediaWrite,false],
+    ['media upload bound', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>str_repeat('A',87388),'sha256'=>$sha]),$mediaWrite,false],
+    ['media replace precondition required', $call('core_replaceMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,false],
+    ['media replace valid', $call('core_replaceMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha,'expected_revision'=>123,'expected_sha256'=>$sha]),$mediaWrite,true],
+    ['media deletion absent denied', $call('core_deleteMedia',['media'=>'ppstudio:logo.png','expected_revision'=>0,'expected_sha256'=>'']),$mediaWrite,false],
+    ['media delete valid', $call('core_deleteMedia',['media'=>'ppstudio:logo.png','expected_revision'=>123,'expected_sha256'=>$sha]),$mediaWrite,true],
+    ['media restore valid', $call('core_restoreMedia',['media'=>'ppstudio:logo.png','source_revision'=>123,'source_sha256'=>$sha,'expected_revision'=>0,'expected_sha256'=>'']),$mediaWrite,true],
+    ['media restore source hash required', $call('core_restoreMedia',['media'=>'ppstudio:logo.png','source_revision'=>123,'expected_revision'=>0,'expected_sha256'=>'']),$mediaWrite,false],
+    ['internal intent denied', $call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$sha]),$mediaWrite,false],
     ['media upload denied', $call('core_saveMedia', ['media'=>'ppstudio:logo.png']), $write, false],
     ['media deletion', $call('core_deleteMedia'), $write, false],
     ['rename', $call('plugin_move_renamePage'), $write, false],

@@ -129,7 +129,10 @@ $conf['mediarevisions']=1;
         admin_password=secrets.token_hex(24)
         admin_hash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",admin_password)
         (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n"+"fixture_admin:"+admin_hash+":Fixture Admin:admin@example.invalid:admin\n")
-        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\nmediaopen:* @mcp 4\nmediahistory:* @mcp 16\nmediaopen:sample.txt @mcp 0\nsecret:hidden.txt @mcp 4\n")
+        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\nmediaopen:* @mcp 4\nmediahistory:* @mcp 16\nmediawrite:* @mcp 16\nmediaupload:* @mcp 8\nmediaopen:sample.txt @mcp 0\nsecret:hidden.txt @mcp 4\n")
+        guard=wiki/"conf/mcpoauth-media.lock"
+        guard.touch()
+        guard.chmod(0o600)
         (wiki/"data/pages/start.txt").write_text("====== Fixture ======\n")
         (wiki/"data/pages/nodered.txt").write_text("====== Node-RED ======\nOriginal content\n")
         (wiki/"data/pages/secret").mkdir(exist_ok=True)
@@ -163,7 +166,7 @@ $conf['mediarevisions']=1;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -311,7 +314,7 @@ $conf['mediarevisions']=1;
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
                 assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
-                assert not ({"core_saveMedia","core_deleteMedia"} & names)
+                assert not ({"core_saveMedia","core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia","plugin_mcpoauth_executeMediaIntent"} & names)
                 public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
                 assert public["id"]=="mediaopen:sample.txt"
                 assert public["size"]==len(b"fixture-media-allowed")
@@ -371,6 +374,72 @@ $conf['mediarevisions']=1;
                 print("PASS inline media bytes, SHA-256, native history and privacy projection",flush=True)
                 rejected(tool("core_deleteMedia",{"media":"mediaopen:sample.txt"},token),"direct media deletion denied")
                 print("PASS native media metadata, discovery and namespace ACL",flush=True)
+                # Independent OAuth consent for mutations, without page-write scope.
+                mv=secrets.token_urlsafe(64)
+                mq={**q,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                    "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(mv.encode()).digest()).decode().rstrip("=")}
+                mcons=status(req(url(mq)),200,"dedicated media OAuth consent")
+                mcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',mcons[2]).group(1).decode()
+                mgrant=status(req(url(mq),{"csrf":mcsrf,"approve":"yes"}),302,"media OAuth authorization")
+                mcode=urllib.parse.parse_qs(urllib.parse.urlparse(mgrant[1]["Location"]).query)["code"][0]
+                mt=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                    "client_secret":SECRET,"redirect_uri":CALLBACK,"code":mcode,"code_verifier":mv,"resource":MCP}),200,"media OAuth token"))["access_token"]
+                mtools=js(status(rpc(MCP,"tools/list",token=mt),200,"media mutation discovery"))["result"]["tools"]
+                mnames={t["name"] for t in mtools}
+                assert {"core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=mnames
+                assert not ({"core_savePage","core_appendPage","core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & mnames)
+                mid="mediawrite:sample.png"
+                mfile=wiki/"data/media/mediawrite/sample.png"
+                def upload_args(mid,data):
+                    return {"media":mid,"base64":base64.b64encode(data).decode(),"sha256":hashlib.sha256(data).hexdigest()}
+                def expect(m):
+                    return {"expected_revision":m["revision"],"expected_sha256":m["sha256"]}
+                a=upload_args(mid,first)
+                rejected(tool("core_uploadMedia",a,token),"page scope cannot mutate media")
+                rejected(tool("core_uploadMedia",upload_args("mediawrite:unlisted.png",first),mt),"media exact allowlist enforced")
+                rejected(tool("core_uploadMedia",upload_args("secret:forbidden.png",first),mt),"media write namespace ACL enforced")
+                rejected(tool("core_uploadMedia",upload_args("mediawrite:bad.png",b"not an image"),mt),"media MIME mismatch rejected")
+                rejected(tool("core_uploadMedia",{**a,"sha256":"0"*64},mt),"media SHA-256 mismatch rejected")
+                rejected(tool("plugin_mcpoauth_executeMediaIntent",{"nonce":"0"*64},mt),"internal intent not externally callable")
+                direct=result(tool("plugin_mcpoauth_executeMediaIntent",{"nonce":"0"*64},native,UPSTREAM))
+                assert direct=={"ok":False,"error":"invalid_media_intent"}
+                with guard.open("r+b") as held:
+                    fcntl.flock(held,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                    rejected(tool("core_uploadMedia",a,mt),"shared native guard denies concurrent mutation")
+                    assert not mfile.exists()
+                    fcntl.flock(held,fcntl.LOCK_UN)
+                    fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    status(rpc(UPSTREAM,"tools/list",token=native),503,"native API blocked during exclusive media mutation")
+                    status(req(BASE+"/doku.php?id=nodered"),503,"web UI blocked during exclusive media mutation")
+                    fcntl.flock(held,fcntl.LOCK_UN)
+                created=result(tool("core_uploadMedia",a,mt))
+                assert created["ok"] and mfile.read_bytes()==first and created["sha256"]==a["sha256"]
+                rejected(tool("core_uploadMedia",upload_args(mid,second),mt),"media creation cannot overwrite")
+                assert mfile.read_bytes()==first
+                time.sleep(1.1)
+                rejected(tool("core_replaceMedia",{**upload_args(mid,second),**expect(created),"expected_sha256":"0"*64},mt),"wrong media precondition rejected")
+                replaced=result(tool("core_replaceMedia",{**upload_args(mid,second),**expect(created)},mt))
+                assert replaced["ok"] and replaced["revision"]>created["revision"] and mfile.read_bytes()==second
+                rejected(tool("core_replaceMedia",{**a,**expect(created)},mt),"stale media revision rejected")
+                assert base64.b64decode(result(tool("core_getMedia",{"media":mid,"rev":created["revision"]},mt))["data"])==first
+                time.sleep(1.1)
+                restored=result(tool("core_restoreMedia",{"media":mid,"source_revision":created["revision"],"source_sha256":created["sha256"],**expect(replaced)},mt))
+                assert restored["ok"] and mfile.read_bytes()==first and restored["revision"]>replaced["revision"]
+                limited=result(tool("core_uploadMedia",upload_args("mediaupload:limited.png",first),mt))
+                rejected(tool("core_deleteMedia",{"media":"mediaupload:limited.png",**expect(limited)},mt),"upload ACL cannot delete media")
+                # Directly seeded hidden page deliberately bypasses index update.
+                hidden_page=wiki/"data/pages/secret/hidden_media_reference.txt"
+                hidden_page.write_text("{{:mediawrite:sample.png}}\n")
+                time.sleep(1.1)
+                rejected(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt),"unindexed hidden reference blocks media deletion")
+                assert mfile.exists()
+                hidden_page.unlink()
+                deleted=result(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt))
+                assert deleted["ok"] and deleted["deleted"] and not mfile.exists()
+                revived=result(tool("core_restoreMedia",{"media":mid,"source_revision":restored["revision"],"source_sha256":restored["sha256"],"expected_revision":0,"expected_sha256":""},mt))
+                assert revived["ok"] and mfile.read_bytes()==first
+                assert not list(state.glob("media-intent-*.json")) and not list(state.glob("media-stage-*"))
+                print("PASS guarded media create, replace, delete, restore, reference protection and one-time intent cleanup",flush=True)
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 assert "Original content" in result(tool("core_getPage",{"page":"nodered"},token))
                 rejected(tool("core_getPage",{"page":"secret:private"},token),"wiki ACL enforced")

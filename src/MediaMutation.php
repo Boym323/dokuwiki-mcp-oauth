@@ -71,6 +71,14 @@ final class MediaMutation {
         clearstatcache(true,$path);
         if(!is_file($path)||is_link($path)||@file_get_contents($path)!==$raw||
             $i['expires']<time()||!@unlink($path)) self::denied('invalid_media_intent');
+        // Reap only expired crash remnants, while the exclusive guard is held.
+        $seen=0;
+        foreach(new \DirectoryIterator($c['state_dir']) as $entry) {
+            if(++$seen>512) break;
+            if($entry->isLink()||!$entry->isFile()||
+                !preg_match('/^media-(intent-[a-f0-9]{64}\.json|stage-[a-f0-9]{64})$/D',$entry->getFilename())) continue;
+            if($entry->getMTime()<time()-600) @unlink($entry->getPathname());
+        }
         require_once DOKU_INC.'inc/media.php';
         return self::apply($c,$name,$args);
     }
@@ -239,8 +247,9 @@ final class MediaMutation {
         try {
             if($restore) $REV=$args['source_revision'];
             else $REV=0;
-            $move=static function(string $from,string $to) use($temp,$target,$current): bool {
+            $move=static function(string $from,string $to) use($temp,$target,$current,$hash): bool {
                 if($from!==$temp||$to!==$target||!MediaGuard::exclusive()) return false;
+                if(is_link($from)||!is_file($from)||hash_file('sha256',$from)!==$hash) return false;
                 $a=@stat($from);$b=@stat(dirname($to));
                 if(!$a||!$b||$a['dev']!==$b['dev']) return false; // no cross-device copy fallback
                 clearstatcache(true,$to);

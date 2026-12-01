@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Experimentální mediální mutace: nahrání, náhrada, obnova a mazání s výslovným seznamem ID a samostatným OAuth rozsahem wiki:media:write. Výchozí režim vypnut. Privátní jednorázové intenty, společný zámek nativních požadavků, nativní ACL, SHA-256, historie, atomická tvorba bez přepsání, konzervativní kontrola referencí. Vyžaduje přípravu zámku při odstavené wiki a ověření konkrétního hostingu; žádné stabilní vydání.
+
 - Vyhledávání příloh podle doslovné části ID, s omezením hloubky a stránkováním výsledků filtrovaných nativními ACL. Opraven test historie: používá dvě platné PNG revize namísto TXT, které Mort výchozí konfigurací zakazuje.
 
 - Rozpracované čtení příloh do 64 KiB v Base64 s kontrolou revize, velikosti a SHA-256; při zapnutém nativním debug logu je binární čtení blokováno. Historie vrací pouze ID, revizi, typ a změnu velikosti; odkazy pouze v rozsahu viditelném uživateli. Zápis a mazání zůstávají zakázány; klientský přenos souborů není ověřen.
