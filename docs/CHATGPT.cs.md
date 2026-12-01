@@ -1,12 +1,14 @@
 # Připojení ChatGPT přímo k DokuWiki
 
-[Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+[English](CHATGPT.md) | **Čeština**
 
-Předběžná verze v0.1.0. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+[Úvod](../README.cs.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+
+Předběžná verze v0.2.0. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
 ## 1. Získání callback URL
 
-V ChatGPT otevřete správu vlastních pluginů/konektorů MCP a vytvořte nový. Vyberte Adresa URL serveru, OAuth a Uživatelem definovaný klient OAuth. Z rozšířených nastavení zkopírujte přesnou URL zpětného volání do soukromého local.php na Synology. Pokud klient vyžaduje nejprve funkční metadata, lze zkusit ruční vyplnění polí; nepoužívejte odhadnutý callback ani wildcard. Pokud URL nelze získat, zastavte konfiguraci a řešte to před aktivací.
+V ChatGPT otevřete správu vlastních pluginů/konektorů MCP a vytvořte nový. Vyberte Adresa URL serveru, OAuth a Uživatelem definovaný klient OAuth. Z rozšířených nastavení zkopírujte přesnou URL zpětného volání do průvodce DokuWiki MCP OAuth (nebo do soukromého local.php při ruční konfiguraci). Pokud klient vyžaduje nejprve funkční metadata, lze zkusit ruční vyplnění polí; nepoužívejte odhadnutý callback ani wildcard. Pokud URL nelze získat, zastavte konfiguraci a řešte to před aktivací.
 
 ## 2. Hodnoty ve formuláři
 
@@ -21,7 +23,7 @@ Příklad pro vlastní doménu wiki v kořeni webu:
 | Ověřování | OAuth |
 | Registrace klienta | Uživatelem definovaný klient OAuth |
 | URL zpětného volání | Přesná URL zobrazená ChatGPT |
-| ID klienta | chatgpt-dokuwiki (musí souhlasit s local.php) |
+| ID klienta | Vygenerované průvodcem; musí souhlasit s local.php |
 | Tajný klíč klienta | Původní náhodný client secret, nikoliv jeho hash |
 | Metoda ověřování token endpointu | client_secret_basic (podporován je i client_secret_post) |
 | Základní rozsah | wiki:read |
@@ -59,7 +61,7 @@ Jde o příklad názvu stránky, použijte existující ID ve své wiki. Ověřt
 
 ## 5. Zápis (až po bezpečnostní kontrole)
 
-Po úspěšném read-only testu a nezávislé kontrole použijte izolovanou testovací wiki. Nastavte enable_writes=true a write_pages pouze na vyhrazené testovací ID. Změna konfiguračního bindingu zneplatní dřívější tokeny pro aktuální konfiguraci; při požadavku na definitivní revokaci použijte postup v instalačním návodu. Odpojte a znovu autorizujte konektor s rozsahy wiki:read a wiki:write.
+Po úspěšném read-only testu a nezávislé kontrole použijte izolovanou testovací wiki. V administračním průvodci povolte omezený zápis a zadejte pouze vyhrazené testovací ID (odpovídá enable_writes=true a write_pages v ruční konfiguraci). Uložením se odvolají současné tokeny; pro trvalou revokaci ručně spravované konfigurace postupujte podle instalačního návodu. Odpojte a znovu autorizujte konektor s rozsahy wiki:read a wiki:write.
 
 Základní testovací scénář:
 
