@@ -29,6 +29,42 @@ header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 header('X-Content-Type-Options: nosniff');
 
+// Browser diagnostics contain fixed reason codes only, never URLs, tokens,
+// session identifiers, credentials, or authorization request parameters.
+function mcpoauthConsentCs(array $q): bool {
+    global $conf;
+    $locale=$q['ui_locales']??($conf['lang']??'en');
+    return is_string($locale)&&preg_match('/^cs(?:[-_ ]|$)/i',$locale)===1;
+}
+function mcpoauthConsentHtml(bool $cs,string $title,string $body,int $status=200): never {
+    http_response_code($status);
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<!doctype html><html lang="'.($cs?'cs':'en').'"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.
+        htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</title></head><body><main><h1>'.
+        htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</h1>'.$body.'</main></body></html>';
+    exit;
+}
+function mcpoauthConsentFailure(bool $cs,string $reason): never {
+    error_log('mcpoauth: consent rejected reason='.$reason);
+    $messages=[
+        'session_inactive'=>['Relace DokuWiki není aktivní.','The DokuWiki session is not active.'],
+        'login_required'=>['Přihlaste se jako nastavený účet MCP.','Sign in as the configured MCP account.'],
+        'wrong_account'=>['Přihlášený účet neodpovídá nastavenému účtu MCP nebo má nepovolená oprávnění.','The signed-in account does not match the MCP account or has disallowed privileges.'],
+        'session_save_failed'=>['Relaci DokuWiki se nepodařilo uložit.','The DokuWiki session could not be saved.'],
+        'csrf_missing'=>['Ve formuláři chybí bezpečnostní token nebo má neplatný formát.','The form security token is missing or malformed.'],
+        'consent_not_found'=>['Souhlas v této relaci nebyl nalezen. Mohl být již použit nebo byla změněna relace.','Consent was not found in this session. It may have been used or the session may have changed.'],
+        'consent_expired'=>['Platnost souhlasu vypršela.','The consent has expired.'],
+        'request_changed'=>['Parametry autorizačního požadavku se změnily.','The authorization request parameters changed.'],
+        'decision_missing'=>['Formulář neobsahuje platnou volbu souhlasu.','The form does not contain a valid consent decision.'],
+    ];
+    $message=$messages[$reason]??['Autorizace byla odmítnuta.','Authorization was denied.'];
+    $login=in_array($reason,['login_required','wrong_account','session_inactive'],true)
+        ?'<p><a href="../../../doku.php?id=start&amp;do=login" target="_blank" rel="noopener noreferrer">'.($cs?'Otevřít přihlášení DokuWiki':'Open DokuWiki login').'</a></p>':'';
+    mcpoauthConsentHtml($cs,$cs?'Autorizace DokuWiki MCP':'DokuWiki MCP authorization',
+        '<p>'.($cs?$message[0]:$message[1]).'</p><p><code>access_denied / '.$reason.'</code></p>'.$login.
+        '<p>'.($cs?'Zavřete toto okno a zahajte novou autorizaci z ChatGPT. Použijte stejný prohlížeč a účet MCP.':'Close this window and start a new authorization from ChatGPT. Use the same browser and MCP account.').'</p>',403);
+}
+
 try {
     $c=config();
     $action=$_GET['action']??'metadata';
@@ -87,36 +123,63 @@ try {
     if(!in_array('wiki:read',$scopes,true)||array_diff($scopes,['wiki:read','wiki:write'])||
       (in_array('wiki:write',$scopes,true)&&!$c['enable_writes'])) json(['error'=>'invalid_scope'],400);
     $authorization=$server->validateAuthorizationRequest($request);
+    $cs=mcpoauthConsentCs($q);
     $sessionUser=$_SESSION[DOKU_COOKIE]['auth']['user']??null;
     $sessionToken=$_SESSION[DOKU_COOKIE]['auth']['token']??null;
+    if(session_status()!==PHP_SESSION_ACTIVE) mcpoauthConsentFailure($cs,'session_inactive');
+    if($sessionUser===null||empty($_SERVER['REMOTE_USER'])) mcpoauthConsentFailure($cs,'login_required');
     if(($_SERVER['REMOTE_USER']??null)!==$c['user']||$sessionUser!==$c['user']||
-      $sessionToken!==null||session_status()!==PHP_SESSION_ACTIVE||auth_isadmin()||auth_ismanager()) {
-        http_response_code(403);header('Content-Type: text/html; charset=UTF-8');
-        echo '<h1>DokuWiki MCP authorization</h1><p>Sign in as the configured non-admin MCP user in another tab, then reload this page. Do not enter credentials on a third-party site.</p><p><a href="../../../doku.php?id=start&amp;do=login" target="_blank" rel="noopener noreferrer">Open DokuWiki login</a></p>';
-        exit;
-    }
-    $key=hash('sha256',json_encode($q,JSON_THROW_ON_ERROR));
+      $sessionToken!==null||auth_isadmin()||auth_ismanager()) mcpoauthConsentFailure($cs,'wrong_account');
+
+    // Query order and percent-encoding are not meaningful. Bind the decoded
+    // scalar parameters and the current authorization policy, not their order.
+    foreach($q as $value) if(!is_string($value)) json(['error'=>'invalid_request'],400);
+    ksort($q,SORT_STRING);
+    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages']],JSON_THROW_ON_ERROR));
+    $pending=$_SESSION['mcpoauth_consents_v027']??[];
+    if(!is_array($pending)) $pending=[];
     if($method==='GET'){
+        $now=time();
+        foreach($pending as $id=>$item) {
+            if(!is_array($item)||($item['expires']??0)<$now) unset($pending[$id]);
+        }
+        // Keep separate one-time forms for multiple tabs/reloads, bounded to 8.
+        while(count($pending)>=8) array_shift($pending);
         $csrf=bin2hex(random_bytes(32));
-        $_SESSION['mcpoauth_consent']=['csrf'=>$csrf,'request'=>$key,'expires'=>time()+180];
-        header('Content-Type: text/html; charset=UTF-8');
-        echo '<h1>Authorize ChatGPT</h1><p>Grant DokuWiki access as '.htmlspecialchars($c['user'],ENT_QUOTES,'UTF-8').
-            ' with scopes '.htmlspecialchars($scope,ENT_QUOTES,'UTF-8').'.</p><form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><button name="approve" value="yes">Authorize</button><button name="approve" value="no">Deny</button></form>';
-        exit;
+        $pending[hash('sha256',$csrf)]=['request'=>$key,'expires'=>$now+600];
+        $_SESSION['mcpoauth_consents_v027']=$pending;
+        unset($_SESSION['mcpoauth_consent']); // discard pre-upgrade forms
+        if(!session_write_close()) mcpoauthConsentFailure($cs,'session_save_failed');
+        $formUrl=$c['issuer'].'/oauth.php?'.http_build_query($q,'','&',PHP_QUERY_RFC3986);
+        $h=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        $access=$cs?'Čtení dokumentace':'Read documentation';
+        if(in_array('wiki:write',$scopes,true)) {
+            $access.=$c['write_pages']===['*']?($cs?' a zápis do celé wiki podle ACL (bez mazání)':' and wiki-wide writes subject to ACL (no deletion)'):
+                ($cs?' a zápis do povolených stránek podle ACL (bez mazání)':' and writes to allowed pages subject to ACL (no deletion)');
+        }
+        mcpoauthConsentHtml($cs,$cs?'Autorizovat ChatGPT':'Authorize ChatGPT',
+            '<p>'.($cs?'Účet DokuWiki: ':'DokuWiki account: ').'<strong>'.$h($c['user']).'</strong></p><p>'.$h($access).'</p><p><code>'.$h($scope).'</code></p>'.
+            '<form method="post" action="'.$h($formUrl).'"><input type="hidden" name="csrf" value="'.$csrf.'"><button type="submit" name="approve" value="yes">'.($cs?'Povolit':'Authorize').'</button> <button type="submit" name="approve" value="no">'.($cs?'Odmítnout':'Deny').'</button></form>'.
+            '<p>'.($cs?'Platnost tohoto souhlasu je 10 minut.':'This consent is valid for 10 minutes.').'</p>');
     }
-    $consent=$_SESSION['mcpoauth_consent']??[];
-    unset($_SESSION['mcpoauth_consent']);
-    if(!is_string($_POST['csrf']??null)||!hash_equals($consent['csrf']??'',$_POST['csrf'])||
-      ($consent['request']??null)!==$key||($consent['expires']??0)<time()||
-      !in_array($_POST['approve']??null,['yes','no'],true)) json(['error'=>'access_denied'],403);
+    $csrf=$_POST['csrf']??null;
+    if(!is_string($csrf)||preg_match('/^[a-f0-9]{64}$/D',$csrf)!==1) mcpoauthConsentFailure($cs,'csrf_missing');
+    $id=hash('sha256',$csrf);
+    $consent=$pending[$id]??null;
+    if(!is_array($consent)) mcpoauthConsentFailure($cs,'consent_not_found');
+    // Consume this exact form before approving, including on validation failure.
+    unset($pending[$id]);
+    $_SESSION['mcpoauth_consents_v027']=$pending;
+    if(!session_write_close()) mcpoauthConsentFailure($cs,'session_save_failed');
+    if(($consent['expires']??0)<time()) mcpoauthConsentFailure($cs,'consent_expired');
+    if(!is_string($consent['request']??null)||!hash_equals($consent['request'],$key)) mcpoauthConsentFailure($cs,'request_changed');
+    if(!in_array($_POST['approve']??null,['yes','no'],true)) mcpoauthConsentFailure($cs,'decision_missing');
     if($_POST['approve']==='no') {
-        session_write_close();
         $join=str_contains($c['redirect_uri'],'?')?'&':'?';
         emit(new Response(302,['Location'=>$c['redirect_uri'].$join.http_build_query(['error'=>'access_denied','state'=>$q['state']], '', '&', PHP_QUERY_RFC3986)]));
     }
     $authorization->setUser(new User($c['user']));
     $authorization->setAuthorizationApproved($_POST['approve']==='yes');
-    session_write_close();
     emit($server->completeAuthorizationRequest($authorization,new Response()));
 } catch(OAuthServerException $e) {
     // All callbacks validated above; return library response only for a valid token exchange.

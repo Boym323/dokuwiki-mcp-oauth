@@ -8,6 +8,19 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.2.7 – 2026-12-01
+
+### Fixed
+- Independent, single-use consent forms bound to the authenticated session and specific request including current configuration. Up to eight pending forms, ten-minute lifetime. Query parameter ordering does not change their meaning.
+- Explicit form action uses the validated local authorization URL; session saving is checked before rendering consent and before issuing a code.
+
+### Added
+- Czech and English consent UI and distinct diagnostics for session, CSRF, expiration and changed parameters. Logs contain only fixed rejection reasons, never secrets.
+
+### Verification and limitations
+- Integration coverage for concurrent pending forms, reordered parameters, modified requests, consent replay and Czech UI. PKCE, Origin and ACL checks remain intact. The actual cause of the reported Synology access_denied is not yet confirmed; a fresh live authorization is required.
+- Upgrading leaves saved keys, client and OAuth database unchanged. Start a fresh authorization after upgrading; old open forms cannot be reused.
+
 ## v0.2.6 – 2026-12-01
 
 ### Fixed

@@ -4,7 +4,7 @@
 
 [Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Předběžná verze v0.2.6. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+Předběžná verze v0.2.7. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
 ## 1. Získání callback URL
 
@@ -76,3 +76,5 @@ Při zápisu nepoužívejte souběžně tentýž servisní účet mimo tuto brá
 Pro zápis do celé wiki zadejte v administraci MCP OAuth samotnou `*` do seznamu povolených stránek, povolte zápis a potvrďte uložení. ACL účtu MCP nadále platí. Po změně znovu autorizujte ChatGPT.
 
 Při chybě `invalid_origin` během přechodu na autorizační stránku aktualizujte plugin alespoň na v0.2.6. Tato verze rozlišuje navigaci OAuth od MCP a neoslabuje kontrolu Origin na MCP ani tokenovém endpointu. Pokud chyba přetrvává, ověřte, zda nastala při otevření souhlasu, jeho potvrzení, nebo výměně tokenu; nezveřejňujte tajné údaje.
+
+Při chybě `access_denied` po stisknutí Povolit ve v0.2.7 zaznamenejte pouze diagnostický kód z obrazovky (např. `consent_not_found`, `csrf_missing`, `request_changed`, `consent_expired`, `session_save_failed`). Nesdílejte autorizační URL, kódy, cookies ani tajné klíče. Přihlaste se jako účet MCP ve stejném prohlížeči a zahajte novou autorizaci; staré formuláře po aktualizaci nefungují. Souhlas je platný deset minut, autorizační kód nadále tři minuty.

@@ -8,6 +8,19 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.2.7 – 2026-12-01
+
+### Opraveno
+- Autorizační souhlasy jsou samostatné, jednorázové a vázané na přihlášenou relaci a konkrétní požadavek včetně aktuální konfigurace. Nejvýše osm otevřených souhlasů, platnost deset minut. Změna pořadí parametrů nemění jejich význam.
+- Formulář explicitně odesílá na ověřenou vlastní autorizační URL; uložení relace se kontroluje před zobrazením souhlasu i před vydáním kódu.
+
+### Přidáno
+- Česká a anglická obrazovka souhlasu a konkrétní diagnostické kódy pro chyby relace, CSRF, platnosti a změněných parametrů. Log obsahuje pouze pevný důvod odmítnutí, nikoli tajné údaje.
+
+### Ověření a omezení
+- Integrační pokrytí více otevřených formulářů, změny pořadí parametrů, změněného požadavku, opakovaného použití souhlasu a českého zobrazení. PKCE, kontrola Origin a ACL zůstávají zachovány. Skutečná příčina dosavadního access_denied na Synology nebyla potvrzena; vyžaduje ověření novým autorizačním pokusem.
+- Aktualizace nemění uložené klíče, klienta ani OAuth databázi. Po aktualizaci zahajte novou autorizaci; staré otevřené formuláře nelze použít.
+
 ## v0.2.6 – 2026-12-01
 
 ### Opraveno
