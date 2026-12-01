@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Status: v0.2.8 preview — not yet approved for production.**
+**Status: v0.3.0 — first stable release.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -12,7 +12,7 @@ The extension connects ChatGPT directly to DokuWiki over HTTPS and OAuth with PK
 
 ## Quick setup
 
-1. Install the v0.2.8 release ZIP containing Composer dependencies, not the automatically generated source archive.
+1. Install the v0.3.0 release ZIP containing Composer dependencies, not the automatically generated source archive.
 2. Open Administration → MCP OAuth.
 3. Enter the public HTTPS wiki URL, exact callback URL from ChatGPT, existing non-admin MCP account and portable @data/mcpoauth storage (or a private external directory).
 4. The wizard generates the OAuth client, RSA and encryption keys and retrieves or creates the native token. Save the client secret securely when it is displayed once.
@@ -26,7 +26,7 @@ The administration interface follows the wiki's Czech or English language; other
 
 | Guide | Contents |
 |---|---|
-| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.8 procedure |
+| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.3.0 procedure |
 | [Installation on Synology](docs/INSTALL.md) | Prerequisites, alternative manual setup, reverse proxy, checks and shutdown |
 | [Connect ChatGPT](docs/CHATGPT.md) | OAuth form, authorization, read and write tests |
 | [Portable storage and migration](docs/MIGRATION.md) | Relocate to a new host while retaining the domain |
@@ -40,14 +40,14 @@ The administration interface follows the wiki's Czech or English language; other
 - RFC 8414 and RFC 9728 metadata, PKCE S256, one-time authorization codes, time-limited tokens and refresh token rotation with replay detection.
 - Consent through an existing DokuWiki session, CSRF protection and core_whoAmI identity verification. The native token is never shared with the OAuth client; DokuWiki ACLs apply.
 - Keys and token state in a non-public external or protected data directory, outside the repository. HTTPS, Host and Origin checks. Operators must configure request limits and restrict sensitive logging at the reverse proxy.
-- Scopes wiki:read and wiki:write; read-only by default. Writes only to explicitly allowed page IDs, with revision and hash checks. Blank writes, administrative tools, moving and deletion are blocked. Write audit logs exclude content and secrets.
+- Scopes wiki:read and wiki:write; read-only by default. Writes to explicitly allowed page IDs or the entire wiki (`*`) subject to ACL, with revision and hash checks. Blank writes, administrative tools, moving and deletion are blocked. Write audit logs exclude content and secrets.
 - The wizard supports secret rotation, revocation of current tokens and local diagnostics.
 
 ## Verification and deployment gates
 
-Previous automated tests in [CI run 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534) passed on isolated DokuWiki Mort and PHP 8.4, including the original OAuth/MCP flow and admin wizard. The new build also tests portable storage and wiki relocation. The build generates an installation ZIP with dependencies, a lock file and SHA-256.
+The v0.2.8 baseline passed [CI run 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294), including 160 PASS messages, real Chromium, storage migration, token refresh and rollback. On 1 December 2026, live ChatGPT connectivity on Synology running DokuWiki Mort and PHP 8.4 was verified, including create, read, append, update, three historical revisions and rejection of incorrect hashes, stale revisions and blank writes. v0.3.0 retains the v0.2.8 functional code and reruns the full CI before publication.
 
-Actual ChatGPT connectivity and Synology deployment have not yet been verified. Before production use, perform independent security review and test discovery, consent, refresh and MCP calls on an isolated wiki; verify ACLs, denied writes and revision history. A successful tools/list alone is insufficient.
+Validate ACL, HTTPS, storage protection and PHP-FPM capacity for each deployment. An independent security audit has not been completed; token refresh, forbidden ACL and migration were tested separately in CI rather than on production hosting. Start with an isolated wiki copy.
 
 ## References
 
