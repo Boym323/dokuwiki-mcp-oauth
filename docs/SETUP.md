@@ -1,4 +1,4 @@
-# v0.2.2 setup wizard without SSH
+# v0.2.3 setup wizard without SSH
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
@@ -8,7 +8,7 @@ Preview release. Install on an isolated wiki copy and start with read-only acces
 
 ## 1. Installation
 
-- Download **mcpoauth-v0.2.2.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download **mcpoauth-v0.2.3.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 
@@ -40,3 +40,5 @@ For authorization, sign into the wiki in the browser used by ChatGPT as mcp_agen
 An existing v0.1.0 or v0.2.0 configuration at state_dir/local.php can be managed if PHP can write it and permissions are correct. Other manually configured locations must remain manually managed; the wizard does not relocate them automatically.
 
 If setup fails, see [troubleshooting](TROUBLESHOOTING.md). Manual key generation is an alternative, not a routine requirement.
+
+Subsequent versions can be installed from administration: [updates and recovery](UPDATES.md).
