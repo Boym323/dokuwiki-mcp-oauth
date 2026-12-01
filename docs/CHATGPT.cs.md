@@ -1,8 +1,8 @@
 # Připojení ChatGPT přímo k DokuWiki
 
-[English](CHATGPT.md) | **Čeština**
+**Čeština** | [English](CHATGPT.md)
 
-[Úvod](../README.cs.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
+[Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
 Předběžná verze v0.2.0. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
