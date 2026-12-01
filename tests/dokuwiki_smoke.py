@@ -42,6 +42,7 @@ def php_string(value):
     return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 class Proxy(http.server.BaseHTTPRequestHandler):
+    deny_data = False
     def log_message(self, *_):
         pass
     def do_GET(self):
@@ -50,6 +51,11 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         self.forward()
     def forward(self):
         path = self.path
+        if self.deny_data and urllib.parse.urlsplit(path).path.startswith("/data/"):
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if path == "/.well-known/oauth-authorization-server/lib/plugins/mcpoauth":
             path = "/lib/plugins/mcpoauth/oauth.php?action=metadata"
         elif path == "/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php":
@@ -91,7 +97,7 @@ def main():
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
-        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php","admin.php","admin.svg"):
+        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","storage-check.php"):
             shutil.copy(ROOT/f,plugin/f)
         for d in ("src","vendor"):
             shutil.copytree(ROOT/d,plugin/d)
@@ -312,6 +318,82 @@ $conf['allowdebug']=0;
                 final=js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"wizard-created OAuth metadata"))
                 assert final["scopes_supported"]==["wiki:read"],"Wizard did not default to read-only"
                 status(rpc(MCP,"tools/list"),401,"wizard-created MCP denies anonymous access")
+
+                # Portable storage: refuse any public data exposure before writing credentials.
+                (wiki/"conf/mcpoauth.path").unlink()
+                portable=wiki/"data/mcpoauth"
+                payload["private_dir"]="@data/mcpoauth"
+                page=status(req(admin_url),200,"portable setup form")
+                req(admin_url,{**payload,"sectok":csrf_for(page)})
+                assert not (portable/"private.pem").exists() and not (portable/"local.php").exists()
+                assert not (wiki/"conf/mcpoauth.path").exists()
+                print("PASS exposed portable data rejected before credentials",flush=True)
+                Proxy.deny_data=True
+                page=status(req(admin_url),200,"protected portable setup form")
+                created=status(req(admin_url,{**payload,"sectok":csrf_for(page)}),200,"portable automatic setup")
+                m=re.search(rb'id="mcpoauth-new-secret">([a-f0-9]{64})</code>',created[2])
+                assert m,"Portable secret absent"
+                ps=m.group(1).decode()
+                pcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(portable/"local.php")))
+                assert pcfg["state_dir"]=="@data/mcpoauth"
+                assert (wiki/"conf/mcpoauth.path").read_text().strip()=="@data/mcpoauth/local.php"
+                assert str(wiki) not in (portable/"local.php").read_text()
+                assert ps not in (portable/"local.php").read_text()
+                assert pcfg["enable_writes"] is False
+                for ext in ("private.pem","oauth.sqlite","local.php","storage-guard.txt"):
+                    status(req(BASE+"/data/mcpoauth/"+ext),403,"direct private file blocked: "+ext)
+                # Change settings using the real wizard, preserving the portable marker.
+                saved=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
+                    "callback":CALLBACK,"enable_writes":"yes","write_pages":"playground:mcpoauth_portable","change_confirm":"yes",
+                    "sectok":csrf_for(created)}),200,"portable write configuration")
+                assert "'state_dir' => '@data/mcpoauth'" in (portable/"local.php").read_text()
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                pv=secrets.token_urlsafe(64)
+                pch=base64.urlsafe_b64encode(hashlib.sha256(pv.encode()).digest()).decode().rstrip("=")
+                pq={**q,"client_id":pcfg["client_id"],"code_challenge":pch,"state":secrets.token_hex(24)}
+                consent=status(req(url(pq)),200,"portable consent")
+                csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
+                approved=status(req(url(pq),{"csrf":csrf,"approve":"yes"}),302,"portable authorization code")
+                pcode=urllib.parse.parse_qs(urllib.parse.urlparse(approved[1]["Location"]).query)["code"][0]
+                pt=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
+                    "client_secret":ps,"redirect_uri":CALLBACK,"code":pcode,"code_verifier":pv,"resource":MCP}),200,"portable OAuth exchange"))
+                token=pt["access_token"]
+                ppage="playground:mcpoauth_portable"
+                result(tool("core_savePage",{"page":ppage,"text":"Before migration","expected_revision":0,"expected_hash":""},token))
+                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                # Simulate host losing its data deny rule. Only synthetic fixture data exists.
+                Proxy.deny_data=False
+                status(rpc(MCP,"tools/list",token=token),500,"portable runtime guard blocks unprotected storage")
+                Proxy.deny_data=True
+                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                # Stop the old web server and move the COMPLETE wiki, including native
+                # token/salt metadata and SQLite, to a different absolute path.
+                os.killpg(proc.pid,signal.SIGTERM)
+                proc.wait(timeout=10)
+                moved=tmp/"relocated"/"wiki"
+                moved.parent.mkdir()
+                shutil.move(str(wiki),str(moved))
+                proc=subprocess.Popen(["php","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                    env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                for _ in range(40):
+                    try:
+                        if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                    except Exception:pass
+                    time.sleep(.25)
+                assert not wiki.exists()
+                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                assert result(tool("core_getPage",{"page":ppage},token))=="Before migration"
+                print("PASS existing OAuth access token and wiki data survive relocated path",flush=True)
+                pt2=js(status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":pcfg["client_id"],
+                    "client_secret":ps,"refresh_token":pt["refresh_token"],"resource":MCP}),200,"refresh survives relocated path"))
+                token=pt2["access_token"]
+                info=result(tool("core_getPageInfo",{"page":ppage},token))
+                result(tool("core_appendPage",{"page":ppage,"text":"\nAfter migration","expected_revision":info["revision"],"expected_hash":info["hash"]},token))
+                assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                print("PASS revision-checked write survives relocated path",flush=True)
+
 
             finally:
                 server.shutdown();server.server_close()

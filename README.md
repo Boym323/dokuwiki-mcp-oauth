@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Stav: v0.2.0 – předběžná verze, zatím neschválená pro produkci.**
+**Stav: v0.2.1 – předběžná verze, zatím neschválená pro produkci.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
 
@@ -10,21 +10,22 @@ Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAut
 
 ## Rychlé nastavení
 
-1. Nainstalujte ZIP z vydání v0.2.0 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
+1. Nainstalujte ZIP z vydání v0.2.1 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
 2. Otevřete Administrace → MCP OAuth.
-3. Zadejte veřejnou HTTPS adresu wiki, přesnou URL zpětného volání z ChatGPT, existující neadministrátorský účet MCP a prázdný soukromý adresář mimo webový kořen.
+3. Zadejte veřejnou HTTPS adresu wiki, přesnou URL zpětného volání z ChatGPT, existující neadministrátorský účet MCP a přenositelné úložiště @data/mcpoauth (nebo externí soukromý adresář).
 4. Průvodce vytvoří OAuth klienta, RSA a šifrovací klíče a získá nebo vytvoří nativní token. Tajný klíč klienta bezpečně uložte při jeho jednorázovém zobrazení.
 5. Připojte ChatGPT nejprve pouze pro čtení.
 
-SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konfigurační ukazatel. Existující konfigurace se nepřepisuje. Reverse proxy může vyžadovat nastavení.
+SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konfigurační ukazatel. Pro @data/mcpoauth je nutný zákaz HTTP přístupu k celé datové složce před generováním klíčů. Existující konfigurace se nepřepisuje. Reverse proxy může vyžadovat nastavení.
 
 ## Dokumentace
 
 | Návod | Obsah |
 |---|---|
-| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.0 |
+| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.2.1 |
 | [Instalace na Synology](docs/INSTALACE.cs.md) | Předpoklady, alternativní ruční konfigurace, reverse proxy, kontroly a odstavení |
 | [Připojení ChatGPT](docs/CHATGPT.cs.md) | OAuth formulář, autorizace, test čtení a zápisu |
+| [Přenositelné úložiště a migrace](docs/MIGRACE.cs.md) | Přesun na jiný hosting při zachování domény |
 | [Diagnostika a provoz](docs/DIAGNOSTIKA.cs.md) | Chybové stavy, údržba, hlášení problémů |
 
 ## Architektura a bezpečnost
@@ -33,13 +34,13 @@ SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konf
 - Jeden registrovaný OAuth klient a jeden vybraný neadministrátorský účet. Přesná URL zpětného volání, žádné zástupné znaky ani veřejná dynamická registrace.
 - Metadata RFC 8414 a RFC 9728, PKCE S256, jednorázové autorizační kódy, časově omezené tokeny a rotace obnovovacích tokenů s detekcí opakovaného použití.
 - Souhlas prostřednictvím existující relace DokuWiki, ochrana CSRF a kontrola identity core_whoAmI. Původní token se nepředává OAuth klientovi; platí ACL DokuWiki.
-- Klíče a stav tokenů mimo veřejné adresáře a repozitář. HTTPS, kontrola Host a Origin. Provozovatel musí nastavit limity požadavků a omezit citlivé logování na reverse proxy.
+- Klíče a stav tokenů v neveřejném externím nebo chráněném datovém adresáři, mimo repozitář. HTTPS, kontrola Host a Origin. Provozovatel musí nastavit limity požadavků a omezit citlivé logování na reverse proxy.
 - Rozsahy wiki:read a wiki:write; výchozí režim pouze pro čtení. Zápis jen pro výslovně povolená ID stránek s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů, přesunu a mazání. Audit zápisů bez obsahu a tajných údajů.
 - Průvodce umožňuje výměnu tajného klíče, odvolání současných tokenů a lokální diagnostiku.
 
 ## Ověření a podmínky nasazení
 
-Automatické testy v [CI č. 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534) prošly na izolované DokuWiki Mort a PHP 8.4, včetně původního OAuth/MCP toku a administračního průvodce. Sestavení vytváří instalační ZIP se závislostmi, lock souborem a SHA-256.
+Předchozí testy v [CI č. 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534) prošly na izolované DokuWiki Mort a PHP 8.4, včetně původního OAuth/MCP toku a administračního průvodce. Nové sestavení navíc testuje přenositelné úložiště a přesun wiki. Sestavení vytváří instalační ZIP se závislostmi, lock souborem a SHA-256.
 
 Skutečné připojení ChatGPT a nasazení na Synology zatím nejsou ověřeny. Před produkčním použitím proveďte nezávislou bezpečnostní kontrolu, test discovery, souhlasu, obnovy tokenu a MCP volání na izolované wiki; ověřte ACL, odmítnutí zakázaného zápisu a historii revizí. Úspěšné tools/list samo nestačí.
 

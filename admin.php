@@ -52,7 +52,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
             $this->load();
             $action=self::field('mcpoauth_action');
             if($action==='install') {
-                if(self::field('private_confirm')!=='yes') throw new RuntimeException('Confirm that the directory is outside all web aliases and accessible only to PHP/admin.');
+                if(self::field('private_confirm')!=='yes') throw new RuntimeException('Confirm that storage is inaccessible through all web aliases and accessible only to PHP/admin.');
                 $r=Setup::install(self::field('base_url'),self::field('callback'),self::field('mcp_user'),self::field('private_dir'));
                 $this->newSecret=$r['secret'];
                 $this->message='OAuth configuration created. Copy the client secret now; it will not be shown again.';
@@ -103,8 +103,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
             $this->input('base_url','Public wiki base URL (HTTPS)',$base,'url');
             $this->input('callback','Exact ChatGPT OAuth callback','','url');
             $this->input('mcp_user','Existing MCP account','mcp_agent');
-            $this->input('private_dir','Absolute private directory (outside all web aliases)','');
-            echo '<p><label><input type="checkbox" name="private_confirm" value="yes" required> I verified that this private path is not exposed by any web alias/shared folder and is writable by PHP.</label></p>';
+            $this->input('private_dir','Storage path (@data/mcpoauth for portable DokuWiki data storage, or an external absolute path)','@data/mcpoauth');
+            echo '<p><strong>Portable storage:</strong> deny all HTTP access to DokuWiki data (including aliases) in your web server before setup. Non-secret probes must pass before any keys are created. Migration requires the same protection on the new host before copying private data.</p>';
+            echo '<p><label><input type="checkbox" name="private_confirm" value="yes" required> I verified that storage is inaccessible through all web aliases/shared folders, writable by PHP, and the entire data directory is HTTP-denied if using portable mode.</label></p>';
             $this->button('install','Generate keys and configure OAuth');echo '</form>';
             echo '<p>If PHP cannot create a private directory, use DSM File Station to create an empty private folder with appropriate permissions. Never use a publicly served directory.</p>';
             return;
@@ -130,7 +131,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<p><label>Exact write page IDs (one per line)<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
         echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> I understand that this operation revokes current OAuth tokens.</label></p>';
         $this->button('save','Save configuration');$this->button('rotate','Rotate client secret');$this->button('revoke','Revoke all current tokens');echo '</form>';
-        echo '<h2>Local diagnostics</h2><p>Private configuration, key file permissions and known web-root checks: OK.</p>';
+        echo '<h2>Local diagnostics</h2><p>Private configuration, key permissions and storage checks: OK.</p>';
         try {
             $jwt=\dokuwiki\JWT::validate($c['upstream_token']);
             echo '<p>Native token: '.($jwt->getUser()===$c['user']?'valid for configured user':'identity mismatch').'</p>';

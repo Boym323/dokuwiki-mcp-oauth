@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
+require_once __DIR__.'/Storage.php';
 
 function emit(ResponseInterface $response): never {
     http_response_code($response->getStatusCode());
@@ -17,11 +18,16 @@ function config(): array {
     if (function_exists('plugin_isdisabled') && plugin_isdisabled('mcpoauth')) throw new \RuntimeException('Plugin disabled');
     $pointer = DOKU_CONF.'mcpoauth.path';
     if (!is_file($pointer)) throw new \RuntimeException('Not configured');
-    $path = realpath(trim((string)file_get_contents($pointer)));
+    if(is_link($pointer)) throw new \RuntimeException('Unsafe config pointer');
+    $raw=trim((string)file_get_contents($pointer));
+    $portable=$raw===Storage::POINTER;
+    $target=Storage::resolvePointer($raw);
+    if(is_link($target)) throw new \RuntimeException('Unsafe config file');
+    $path = realpath($target);
     $root = realpath(DOKU_INC);
     $web = realpath($_SERVER['DOCUMENT_ROOT']??'') ?: $root;
-    if(!$path || !$root || !$web || str_starts_with($path,$root.DIRECTORY_SEPARATOR) ||
-        str_starts_with($path,$web.DIRECTORY_SEPARATOR)) throw new \RuntimeException('Unsafe config location');
+    if(!$path || !$root || !$web || (!$portable&&!Storage::outsideWeb($path)) ||
+        ($portable&&$path!==Storage::directory().'/local.php')) throw new \RuntimeException('Unsafe config location');
     if (!is_file($path) || (fileperms($path)&0037)!==0) throw new \RuntimeException('Unsafe config permissions');
     $c = require $path;
     if (!is_array($c)) throw new \RuntimeException('Invalid config');
@@ -37,21 +43,22 @@ function config(): array {
         $c['upstream']!==substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')).'/lib/plugins/mcp/mcp.php'||
         strlen($c['encryption_key'])<32||!is_bool($c['enable_writes']??null)||!is_array($c['write_pages']??null)||
        preg_match('/[\x00-\x20\x7f]/',$c['upstream_token'])!==0) throw new \RuntimeException('Invalid configuration');
-    $dir=realpath($c['state_dir']);
-    if(!$dir||str_starts_with($dir.DIRECTORY_SEPARATOR,$root.DIRECTORY_SEPARATOR)||
-       str_starts_with($dir.DIRECTORY_SEPARATOR,$web.DIRECTORY_SEPARATOR)||
+    if($portable!==($c['state_dir']===Storage::STATE)) throw new \RuntimeException('Storage mode mismatch');
+    $dir=realpath($portable?Storage::directory():$c['state_dir']);
+    if(!$dir||(!$portable&&!Storage::outsideWeb($dir))||
        (fileperms($dir)&0077)!==0) throw new \RuntimeException('Unsafe state directory');
     foreach (['private.pem','public.pem'] as $key) {
         $p=$dir.'/'.$key;
         if(!is_file($p)||is_link($p)||(fileperms($p)&0077)!==0) throw new \RuntimeException('Unsafe key file');
     }
-    foreach (['oauth.sqlite','exchange.lock','write.lock'] as $file) {
+    foreach (['oauth.sqlite','oauth.sqlite-journal','oauth.sqlite-wal','oauth.sqlite-shm','exchange.lock','write.lock'] as $file) {
         $p=$dir.'/'.$file;
         if(is_link($p)||(file_exists($p)&&(!is_file($p)||(fileperms($p)&0077)!==0))) throw new \RuntimeException('Unsafe state file');
     }
     foreach ($c['write_pages'] as $page) {
         if(!is_string($page)||$page===''||cleanID($page)!==$page) throw new \RuntimeException('Invalid write page');
     }
+    if($portable) Storage::verify($dir,substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')));
     $c['state_dir']=$dir;
     return $c;
 }
