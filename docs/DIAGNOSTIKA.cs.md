@@ -1,12 +1,15 @@
 # Diagnostika a provoz
 
-[Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md)
+[English](TROUBLESHOOTING.md) | **Čeština**
+
+[Úvod](../README.cs.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md)
 
 ## Rychlá diagnostika
 
 | Projev | Co ověřit |
 |---|---|
 | ZIP nelze nainstalovat | Zda používáte skutečný release asset s vendor/autoload.php, nikoliv GitHub Source code ZIP; správný kořen mcpoauth. |
+| Průvodce chybí nebo selže | Relace správce v prohlížeči, aktivní původní MCP, PHP moduly, zapisovatelný conf a prázdný soukromý adresář mimo webové aliasy, oprávnění 0700, open_basedir. |
 | HTTP 404 | Cestu pluginu, pravidla Web Station, přesný well-known přepis, umístění wiki v podadresáři. |
 | HTTP 500 server_error | PHP 8.4 FPM a moduly, skutečnou cestu conf/mcpoauth.path, oprávnění soukromého adresáře a klíčů, open_basedir, čitelnost vendor, PHP error log. |
 | HTTP 401 bez tokenu | Očekávaný stav. Zkontrolujte WWW-Authenticate s resource_metadata. |
