@@ -1,0 +1,42 @@
+# v0.2.0 setup wizard without SSH
+
+**English** | [Čeština](PRUVODCE.cs.md)
+
+[Home](../README.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
+
+Preview release. Install on an isolated wiki copy and start with read-only access. Real ChatGPT connectivity and Synology configuration have not yet been verified.
+
+## 1. Installation
+
+- Download **mcpoauth-v0.2.0.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
+- Open Administration → MCP OAuth as an authenticated wiki administrator.
+
+## 2. Setup wizard
+
+Enter the public HTTPS wiki URL, the exact callback URL from the ChatGPT form, an existing non-admin account (e.g. mcp_agent), and the absolute path of a private directory. The account must belong to group mcp, be allowed to use the Remote API, and have restricted ACLs.
+
+The private directory must be outside all web roots and aliases, empty, mode 0700, and writable by PHP-FPM. The plugin creates it if a safe existing parent is writable. On Synology you may need to create a private folder using DSM File Station and configure PHP-FPM permissions; also check open_basedir. Use verified local paths rather than guesses. Never grant access to all users or use chmod 777.
+
+Confirm the private location and click Generate keys and configure OAuth. The wizard generates RSA 3072 keys, a random Client ID and Client Secret, its hash, and a separate encryption key. It reuses the selected user's native API token or creates it through DokuWiki. Configuration is stored outside the web root, with a pointer in conf. SQLite is initialized on first use. Existing configuration is not overwritten.
+
+The new Client Secret appears only in the response to creation or rotation. Save it immediately in a password manager. Never paste it into chat, logs or issues. Subsequent visits do not display the secret. If lost, use Rotate client secret, which revokes the previous configuration's tokens.
+
+## 3. Connect ChatGPT
+
+Copy the MCP server URL, Client ID and OAuth endpoints from the admin interface. Enter the original newly generated Client Secret into ChatGPT, not the native DokuWiki token. Choose OAuth, a user-defined client, client_secret_basic, PKCE S256, wiki:read and disabled OIDC. The configured callback must match the client's exactly.
+
+If discovery fails, the two exact well-known reverse proxy rewrites may still be necessary; see [INSTALL.md](INSTALL.md#4-reverse-proxy--nginx-proxy-manager). The plugin does not change NPM or Web Station. Verify TLS and sufficient FPM capacity for nested requests. The server must also be able to access its own public domain.
+
+For authorization, sign into the wiki in the browser used by ChatGPT as mcp_agent, not as the administrator. Follow the [read-only test](CHATGPT.md#4-acceptance-test-in-chat).
+
+## 4. Further administration
+
+- Save configuration: change the callback URL, restricted write mode and exact page IDs; current tokens are revoked. Enable writes only after testing on an isolated wiki.
+- Rotate client secret: generate a replacement secret; update the OAuth client.
+- Revoke all current tokens: revoke tokens for the current configuration, not the original MCP native token. In-flight requests may complete. During an incident, block new requests at the proxy first.
+- Local diagnostics: check PHP, the original plugin, private files and native-token identity. This does not verify public HTTPS or ChatGPT connectivity.
+
+An existing v0.1.0 configuration at state_dir/local.php can be managed if PHP can write it and permissions are correct. Other manually configured locations must remain manually managed; the wizard does not relocate them automatically.
+
+If setup fails, see [troubleshooting](TROUBLESHOOTING.md). Manual key generation is an alternative, not a routine requirement.
