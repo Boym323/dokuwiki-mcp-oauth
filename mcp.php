@@ -48,10 +48,22 @@ try {
     if($method==='ping') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>(object)[]]);
     $upstream=new Upstream($c);
     $upstream->assertIdentity();
+    // Do not expose media tools on an upstream version whose media ACL was not inspected.
+    $mediaSupported=false;
+    if($method==='tools/list' || ($method==='tools/call' && ToolPolicy::isMediaRead($rpc->params->name))) {
+        try {$mediaSupported=ToolPolicy::supportsMediaRead($upstream->call('core_getWikiVersion'));}
+        catch(Throwable) {error_log('mcpoauth: media version check unavailable');}
+    }
     $forward=['jsonrpc'=>'2.0','id'=>$id,'method'=>$method];
     if($method==='tools/call') {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
+        if(ToolPolicy::isMediaRead($name)) {
+            $mediaId=$name==='core_listMedia'?($args['namespace']??''):($args['media']??'');
+            if(!$mediaSupported || ($mediaId!=='' && cleanID($mediaId)!==$mediaId)) {
+                json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Media operation unavailable or invalid ID.']],'isError'=>true]]);
+            }
+        }
         if(in_array($name,['core_savePage','core_appendPage'],true)) {
             try {
                 $upstream->write($name,$args);
@@ -70,12 +82,22 @@ try {
     $response=$upstream->rpc($forward);
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true)));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name))));
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
             $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
             $tool->securitySchemes=$scheme;
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
+            if($tool->name==='core_listMedia') {
+                unset($tool->inputSchema->properties->pattern,$tool->inputSchema->properties->hash);
+                if(isset($tool->inputSchema->properties->depth)) {
+                    $tool->inputSchema->properties->depth->minimum=1;
+                    $tool->inputSchema->properties->depth->maximum=3;
+                }
+            }
+            if($tool->name==='core_getMediaInfo') {
+                unset($tool->inputSchema->properties->author);
+            }
             if($tool->name==='core_aclCheck') {
                 unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
             }
