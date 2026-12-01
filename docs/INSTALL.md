@@ -6,13 +6,13 @@ Do not install this on a public production wiki until the real DokuWiki integrat
 
 - DokuWiki Mort, PHP 8.4 FPM with curl, pdo_sqlite, openssl, mbstring and JSON; a PHP-FPM pool with at least two available workers (the companion calls the upstream endpoint over HTTPS).
 - Existing non-admin account `mcp_agent`, group `mcp`, Remote API allowed for that group, verified native API token. Never put credentials into GitHub, ChatGPT messages or shell history.
-- TLS verification and server-side DNS/routing to the existing native MCP endpoint must succeed. Disable sensitive upstream debug logging; do not log request/response bodies or OAuth query parameters.
+- Preserve the public HTTP Host at the reverse proxy. Browser RPC requests from foreign origins are rejected; server-to-server requests without Origin are allowed. Configure proxy rate and request-size limits before making the endpoints public. TLS verification and server-side DNS/routing to the existing native MCP endpoint must succeed. Disable sensitive upstream debug logging; do not log request/response bodies or OAuth query parameters.
 - Exact OAuth callback URI shown by the ChatGPT form. Register one confidential client manually, with a cryptographically random secret. No dynamic registration.
 - Back up DokuWiki; test on an isolated copy without sensitive production data.
 
-## Candidate package
+## Installation package
 
-Use the `mcpoauth-candidate` artifact of a **successful** CI run for the reviewed commit. Extract the outer Actions artifact, verify the SHA-256 file, upload the inner `mcpoauth-candidate.zip` in DokuWiki Extension Manager. Ensure the installed directory is `lib/plugins/mcpoauth`, not nested. The ZIP includes Composer dependencies and lock file. The GitHub source archive alone does not include them.
+For the published v0.1.0 prerelease, use the `mcpoauth-v0.1.0.zip` asset from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases). Verify its SHA-256 against the companion `.sha256` asset. Install by release asset URL in DokuWiki Extension Manager, or upload the verified ZIP. For development CI artifacts, extract the outer Actions archive first. Ensure the installed directory is `lib/plugins/mcpoauth`, not nested. The ZIP includes Composer dependencies and lock file. The GitHub source archive alone does not include them.
 
 ## Private configuration
 
