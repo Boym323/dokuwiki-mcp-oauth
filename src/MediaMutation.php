@@ -154,7 +154,16 @@ final class MediaMutation {
             if(!is_array($node)) continue;
             $method=$node[0]??null;
             // Unknown rendering plugins can synthesize media links at runtime.
-            if(in_array($method,['plugin','html','php'],true)) self::denied('media_reference_check_incomplete');
+            if($method==='plugin') {
+                // Mort's bundled syntax documentation contains this built-in
+                // information macro. Its renderer lists plugin metadata as
+                // escaped text/external links, never wiki media.
+                if(($node[1][0]??null)==='info'&&($node[1][1]??null)===['syntaxplugins']&&
+                    ($node[1][3]??null)==='~~INFO:syntaxplugins~~') continue;
+                error_log('mcpoauth: media reference scan blocked by unreviewed syntax');
+                self::denied('media_reference_check_incomplete');
+            }
+            if(in_array($method,['html','php','htmlblock','phpblock'],true)) self::denied('media_reference_check_incomplete');
             $src=null;
             if(in_array($method,['internalmedia','internalmedialink'],true)) $src=$node[1][0]??null;
             if(($node['type']??null)==='internalmedia') $src=$node['src']??null;
@@ -169,6 +178,8 @@ final class MediaMutation {
         global $conf,$ID;
         if(empty($conf['refcheck'])) self::denied('media_reference_check_disabled');
         if(media_inuse($id)) self::denied('media_in_use');
+        require_once DOKU_INC.'inc/search.php';
+        require_once DOKU_INC.'inc/parserutils.php';
         // Index may be stale. Scan all current page sources, including hidden/ACL-
         // denied pages, without returning their names or contents to the caller.
         $root=realpath($conf['datadir']);
@@ -199,7 +210,7 @@ final class MediaMutation {
                 self::inspectInstructions($instructions,$page,$id);
             }
         } catch(MediaMutationException $e) {throw $e;}
-        catch(\Throwable) {self::denied('media_reference_check_incomplete');}
+        catch(\Throwable $e) {error_log('mcpoauth: media reference scan failed type='.get_class($e));self::denied('media_reference_check_incomplete');}
         finally {$ID=$keep;}
     }
     private static function apply(array $c,string $name,array $args): array {
