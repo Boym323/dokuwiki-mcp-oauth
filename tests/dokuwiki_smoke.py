@@ -844,11 +844,30 @@ $conf['mediarevisions']=1;
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
                         expected=from_v if mode=="deny" else to_v
                         assert (root/"VERSION").read_text().strip()==expected
+                        # CLI updates cannot invalidate another SAPI's PHP cache.
+                        # Observe pre-restart discovery without treating it as proof;
+                        # all production workers must be drained/restarted after update.
+                        before={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration pre-restart discovery"))["result"]["tools"]}
+                        print("Migration runtime before restart:",expected,"media visible","core_listMedia" in before,flush=True)
+                        os.killpg(proc.pid,signal.SIGTERM)
+                        proc.wait(timeout=10)
+                        proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                            cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                        for attempt in range(40):
+                            try:
+                                if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                            except Exception:pass
+                            time.sleep(.25)
+                        else:raise RuntimeError("Migration PHP workers failed to restart")
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
-                        ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected=="0.4.0")
+                        ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
+                        assert ("core_listMedia" in ns)==(expected=="0.4.0"), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected=="0.4.0")
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
+                        assert (root/"action.php").exists()==(expected=="0.4.0")
+                        assert (root/"remote.php").exists()==(expected=="0.4.0")
+                        print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
 
 
