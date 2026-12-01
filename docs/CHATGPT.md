@@ -1,8 +1,8 @@
 # Connect ChatGPT directly to DokuWiki
 
-**English** | [Čeština](CHATGPT.cs.md)
+[Čeština](CHATGPT.cs.md) | **English**
 
-[Home](../README.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
+[Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
 Preview v0.2.0. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
