@@ -11,6 +11,7 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 ## v0.4.0 – 2026-12-01
 
 ### Kandidát (nevydáno)
+- Diagnostický core_probeMediaFile zjistí pouze syntakticky validní HTTPS hostname přílohy a stav allowlistu, bez DNS, stahování nebo zápisu; umožní bezpečně připravit import na skutečném klientovi. Při aktivním debug logu je skryt a blokován.
 - Správa příloh: výpis, vyhledávání, metadata, historie a reference, čtení Base64 do 64 KiB, SHA-256 a nativní odkaz ke stažení. Nahrání, náhrada, obnova a mazání přes samostatný OAuth scope a přesné ID; ve výchozím stavu vypnuto. Společný zámek nativních požadavků, nativní ACL, preconditions, archiv a konzervativní kontrola referencí.
 - Import příloh přes openai/fileParams do 8 MiB, explicitně povolené HTTPS hostitele, kontrola a připnutí veřejné IPv4 bez přesměrování. Kontrola přípony/MIME a obsahu, privátní jednorázový intent, SHA-256, bez sdílení tokenů nebo dočasné URL. Přímý odkaz vyžaduje samostatné oprávnění prohlížeče v DokuWiki.
 - Integrační testy ACL, souběhu, CRUD, větších souborů a aktualizace z v0.3.0 přes v0.3.1. Skutečný ChatGPT klient, Synology, limity paměti/logy a bezpečnostní kontrola jsou podmínky vydání. Bez automatické publikace z této větve.

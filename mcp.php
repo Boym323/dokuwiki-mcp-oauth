@@ -63,6 +63,18 @@ try {
     if($method==='tools/call') {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
+        if($name==='core_probeMediaFile') {
+            // Diagnostics do not contact any network destination or reveal a signed URL.
+            try {
+                if(!$binarySupported) throw new MediaMutationException('media_probe_unavailable');
+                $host=\DokuWikiMcpOAuth\FileImport::originHost($args['file']->download_url);
+                $value=['host'=>$host,'configured'=>in_array($host,$c['media_file_hosts'],true),'fetched'=>false];
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(Throwable) {
+                $result=['content'=>[['type'=>'text','text'=>'Attachment origin unavailable or invalid.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
         if(ToolPolicy::isMediaRead($name)||ToolPolicy::isMediaWrite($name)) {
             $mediaId=in_array($name,['core_listMedia','core_searchMedia'],true)?($args['namespace']??''):($args['media']??'');
             if(!$mediaSupported || ($mediaId!=='' && cleanID($mediaId)!==$mediaId)) {
@@ -173,7 +185,7 @@ try {
     $response=$upstream->rpc($forward);
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || $tool->name!=='core_getMedia')));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile'],true))));
         if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
             in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
             $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_searchMedia'));
@@ -227,6 +239,15 @@ try {
                         'required'=>array_keys($properties),'additionalProperties'=>false],
                     '_meta'=>(object)['openai/fileParams'=>['file']]];
             }
+        }
+        if($binarySupported&&in_array('core_probeMediaFile',$allowed,true)) {
+            $tools[]=(object)['name'=>'core_probeMediaFile','description'=>'Report only the HTTPS hostname of a ChatGPT attachment URL and whether it is configured. Does not fetch, resolve DNS, upload, reveal the URL or change settings.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)['file'=>(object)['type'=>'object',
+                    'properties'=>(object)['download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
+                        'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
+                    'required'=>['download_url','file_id'],'additionalProperties'=>false]],
+                    'required'=>['file'],'additionalProperties'=>false],
+                '_meta'=>(object)['openai/fileParams'=>['file']]];
         }
         if($mediaSupported) {
             $readDefs=['core_getMediaDownloadLink'=>'Returns a native wiki download URL for a readable media revision. The browser must independently satisfy wiki ACL; no credentials or public access are granted.'];

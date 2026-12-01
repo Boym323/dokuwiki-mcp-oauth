@@ -16,7 +16,7 @@ final class ToolPolicy
         'core_getRecentPageChanges',
     ];
     // Read-only media operations; all media mutations remain denied.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -39,6 +39,7 @@ final class ToolPolicy
         'core_getMediaHistory'=>['media','first'], 'core_getMediaUsage'=>['media'],
         'core_getMedia'=>['media','rev'],
         'core_getMediaDigest'=>['media','rev'], 'core_getMediaDownloadLink'=>['media','rev'],
+        'core_probeMediaFile'=>['file'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
         'core_uploadMedia'=>['media','base64','sha256'],
         'core_uploadMediaFile'=>['media','file'],
@@ -99,7 +100,16 @@ final class ToolPolicy
             };
             if(!$ok) throw new DomainException('Invalid tool argument');
         }
-        if (self::isMediaRead($name)) {
+        if(self::isFileWrite($name)||$name==='core_probeMediaFile') {
+            $f=$arguments->file??null;
+            if(!$f instanceof stdClass||array_diff(array_keys(get_object_vars($f)),['download_url','file_id','mime_type','file_name'])||
+                !is_string($f->download_url??null)||strlen($f->download_url)>8192||
+                !is_string($f->file_id??null)||!preg_match('/^[a-zA-Z0-9_-]{1,256}$/D',$f->file_id))
+                throw new DomainException('Invalid file input');
+            foreach(['mime_type','file_name'] as $k) if(isset($f->$k)&&(!is_string($f->$k)||strlen($f->$k)>512))
+                throw new DomainException('Invalid file metadata');
+        }
+        if (self::isMediaRead($name)&&$name!=='core_probeMediaFile') {
             // Conservative ASCII IDs for the first iteration; no path traversal,
             // wildcard ACL probes, regex patterns, URL encoding or ambiguous IDs.
             $list = in_array($name,['core_listMedia','core_searchMedia'],true);
@@ -128,15 +138,6 @@ final class ToolPolicy
                 $b=$arguments->base64??null;
                 if(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?11184812:87384)||!$hash($arguments->sha256??null))
                     throw new DomainException('Invalid media bytes or SHA-256');
-            }
-            if(self::isFileWrite($name)) {
-                $f=$arguments->file??null;
-                if(!$f instanceof stdClass||array_diff(array_keys(get_object_vars($f)),['download_url','file_id','mime_type','file_name'])||
-                    !is_string($f->download_url??null)||strlen($f->download_url)>8192||
-                    !is_string($f->file_id??null)||!preg_match('/^[a-zA-Z0-9_-]{1,256}$/D',$f->file_id))
-                    throw new DomainException('Invalid file input');
-                foreach(['mime_type','file_name'] as $k) if(isset($f->$k)&&(!is_string($f->$k)||strlen($f->$k)>512))
-                    throw new DomainException('Invalid file metadata');
             }
             if(!in_array($name,['core_uploadMedia','core_uploadMediaFile'],true)) {
                 $rev=$arguments->expected_revision??null;$expected=$arguments->expected_sha256??null;

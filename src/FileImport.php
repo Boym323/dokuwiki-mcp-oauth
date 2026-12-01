@@ -8,13 +8,18 @@ final class FileImport {
     public static function validHost(string $host): bool {
         return strlen($host)<=253 && preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/D',$host)===1;
     }
-    public static function host(string $url,array $hosts): string {
+    public static function originHost(string $url): string {
         if(strlen($url)>8192||preg_match('/[\x00-\x20\x7f\\\\]/',$url)) throw new MediaMutationException('file_url_denied');
         $u=parse_url($url);
         $host=$u['host']??'';
-        if(!$u||($u['scheme']??'')!=='https'||!self::validHost($host)||!in_array($host,$hosts,true)||
+        if(!$u||($u['scheme']??'')!=='https'||!self::validHost($host)||
             isset($u['user'])||isset($u['pass'])||isset($u['port'])||isset($u['fragment'])||
             !str_starts_with($u['path']??'','/')) throw new MediaMutationException('file_url_denied');
+        return $host;
+    }
+    public static function host(string $url,array $hosts): string {
+        $host=self::originHost($url);
+        if(!in_array($host,$hosts,true)) throw new MediaMutationException('file_url_denied');
         return $host;
     }
     public static function publicIPv4(string $ip): bool {

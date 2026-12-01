@@ -436,7 +436,13 @@ $conf['mediarevisions']=1;
                 mnames={t["name"] for t in mtools}
                 assert {"core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=mnames
                 assert not ({"core_savePage","core_appendPage","core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & mnames)
-                assert {"core_uploadMediaFile","core_replaceMediaFile","core_getMediaDigest","core_getMediaDownloadLink"}<=mnames
+                assert {"core_uploadMediaFile","core_replaceMediaFile","core_getMediaDigest","core_getMediaDownloadLink","core_probeMediaFile"}<=mnames
+                probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://unconfigured.example.com/signed?token=fixture-only"}},token))
+                assert probe=={"host":"unconfigured.example.com","configured":False,"fetched":False}
+                probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://files.example.com/signed?token=fixture-only"}},token))
+                assert probe=={"host":"files.example.com","configured":True,"fetched":False}
+                rejected(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://127.0.0.1/private"}},token),"origin probe rejects literal IP")
+                print("PASS no-network file origin probe under read scope",flush=True)
                 for name in ("core_uploadMediaFile","core_replaceMediaFile"):
                     ftool=next(t for t in mtools if t["name"]==name)
                     assert ftool["_meta"]["openai/fileParams"]==["file"]
@@ -733,7 +739,7 @@ $conf['mediarevisions']=1;
                     raise RuntimeError("Locale fixture startup failed")
                 switch_locale("en", debug=True)
                 debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
-                assert "core_getMedia" not in {t["name"] for t in debug_tools}
+                assert not ({"core_getMedia","core_probeMediaFile"} & {t["name"] for t in debug_tools})
                 rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
                 assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()
