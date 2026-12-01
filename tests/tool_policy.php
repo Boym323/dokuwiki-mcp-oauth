@@ -30,6 +30,20 @@ $cases = [
     ['existing page write', $call('core_savePage', ['page'=>'test','text'=>'x','expected_revision'=>123,'expected_hash'=>str_repeat('a',32)]), $write, true],
     ['raw RPC bypass', $method('core.savePage'), $write, false],
     ['admin method', $call('plugin_acl_addAcl'), $write, false],
+    ['media list', $call('core_listMedia', ['namespace'=>'ppstudio','depth'=>2]), $read, true],
+    ['media root', $call('core_listMedia'), $read, true],
+    ['media info', $call('core_getMediaInfo', ['media'=>'ppstudio:logo.png','hash'=>true]), $read, true],
+    ['media no scope', $call('core_listMedia'), [], false],
+    ['media traversal', $call('core_getMediaInfo', ['media'=>'ppstudio:../logo.png']), $read, false],
+    ['media wildcard', $call('core_listMedia', ['namespace'=>'ppstudio:*']), $read, false],
+    ['media url encoded', $call('core_getMediaInfo', ['media'=>'ppstudio:%2e%2e']), $read, false],
+    ['media missing ID', $call('core_getMediaInfo'), $read, false],
+    ['media regex denied', $call('core_listMedia', ['pattern'=>'.*']), $read, false],
+    ['media unbounded depth', $call('core_listMedia', ['depth'=>0]), $read, false],
+    ['media excessive depth', $call('core_listMedia', ['depth'=>4]), $read, false],
+    ['media author denied', $call('core_getMediaInfo', ['media'=>'ppstudio:logo.png','author'=>true]), $read, false],
+    ['media binary denied', $call('core_getMedia', ['media'=>'ppstudio:logo.png']), $read, false],
+    ['media upload denied', $call('core_saveMedia', ['media'=>'ppstudio:logo.png']), $write, false],
     ['media deletion', $call('core_deleteMedia'), $write, false],
     ['rename', $call('plugin_move_renamePage'), $write, false],
     ['unknown tool', $call('other'), $write, false],
@@ -55,3 +69,12 @@ if (in_array('core_savePage', ToolPolicy::allowedTools($read), true)
     exit(1);
 }
 echo "PASS: tool list scopes\n";
+
+if (!ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"')
+    || ToolPolicy::supportsMediaRead('Release 2026-07-14b "Mort"')
+    || ToolPolicy::supportsMediaRead(null)
+    || ToolPolicy::supportsMediaRead('unknown')) {
+    fwrite(STDERR, "FAIL: media version gate\n");
+    exit(1);
+}
+echo "PASS: media version gate\n";
