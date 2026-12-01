@@ -16,6 +16,15 @@ final class ToolPolicy
         'core_getRecentPageChanges',
     ];
     private const WRITE = ['core_savePage', 'core_appendPage'];
+    private const ARGUMENTS = [
+        'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
+        'core_listPages'=>['namespace','depth','hash'], 'core_searchPages'=>['query'],
+        'core_getPage'=>['page','rev'], 'core_getPageInfo'=>['page','rev','author','hash'],
+        'core_getPageHistory'=>['page','first'], 'core_getPageLinks'=>['page'],
+        'core_getRecentPageChanges'=>['timestamp'],
+        'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
+        'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
+    ];
     private const LIFECYCLE = ['initialize', 'ping', 'notifications/initialized', 'notifications/cancelled', 'tools/list'];
 
     /** @param list<string> $scopes Verified scopes, never client-supplied. */
@@ -52,11 +61,28 @@ final class ToolPolicy
             || !$arguments instanceof stdClass) {
             throw new DomainException('MCP tool denied');
         }
+        if (array_diff(array_keys(get_object_vars($arguments)),self::ARGUMENTS[$name])) {
+            throw new DomainException('Unexpected tool argument');
+        }
+        foreach(get_object_vars($arguments) as $key=>$value) {
+            $ok=match($key) {
+                'rev','first','depth','timestamp','expected_revision'=>is_int($value)&&$value>=0,
+                'hash','author','isminor'=>is_bool($value),
+                default=>is_string($value),
+            };
+            if(!$ok) throw new DomainException('Invalid tool argument');
+        }
         if (in_array($name, self::WRITE, true)) {
             $page = $arguments->page ?? null;
             $text = $arguments->text ?? null;
             if (!is_string($page) || trim($page) === '' || !is_string($text)
-                || preg_match('/[^\p{Z}\s]/u', $text) !== 1) {
+                || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$text)!==0
+                || preg_match('/[^\p{Z}\p{C}\s]/u', $text) !== 1
+                || !is_int($arguments->expected_revision??null)
+                || !is_string($arguments->expected_hash??null)
+                || ($arguments->expected_revision===0
+                    ? $arguments->expected_hash!==''
+                    : !preg_match('/^[a-f0-9]{32}$/D',$arguments->expected_hash))) {
                 throw new DomainException('Blank or invalid page write denied');
             }
         }
