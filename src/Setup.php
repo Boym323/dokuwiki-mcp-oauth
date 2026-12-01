@@ -1,0 +1,175 @@
+<?php
+declare(strict_types=1);
+namespace DokuWikiMcpOAuth;
+
+use RuntimeException;
+
+/** Admin-only provisioning service. No secrets are written under the wiki/web root. */
+final class Setup
+{
+    private static function outsideWeb(string $path): bool {
+        $roots=[realpath(DOKU_INC),realpath($_SERVER['DOCUMENT_ROOT']??'')];
+        if(!$roots[0]||!$roots[1]) return false;
+        foreach($roots as $root) {
+            if($path===$root||str_starts_with($path,$root.DIRECTORY_SEPARATOR)) return false;
+        }
+        return true;
+    }
+
+    public static function checkEnvironment(): void {
+        if(PHP_VERSION_ID<80400||PHP_VERSION_ID>=90000) throw new RuntimeException('PHP 8.4+ is required.');
+        foreach(['curl','pdo_sqlite','openssl','mbstring','json'] as $extension) {
+            if(!extension_loaded($extension)) throw new RuntimeException('Missing PHP extension: '.$extension);
+        }
+        if(!is_file(DOKU_INC.'lib/plugins/mcp/mcp.php')||plugin_isdisabled('mcp')) {
+            throw new RuntimeException('Install and enable the original MCP plugin first.');
+        }
+    }
+
+    private static function httpsUrl(string $value,bool $base=false): string {
+        if(strlen($value)>2048||preg_match('/[\x00-\x20\x7f]/',$value)!==0) throw new RuntimeException('Invalid HTTPS URL.');
+        $p=parse_url($value);
+        if(!$p||($p['scheme']??'')!=='https'||empty($p['host'])||isset($p['user'])||isset($p['pass'])||isset($p['fragment'])||
+           ($base&&(isset($p['query'])||preg_match('~(?:^|/)\.\.?(/|$)|%|//~',$p['path']??'')))) throw new RuntimeException('Invalid HTTPS URL.');
+        return $base?rtrim($value,'/'):$value;
+    }
+
+    /** Only an already existing, explicitly designated and nonprivileged MCP account. */
+    private static function nativeToken(string $user): string {
+        global $auth,$conf;
+        if(!($conf['useacl']??false)||!($conf['remote']??false)||!$auth||
+            $user===''||$auth->cleanUser($user)!==$user) throw new RuntimeException('Enable ACL and Remote API and select an existing account.');
+        $data=$auth->getUserData($user);
+        $groups=$data['grps']??[];
+        if(!$data||!is_array($groups)||!in_array('mcp',$groups,true)||auth_isadmin($user,$groups,true)||
+            auth_ismanager($user,$groups,false,true)||!auth_isMember($conf['remoteuser']??'',$user,$groups)) {
+            throw new RuntimeException('Account must be in mcp, allowed by Remote API, and not an admin or manager.');
+        }
+        return \dokuwiki\JWT::fromUser($user)->getToken();
+    }
+
+    /** Create a private directory only if parent is safely outside known web roots.
+     * An admin must independently verify aliases and shared-folder access. */
+    private static function privateDir(string $requested): string {
+        if($requested===''||$requested[0]!=='/'||str_contains($requested,"\0")) throw new RuntimeException('Enter an absolute private directory.');
+        $requested=rtrim($requested,'/');
+        $parent=realpath(dirname($requested));
+        $name=basename($requested);
+        if(!$parent||!self::outsideWeb($parent)||!preg_match('/^[A-Za-z0-9._-]+$/D',$name)||in_array($name,['.','..'],true)) {
+            throw new RuntimeException('Choose a directory below a private parent outside the web roots.');
+        }
+        $dir=$parent.'/'.$name;
+        if(is_link($dir)||(!is_dir($dir)&&!@mkdir($dir,0700))) throw new RuntimeException('Cannot create private directory. Use DSM File Station to grant access.');
+        clearstatcache(true,$dir);
+        if(realpath($dir)!==$dir||!self::outsideWeb($dir)||(fileperms($dir)&0077)!==0||!is_writable($dir)) {
+            throw new RuntimeException('Directory must be private (0700), writable by PHP, and outside web roots.');
+        }
+        $entries=scandir($dir);
+        if($entries===false||array_diff($entries,['.','..'])) throw new RuntimeException('Choose an empty private directory; existing data is not overwritten.');
+        return $dir;
+    }
+
+    private static function writeNew(string $path,string $content): void {
+        $f=@fopen($path,'x+b');
+        if(!$f) throw new RuntimeException('Cannot create private configuration file.');
+        try {
+            if(!chmod($path,0600)||fwrite($f,$content)!==strlen($content)||!fflush($f)) throw new RuntimeException('Cannot write private configuration file.');
+        } catch(\Throwable $e) {
+            fclose($f); @unlink($path); throw $e;
+        }
+        fclose($f);
+    }
+
+    private static function configText(array $cfg): string {
+        return "<?php\n// Managed by DokuWiki MCP OAuth. Do not publish.\nreturn ".var_export($cfg,true).";\n";
+    }
+
+    /** Returns the new client secret exactly once. No plaintext secret in persistent config. */
+    public static function install(string $base,string $callback,string $user,string $requested): array {
+        self::checkEnvironment();
+        $pointer=DOKU_CONF.'mcpoauth.path';
+        if(file_exists($pointer)||is_link($pointer)) throw new RuntimeException('Already configured. Existing configuration is not overwritten.');
+        if(!is_writable(DOKU_CONF)) throw new RuntimeException('DokuWiki conf directory must be writable by PHP.');
+        $base=self::httpsUrl($base,true);
+        $callback=self::httpsUrl($callback);
+        $dir=self::privateDir($requested);
+        $previous=umask(0077);
+        $created=[];
+        try {
+            $native=self::nativeToken($user);
+            $secret=bin2hex(random_bytes(32));
+            $cfg=[
+                'issuer'=>$base.'/lib/plugins/mcpoauth',
+                'resource'=>$base.'/lib/plugins/mcpoauth/mcp.php',
+                'upstream'=>$base.'/lib/plugins/mcp/mcp.php',
+                'user'=>$user,'upstream_token'=>$native,
+                'client_id'=>'chatgpt-dokuwiki-'.bin2hex(random_bytes(6)),
+                'client_secret_hash'=>password_hash($secret,PASSWORD_DEFAULT),
+                'redirect_uri'=>$callback,'state_dir'=>$dir,
+                'encryption_key'=>bin2hex(random_bytes(32)),
+                'enable_writes'=>false,'write_pages'=>[],
+            ];
+            $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>3072]);
+            if(!$key||!openssl_pkey_export($key,$private)) throw new RuntimeException('RSA key generation failed.');
+            $detail=openssl_pkey_get_details($key);
+            if(!is_array($detail)||empty($detail['key'])) throw new RuntimeException('RSA public key generation failed.');
+            foreach(['private.pem'=>$private,'public.pem'=>$detail['key'],'local.php'=>self::configText($cfg)] as $name=>$value) {
+                self::writeNew($dir.'/'.$name,$value); $created[]=$dir.'/'.$name;
+            }
+            // Publish only after all private files exist. Never replace an existing pointer.
+            self::writeNew($pointer,$dir.'/local.php'."\n"); $created[]=$pointer;
+            config();
+            return ['client_id'=>$cfg['client_id'],'secret'=>$secret];
+        } catch(\Throwable $e) {
+            foreach(array_reverse($created) as $path) @unlink($path);
+            throw $e;
+        } finally {umask($previous);}
+    }
+
+    /** Change an existing managed config without replacing keys or native token. */
+    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[]): ?string {
+        self::checkEnvironment();
+        $cfg=config();
+        $dir=$cfg['state_dir'];
+        $path=$dir.'/local.php';
+        if(realpath(trim((string)file_get_contents(DOKU_CONF.'mcpoauth.path')))!==$path||is_link($path)) {
+            throw new RuntimeException('Existing configuration is not managed at state_dir/local.php; retain manual administration.');
+        }
+        $lock=@fopen($dir.'/exchange.lock','c');
+        if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)) {
+            if(is_resource($lock)) fclose($lock);
+            throw new RuntimeException('Token exchange in progress. Try again.');
+        }
+        $tmp=null;
+        try {
+            // Reload after obtaining the lock; no stale overwrite.
+            $cfg=config();
+            $store=new Store($cfg);
+            if($action==='revoke') {$store->revokeBinding();return null;}
+            $secret=null;
+            if($action==='rotate') {
+                $secret=bin2hex(random_bytes(32));
+                $cfg['client_secret_hash']=password_hash($secret,PASSWORD_DEFAULT);
+            } elseif($action==='save') {
+                $cfg['redirect_uri']=self::httpsUrl($callback??'');
+                foreach($pages as $page) {
+                    if(!is_string($page)||$page===''||cleanID($page)!==$page) throw new RuntimeException('Write allowlist must contain exact canonical wiki IDs.');
+                }
+                if($writes&&!$pages) throw new RuntimeException('Write mode requires an explicit page allowlist.');
+                $cfg['enable_writes']=$writes;
+                $cfg['write_pages']=array_values(array_unique($pages));
+            } else throw new RuntimeException('Unknown setup action.');
+            // Permanently revoke old binding before changing configuration. Failure is fail-closed.
+            $store->revokeBinding();
+            $tmp=$dir.'/config-'.bin2hex(random_bytes(12)).'.tmp';
+            self::writeNew($tmp,self::configText($cfg));
+            if(!rename($tmp,$path)) throw new RuntimeException('Cannot replace private configuration.');
+            if(function_exists('opcache_invalidate')) @opcache_invalidate($path,true);
+            $tmp=null;
+            return $secret;
+        } finally {
+            if($tmp!==null) @unlink($tmp);
+            flock($lock,LOCK_UN); fclose($lock);
+        }
+    }
+}
