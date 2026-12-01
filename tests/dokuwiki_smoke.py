@@ -91,7 +91,7 @@ def main():
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
-        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php"):
+        for f in ("plugin.info.txt","oauth.php","mcp.php","config.example.php","admin.php","admin.svg"):
             shutil.copy(ROOT/f,plugin/f)
         for d in ("src","vendor"):
             shutil.copytree(ROOT/d,plugin/d)
@@ -109,7 +109,9 @@ $conf['securecookie']=0;
 $conf['allowdebug']=0;
 """)
         pwdhash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",PASSWORD)
-        (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n")
+        admin_password=secrets.token_hex(24)
+        admin_hash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",admin_password)
+        (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n"+"fixture_admin:"+admin_hash+":Fixture Admin:admin@example.invalid:admin\n")
         (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\n")
         (wiki/"data/pages/start.txt").write_text("====== Fixture ======\n")
         (wiki/"data/pages/nodered.txt").write_text("====== Node-RED ======\nOriginal content\n")
@@ -256,6 +258,61 @@ $conf['allowdebug']=0;
                     "client_secret":SECRET,"refresh_token":tokens["refresh_token"],"resource":MCP}),200,"OAuth refresh"))
                 status(rpc(MCP,"tools/list",token=token),401,"old access token revoked")
                 assert result(tool("core_whoAmI",token=refreshed["access_token"]))["login"]==USER
+
+                # Admin wizard: exercise a clean install in the same disposable wiki.
+                (wiki/"conf/mcpoauth.path").unlink()
+                managed=tmp/"managed-state"
+                admin_url=BASE+"/doku.php?id=start&do=admin&page=mcpoauth"
+                def csrf_for(page):
+                    m=re.search(rb'name="sectok" value="([^"]+)"',page[2])
+                    assert m,"Admin form CSRF token absent"
+                    return m.group(1).decode()
+                payload={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"install","base_url":BASE,
+                         "callback":CALLBACK,"mcp_user":USER,"private_dir":str(managed),"private_confirm":"yes"}
+                req(admin_url,payload)
+                assert not managed.exists(),"Non-admin provisioned credentials"
+                print("PASS non-admin wizard blocked",flush=True)
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                login=req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                assert login[0] in (200,302,303)
+                page=status(req(admin_url),200,"admin wizard reachable")
+                assert b"Generate keys and configure OAuth" in page[2],"Setup form absent"
+                csrf=csrf_for(page)
+                req(admin_url,{**payload,"sectok":"bad"})
+                assert not managed.exists(),"CSRF setup bypass"
+                print("PASS wizard CSRF blocked",flush=True)
+                req(admin_url,{**payload,"sectok":csrf,"private_dir":str(wiki/"public-keys")})
+                assert not (wiki/"public-keys").exists(),"Created keys in web root"
+                print("PASS wizard web-root storage rejected",flush=True)
+                req(admin_url,{**payload,"sectok":csrf,"mcp_user":"fixture_admin"})
+                assert not (managed/"private.pem").exists(),"Privileged MCP user accepted"
+                print("PASS wizard privileged user rejected",flush=True)
+                created=status(req(admin_url,{**payload,"sectok":csrf}),200,"wizard automatic setup")
+                m=re.search(rb'id="mcpoauth-new-secret">([a-f0-9]{64})</code>',created[2])
+                assert m,"Generated secret absent"
+                client_secret=m.group(1).decode()
+                assert "no-store" in created[1].get("Cache-Control",""),"Secret response cacheable"
+                assert all((managed/n).stat().st_mode&0o077==0 for n in ("local.php","private.pem","public.pem"))
+                assert client_secret not in (managed/"local.php").read_text(),"Plain secret persisted"
+                assert (managed/"local.php").is_file() and (wiki/"conf/mcpoauth.path").read_text().strip()==str(managed/"local.php")
+                follow=status(req(admin_url),200,"wizard configured")
+                assert client_secret.encode() not in follow[2],"Secret shown again"
+                saved=(managed/"local.php").read_bytes()
+                req(admin_url,{**payload,"sectok":csrf_for(follow)})
+                assert (managed/"local.php").read_bytes()==saved,"Setup overwrote existing config"
+                print("PASS wizard does not overwrite existing configuration",flush=True)
+                rotated=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"rotate",
+                                             "change_confirm":"yes","sectok":csrf_for(follow)}),200,"wizard secret rotation")
+                new=re.search(rb'id="mcpoauth-new-secret">([a-f0-9]{64})</code>',rotated[2])
+                assert new and new.group(1).decode()!=client_secret
+                assert new.group(1) not in (managed/"local.php").read_bytes()
+                status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"revoke",
+                                      "change_confirm":"yes","sectok":csrf_for(rotated)}),200,"wizard token revocation")
+                final=js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"wizard-created OAuth metadata"))
+                assert final["scopes_supported"]==["wiki:read"],"Wizard did not default to read-only"
+                status(rpc(MCP,"tools/list"),401,"wizard-created MCP denies anonymous access")
+
             finally:
                 server.shutdown();server.server_close()
                 with contextlib.suppress(ProcessLookupError):os.killpg(proc.pid,signal.SIGTERM)
