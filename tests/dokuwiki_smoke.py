@@ -139,6 +139,7 @@ $conf['mediarevisions']=1;
             ("mediaopen","sample.txt",b"fixture-media-allowed"),
             ("secret","hidden.txt",b"fixture-media-forbidden"),
             ("mediaopen","large.txt",b"x"*65537),
+            ("mediaopen","binary.png",base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=")),
         ]:
             folder=wiki/"data/media"/namespace
             folder.mkdir(parents=True,exist_ok=True)
@@ -330,6 +331,10 @@ $conf['mediarevisions']=1;
                 assert binary["encoding"]=="base64" and binary["size"]==len(b"fixture-media-allowed")
                 assert base64.b64decode(binary["data"],validate=True)==b"fixture-media-allowed"
                 assert binary["sha256"]==hashlib.sha256(b"fixture-media-allowed").hexdigest()
+                png=(wiki/"data/media/mediaopen/binary.png").read_bytes()
+                png_result=result(tool("core_getMedia",{"media":"mediaopen:binary.png"},token))
+                assert base64.b64decode(png_result["data"],validate=True)==png
+                assert png_result["sha256"]==hashlib.sha256(png).hexdigest()
                 rejected(tool("core_getMedia",{"media":"secret:hidden.txt"},token),"binary read respects media namespace ACL")
                 rejected(tool("core_getMedia",{"media":"mediaopen:large.txt"},token),"oversized binary read denied")
                 assert result(tool("core_getMediaUsage",{"media":"mediaopen:sample.txt"},token))==[]
@@ -536,11 +541,11 @@ $conf['mediarevisions']=1;
                 # Restart fixture workers after changes to the highest-priority
                 # wiki configuration layer, avoiding stale PHP/config state.
                 local=moved/"conf/local.protected.php"
-                def switch_locale(lang):
+                def switch_locale(lang, debug=False):
                     nonlocal proc
                     os.killpg(proc.pid,signal.SIGTERM)
                     proc.wait(timeout=10)
-                    local.write_text("<?php\n$conf['lang']="+php_string(lang)+";\n")
+                    local.write_text("<?php\n$conf['lang']="+php_string(lang)+";\n$conf['dontlog']="+php_string("" if debug else "debug")+";\n")
                     proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
                         cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
                     for _ in range(40):
@@ -549,6 +554,10 @@ $conf['mediarevisions']=1;
                         except Exception:pass
                         time.sleep(.25)
                     raise RuntimeError("Locale fixture startup failed")
+                switch_locale("en", debug=True)
+                debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
+                assert "core_getMedia" not in {t["name"] for t in debug_tools}
+                rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
                 assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
