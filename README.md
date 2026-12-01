@@ -1,8 +1,21 @@
 # DokuWiki MCP OAuth
 
-**Status: staging candidate; not yet approved for production.**
+**Status: v0.1.0 preview; not yet approved for production.**
 
-The companion endpoints and OAuth flow are implemented on `feature/oauth-mcp`. See [installation and ChatGPT configuration](docs/INSTALL.md). CI builds an installable ZIP only after lint, dependency audit, policy tests and the OAuth library integration tests pass. Actual DokuWiki/FPM and ChatGPT end-to-end testing remains required.
+[Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
+
+## Documentation / Dokumentace
+
+| Guide | Language |
+|---|---|
+| [Installation and configuration](docs/INSTALL.md) | English |
+| [Instalace na Synology a nastavení reverse proxy](docs/INSTALACE.cs.md) | Čeština |
+| [Připojení ChatGPT a testování](docs/CHATGPT.cs.md) | Čeština |
+| [Diagnostika, provoz a bezpečné odstavení](docs/DIAGNOSTIKA.cs.md) | Čeština |
+
+Pro instalaci použijte ZIP z GitHub Releases obsahující závislosti Composeru, nikoliv automatický archiv zdrojového kódu. Začněte v režimu pouze pro čtení na testovací instanci.
+
+The companion endpoints and OAuth flow are implemented in `main` (merged PR #1). See [installation and ChatGPT configuration](docs/INSTALL.md). CI builds an installable ZIP only after lint, dependency audit, policy tests and the OAuth library integration tests pass. An isolated DokuWiki Mort integration test passed in CI; actual Synology/FPM deployment and ChatGPT end-to-end testing remain required.
 
 Goal: connect ChatGPT directly to a DokuWiki MCP endpoint over HTTPS, using OAuth authorization code with PKCE, without a tunnel or a separate service/container. Target: DokuWiki Mort, PHP 8.4. Keep the existing upstream MCP plugin and wiki authentication functional. Prefer a companion extension over modifying upstream files, subject to integration testing.
 
@@ -25,7 +38,7 @@ Goal: connect ChatGPT directly to a DokuWiki MCP endpoint over HTTPS, using OAut
 ## References
 
 - Upstream: https://github.com/cosmocode/dokuwiki-plugin-mcp
-- OAuth library candidate: https://oauth2.thephpleague.com/
+- OAuth library: https://oauth2.thephpleague.com/
 - ChatGPT authentication: https://developers.openai.com/plugins/build/auth
 - MCP authorization: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
 - Reference only (not safe to deploy as-is): https://github.com/NFAcz/dokuwiki-plugin-mcp
