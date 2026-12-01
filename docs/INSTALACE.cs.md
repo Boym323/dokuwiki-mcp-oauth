@@ -6,7 +6,7 @@
 
 ## 0. Stav a architektura
 
-Verze v0.2.0 je předběžná (pre-release). PHP 8.4 a integrační testy s DokuWiki Mort prošly v CI, skutečná instalace Synology a OAuth relace ChatGPT zatím nejsou ověřené. Začněte na izolované kopii wiki bez citlivých dat. Nezapínejte produkční zápisy před ověřením.
+Verze v0.2.1 je předběžná (pre-release). PHP 8.4 a integrační testy s DokuWiki Mort prošly v CI, skutečná instalace Synology a OAuth relace ChatGPT zatím nejsou ověřené. Začněte na izolované kopii wiki bez citlivých dat. Nezapínejte produkční zápisy před ověřením.
 
 ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → stávající plugin mcp → DokuWiki ACL.
 
@@ -41,16 +41,16 @@ Proměnnou PHP nastavte na ověřenou absolutní cestu binárky. Neinstalujte ve
 ## 2. Instalace rozšíření
 
 1. Otevřete [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
-2. Vyhledejte v0.2.0 a soubory mcpoauth-v0.2.0.zip a mcpoauth-v0.2.0.zip.sha256. Pokud release nebo asset ještě není dostupný, nepoužívejte automatický zdrojový ZIP; chybí mu vendor.
+2. Vyhledejte v0.2.1 a soubory mcpoauth-v0.2.1.zip a mcpoauth-v0.2.1.zip.sha256. Pokud release nebo asset ještě není dostupný, nepoužívejte automatický zdrojový ZIP; chybí mu vendor.
 3. Stáhněte oba soubory a ověřte SHA-256. Na macOS lze použít shasum -a 256 -c, na Linuxu sha256sum -c.
 4. V DokuWiki → Administrace → Správce rozšíření → Ruční instalace nahrajte ověřený ZIP. Případně použijte adresu release assetu, pokud správce rozšíření podporuje instalaci přes URL. Po instalaci ověřte, že existuje lib/plugins/mcpoauth/plugin.info.txt a lib/plugins/mcpoauth/vendor/autoload.php.
 5. Ponechte původní mcp plugin nainstalovaný a funkční.
 
 Předběžná očekávaná URL assetu (používejte pouze pokud je skutečně uveden na stránce vydání):
 
-https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.0/mcpoauth-v0.2.0.zip
+https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.2.1/mcpoauth-v0.2.1.zip
 
-**Doporučeno:** použijte [průvodce v0.2.0 v administraci](PRUVODCE.cs.md) pro vytvoření klíčů a nastavení OAuth. Pokud průvodce uspěje, přeskočte část 3 a pokračujte nastavením reverse proxy a kontrolami připojení.
+**Doporučeno:** použijte [průvodce v0.2.1 v administraci](PRUVODCE.cs.md) pro vytvoření klíčů a nastavení OAuth. Výchozí přenositelné úložiště `@data/mcpoauth` vyžaduje [ochranu datového adresáře a pravidla migrace](MIGRACE.cs.md). Pokud průvodce uspěje, přeskočte část 3 a pokračujte nastavením reverse proxy a kontrolami připojení.
 
 ## 3. Alternativa: ruční soukromá konfigurace
 
