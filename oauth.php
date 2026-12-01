@@ -31,9 +31,9 @@ header('X-Content-Type-Options: nosniff');
 
 try {
     $c=config();
-    checkRequestOrigin($c);
     $action=$_GET['action']??'metadata';
     $method=$_SERVER['REQUEST_METHOD'];
+    checkRequestOrigin($c,$action==='authorize');
     if($method==='GET' && $action==='metadata') json(metadata($c));
     if($method==='GET' && $action==='resource-metadata') json(protectedMetadata($c));
     $store=new Store($c);
