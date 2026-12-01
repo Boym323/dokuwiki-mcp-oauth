@@ -122,12 +122,14 @@ $conf['baseurl']='https://localhost:18443';
 $conf['basedir']='/';
 $conf['securecookie']=0;
 $conf['allowdebug']=0;
+$conf['dontlog']='debug';
+$conf['mediarevisions']=1;
 """)
         pwdhash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",PASSWORD)
         admin_password=secrets.token_hex(24)
         admin_hash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",admin_password)
         (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n"+"fixture_admin:"+admin_hash+":Fixture Admin:admin@example.invalid:admin\n")
-        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\nmediaopen:* @mcp 4\nmediaopen:sample.txt @mcp 0\nsecret:hidden.txt @mcp 4\n")
+        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\nmediaopen:* @mcp 4\nmediahistory:* @mcp 16\nmediaopen:sample.txt @mcp 0\nsecret:hidden.txt @mcp 4\n")
         (wiki/"data/pages/start.txt").write_text("====== Fixture ======\n")
         (wiki/"data/pages/nodered.txt").write_text("====== Node-RED ======\nOriginal content\n")
         (wiki/"data/pages/secret").mkdir(exist_ok=True)
@@ -136,6 +138,7 @@ $conf['allowdebug']=0;
         for namespace,name,content in [
             ("mediaopen","sample.txt",b"fixture-media-allowed"),
             ("secret","hidden.txt",b"fixture-media-forbidden"),
+            ("mediaopen","large.txt",b"x"*65537),
         ]:
             folder=wiki/"data/media"/namespace
             folder.mkdir(parents=True,exist_ok=True)
@@ -306,8 +309,8 @@ $conf['allowdebug']=0;
                 tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
-                assert {"core_listMedia","core_getMediaInfo"} <= names, "Media tools missing from OAuth discovery"
-                assert not ({"core_getMedia","core_saveMedia","core_deleteMedia","core_getMediaHistory","core_getMediaUsage"} & names)
+                assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage"} <= names, "Media tools missing from OAuth discovery"
+                assert not ({"core_saveMedia","core_deleteMedia"} & names)
                 public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
                 assert public["id"]=="mediaopen:sample.txt"
                 assert public["size"]==len(b"fixture-media-allowed")
@@ -322,7 +325,31 @@ $conf['allowdebug']=0;
                     rejected(denied_listing,"restricted media list denied")
                 root_listing=result(tool("core_listMedia",{"namespace":"","depth":3},token))
                 assert not any(item["id"].startswith("secret:") for item in root_listing)
-                rejected(tool("core_getMedia",{"media":"mediaopen:sample.txt"},token),"direct binary call denied")
+                binary=result(tool("core_getMedia",{"media":"mediaopen:sample.txt"},token))
+                assert binary["id"]=="mediaopen:sample.txt" and binary["revision"]==public["revision"]
+                assert binary["encoding"]=="base64" and binary["size"]==len(b"fixture-media-allowed")
+                assert base64.b64decode(binary["data"],validate=True)==b"fixture-media-allowed"
+                assert binary["sha256"]==hashlib.sha256(b"fixture-media-allowed").hexdigest()
+                rejected(tool("core_getMedia",{"media":"secret:hidden.txt"},token),"binary read respects media namespace ACL")
+                rejected(tool("core_getMedia",{"media":"mediaopen:large.txt"},token),"oversized binary read denied")
+                assert result(tool("core_getMediaUsage",{"media":"mediaopen:sample.txt"},token))==[]
+                rejected(tool("core_getMediaUsage",{"media":"secret:hidden.txt"},token),"media references ACL")
+                rejected(tool("core_getMediaHistory",{"media":"secret:hidden.txt"},token),"media history ACL")
+                # Seed a real media changelog through the native API in this disposable wiki.
+                hid="mediahistory:fixture.txt"
+                first=b"First media revision"
+                second=b"Second media revision"
+                assert result(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(first).decode(),"overwrite":False},native,UPSTREAM)) in (1,"1",True)
+                original=result(tool("core_getMediaInfo",{"media":hid},token))
+                time.sleep(1.1)
+                assert result(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(second).decode(),"overwrite":True},native,UPSTREAM)) in (1,"1",True)
+                history=result(tool("core_getMediaHistory",{"media":hid},token))
+                assert len(history)>=2 and all(set(h)=={"id","revision","type","sizechange"} for h in history)
+                old=result(tool("core_getMedia",{"media":hid,"rev":original["revision"]},token))
+                assert base64.b64decode(old["data"],validate=True)==first
+                assert base64.b64decode(result(tool("core_getMedia",{"media":hid},token))["data"],validate=True)==second
+                rejected(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(first).decode(),"overwrite":True},token),"media mutation denied through OAuth")
+                print("PASS inline media bytes, SHA-256, native history and privacy projection",flush=True)
                 rejected(tool("core_deleteMedia",{"media":"mediaopen:sample.txt"},token),"direct media deletion denied")
                 print("PASS native media metadata, discovery and namespace ACL",flush=True)
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
