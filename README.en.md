@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Status: v0.2.0 preview — not yet approved for production.**
+**Status: v0.2.1 preview — not yet approved for production.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions)
 
@@ -10,21 +10,22 @@ The extension connects ChatGPT directly to DokuWiki over HTTPS and OAuth with PK
 
 ## Quick setup
 
-1. Install the v0.2.0 release ZIP containing Composer dependencies, not the automatically generated source archive.
+1. Install the v0.2.1 release ZIP containing Composer dependencies, not the automatically generated source archive.
 2. Open Administration → MCP OAuth.
-3. Enter the public HTTPS wiki URL, exact callback URL from ChatGPT, existing non-admin MCP account and an empty private directory outside the web root.
+3. Enter the public HTTPS wiki URL, exact callback URL from ChatGPT, existing non-admin MCP account and portable @data/mcpoauth storage (or a private external directory).
 4. The wizard generates the OAuth client, RSA and encryption keys and retrieves or creates the native token. Save the client secret securely when it is displayed once.
 5. Connect ChatGPT with read-only access first.
 
-SSH is unnecessary if PHP can create the private directory and write the configuration pointer. Existing configuration is not overwritten. Reverse proxy configuration may still be necessary.
+SSH is unnecessary if PHP can create the private directory and write the configuration pointer. Portable @data/mcpoauth requires HTTP denial of the entire data directory before key generation. Existing configuration is not overwritten. Reverse proxy configuration may still be necessary.
 
 ## Documentation
 
 | Guide | Contents |
 |---|---|
-| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.0 procedure |
+| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.2.1 procedure |
 | [Installation on Synology](docs/INSTALL.md) | Prerequisites, alternative manual setup, reverse proxy, checks and shutdown |
 | [Connect ChatGPT](docs/CHATGPT.md) | OAuth form, authorization, read and write tests |
+| [Portable storage and migration](docs/MIGRATION.md) | Relocate to a new host while retaining the domain |
 | [Troubleshooting and operations](docs/TROUBLESHOOTING.md) | Errors, maintenance and issue reporting |
 
 ## Architecture and security
@@ -33,13 +34,13 @@ SSH is unnecessary if PHP can create the private directory and write the configu
 - One registered OAuth client and one selected non-admin account. Exact callback URL, no wildcards or public dynamic registration.
 - RFC 8414 and RFC 9728 metadata, PKCE S256, one-time authorization codes, time-limited tokens and refresh token rotation with replay detection.
 - Consent through an existing DokuWiki session, CSRF protection and core_whoAmI identity verification. The native token is never shared with the OAuth client; DokuWiki ACLs apply.
-- Keys and token state outside public directories and the repository. HTTPS, Host and Origin checks. Operators must configure request limits and restrict sensitive logging at the reverse proxy.
+- Keys and token state in a non-public external or protected data directory, outside the repository. HTTPS, Host and Origin checks. Operators must configure request limits and restrict sensitive logging at the reverse proxy.
 - Scopes wiki:read and wiki:write; read-only by default. Writes only to explicitly allowed page IDs, with revision and hash checks. Blank writes, administrative tools, moving and deletion are blocked. Write audit logs exclude content and secrets.
 - The wizard supports secret rotation, revocation of current tokens and local diagnostics.
 
 ## Verification and deployment gates
 
-Automated tests in [CI run 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534) passed on isolated DokuWiki Mort and PHP 8.4, including the original OAuth/MCP flow and admin wizard. The build generates an installation ZIP with dependencies, a lock file and SHA-256.
+Previous automated tests in [CI run 42](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46652264534) passed on isolated DokuWiki Mort and PHP 8.4, including the original OAuth/MCP flow and admin wizard. The new build also tests portable storage and wiki relocation. The build generates an installation ZIP with dependencies, a lock file and SHA-256.
 
 Actual ChatGPT connectivity and Synology deployment have not yet been verified. Before production use, perform independent security review and test discovery, consent, refresh and MCP calls on an isolated wiki; verify ACLs, denied writes and revision history. A successful tools/list alone is insufficient.
 
