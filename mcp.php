@@ -3,7 +3,7 @@ declare(strict_types=1);
 use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException};
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\ResourceServer;
-use function DokuWikiMcpOAuth\{config,json,challenge};
+use function DokuWikiMcpOAuth\{config,json,challenge,checkRequestOrigin};
 if(!defined('DOKU_INC')) define('DOKU_INC',__DIR__.'/../../../');
 // Do not let the wiki authenticate the OAuth access token as a native wiki token.
 define('NOSESSION',true);
@@ -16,6 +16,7 @@ require_once __DIR__.'/src/Upstream.php';
 
 try {
     $c=config();
+    checkRequestOrigin($c);
     $store=new Store($c);
     try {
         $request=(new ResourceServer($store,$c['state_dir'].'/public.pem'))->validateAuthenticatedRequest(ServerRequest::fromGlobals());
@@ -25,6 +26,7 @@ try {
     $scopes=$request->getAttribute('oauth_scopes',[]);
     if(!$c['enable_writes']) $scopes=array_values(array_diff($scopes,['wiki:write']));
     if(!in_array('wiki:read',$scopes,true)) json(['error'=>'insufficient_scope'],403,challenge($c));
+    header('Cache-Control: no-store');
     if($_SERVER['REQUEST_METHOD']!=='POST') json(['error'=>'method_not_allowed'],405,['Allow'=>'POST']);
     $body=file_get_contents('php://input',false,null,0,2*1024*1024+1);
     if(!is_string($body)||strlen($body)>2*1024*1024) json(['error'=>'request_too_large'],413);
@@ -71,7 +73,7 @@ try {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
             $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
             $tool->securitySchemes=$scheme;
-            $tool->_meta=(object)((array)($tool->_meta??new stdClass())+['securitySchemes'=>$scheme]);
+            $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
             if($tool->name==='core_aclCheck') {
                 unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
             }
