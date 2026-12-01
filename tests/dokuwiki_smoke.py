@@ -127,11 +127,19 @@ $conf['allowdebug']=0;
         admin_password=secrets.token_hex(24)
         admin_hash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",admin_password)
         (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n"+"fixture_admin:"+admin_hash+":Fixture Admin:admin@example.invalid:admin\n")
-        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\n")
+        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\nmediaopen:* @mcp 4\nmediaopen:sample.txt @mcp 0\nsecret:hidden.txt @mcp 4\n")
         (wiki/"data/pages/start.txt").write_text("====== Fixture ======\n")
         (wiki/"data/pages/nodered.txt").write_text("====== Node-RED ======\nOriginal content\n")
         (wiki/"data/pages/secret").mkdir(exist_ok=True)
         (wiki/"data/pages/secret/private.txt").write_text("Forbidden fixture\n")
+        # Media ACL uses namespace permissions, not the identically named page ID.
+        for namespace,name,content in [
+            ("mediaopen","sample.txt",b"fixture-media-allowed"),
+            ("secret","hidden.txt",b"fixture-media-forbidden"),
+        ]:
+            folder=wiki/"data/media"/namespace
+            folder.mkdir(parents=True,exist_ok=True)
+            (folder/name).write_bytes(content)
         native=command("php","-r",
             'define("DOKU_INC",$argv[1]."/"); define("NOSESSION",true); $_SERVER["HTTP_HOST"]="localhost:18443"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; require DOKU_INC."inc/init.php"; echo \\dokuwiki\\JWT::fromUser("mcp_agent")->getToken();',
             str(wiki))
@@ -298,6 +306,25 @@ $conf['allowdebug']=0;
                 tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
+                assert {"core_listMedia","core_getMediaInfo"} <= names, "Media tools missing from OAuth discovery"
+                assert not ({"core_getMedia","core_saveMedia","core_deleteMedia","core_getMediaHistory","core_getMediaUsage"} & names)
+                public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
+                assert public["id"]=="mediaopen:sample.txt"
+                assert public["size"]==len(b"fixture-media-allowed")
+                assert public["hash"]==hashlib.md5(b"fixture-media-allowed").hexdigest()
+                listing=result(tool("core_listMedia",{"namespace":"mediaopen","depth":1},token))
+                assert any(item["id"]=="mediaopen:sample.txt" for item in listing)
+                rejected(tool("core_getMediaInfo",{"media":"secret:hidden.txt"},token),"media namespace ACL overrides matching page grant")
+                denied_listing=tool("core_listMedia",{"namespace":"secret","depth":1},token)
+                if denied_listing.get("result",{}).get("isError") is False:
+                    assert not result(denied_listing), "Restricted media namespace leaked metadata"
+                else:
+                    rejected(denied_listing,"restricted media list denied")
+                root_listing=result(tool("core_listMedia",{"namespace":"","depth":3},token))
+                assert not any(item["id"].startswith("secret:") for item in root_listing)
+                rejected(tool("core_getMedia",{"media":"mediaopen:sample.txt"},token),"direct binary call denied")
+                rejected(tool("core_deleteMedia",{"media":"mediaopen:sample.txt"},token),"direct media deletion denied")
+                print("PASS native media metadata, discovery and namespace ACL",flush=True)
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 assert "Original content" in result(tool("core_getPage",{"page":"nodered"},token))
                 rejected(tool("core_getPage",{"page":"secret:private"},token),"wiki ACL enforced")
