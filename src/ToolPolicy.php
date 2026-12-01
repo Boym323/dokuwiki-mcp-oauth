@@ -16,7 +16,7 @@ final class ToolPolicy
         'core_getRecentPageChanges',
     ];
     // Read-only media operations; all media mutations remain denied.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -34,6 +34,7 @@ final class ToolPolicy
         'core_listMedia'=>['namespace','depth'], 'core_getMediaInfo'=>['media','rev','hash'],
         'core_getMediaHistory'=>['media','first'], 'core_getMediaUsage'=>['media'],
         'core_getMedia'=>['media','rev'],
+        'core_searchMedia'=>['namespace','depth','query','limit','offset'],
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
@@ -78,7 +79,7 @@ final class ToolPolicy
         }
         foreach(get_object_vars($arguments) as $key=>$value) {
             $ok=match($key) {
-                'rev','first','depth','timestamp','expected_revision'=>is_int($value)&&$value>=0,
+                'rev','first','depth','timestamp','expected_revision','limit','offset'=>is_int($value)&&$value>=0,
                 'hash','author','isminor'=>is_bool($value),
                 default=>is_string($value),
             };
@@ -87,12 +88,17 @@ final class ToolPolicy
         if (self::isMediaRead($name)) {
             // Conservative ASCII IDs for the first iteration; no path traversal,
             // wildcard ACL probes, regex patterns, URL encoding or ambiguous IDs.
-            $id = $name === 'core_listMedia' ? ($arguments->namespace ?? '') : ($arguments->media ?? '');
+            $list = in_array($name,['core_listMedia','core_searchMedia'],true);
+            $id = $list ? ($arguments->namespace ?? '') : ($arguments->media ?? '');
+            if ($name==='core_searchMedia' && (!is_string($arguments->query??null) ||
+                !preg_match('/^[a-zA-Z0-9_.: -]{1,100}$/D',$arguments->query) || trim($arguments->query)==='' ||
+                (isset($arguments->limit) && ($arguments->limit<1 || $arguments->limit>100)) ||
+                (isset($arguments->offset) && $arguments->offset>10000))) throw new DomainException('Invalid search argument');
             if (!is_string($id) || strlen($id)>255 ||
                 ($id !== '' && !preg_match('/^[a-z0-9_][a-z0-9_.-]*(?::[a-z0-9_][a-z0-9_.-]*)*$/D', $id)) ||
                 str_contains($id, '..') ||
-                ($name !== 'core_listMedia' && $id === '') ||
-                ($name === 'core_listMedia' && isset($arguments->depth) && ($arguments->depth<1 || $arguments->depth>3)) ||
+                (!$list && $id === '') ||
+                ($list && isset($arguments->depth) && ($arguments->depth<1 || $arguments->depth>3)) ||
                 ($name === 'core_getMediaHistory' && isset($arguments->first) && $arguments->first>10000)) {
                 throw new DomainException('Invalid media argument');
             }
