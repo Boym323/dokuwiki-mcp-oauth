@@ -166,7 +166,7 @@ $conf['mediarevisions']=1;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com'],\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -394,6 +394,22 @@ $conf['mediarevisions']=1;
                 mnames={t["name"] for t in mtools}
                 assert {"core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=mnames
                 assert not ({"core_savePage","core_appendPage","core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & mnames)
+                assert {"core_uploadMediaFile","core_replaceMediaFile","core_getMediaDigest","core_getMediaDownloadLink"}<=mnames
+                for name in ("core_uploadMediaFile","core_replaceMediaFile"):
+                    ftool=next(t for t in mtools if t["name"]==name)
+                    assert ftool["_meta"]["openai/fileParams"]==["file"]
+                    fs=ftool["inputSchema"]["properties"]["file"]
+                    assert set(fs["properties"])=={"download_url","file_id","mime_type","file_name"} and set(fs["required"])=={"download_url","file_id"}
+                rejected(tool("core_uploadMediaFile",{"media":"mediawrite:sample.png","file":{"file_id":"file_123","download_url":"https://127.0.0.1/secret"}},mt),"attachment URL allowlist enforced")
+                digest=result(tool("core_getMediaDigest",{"media":"mediaopen:large.txt"},mt))
+                assert digest["size"]==65537 and digest["sha256"]==hashlib.sha256(b"x"*65537).hexdigest()
+                rejected(tool("core_getMediaDigest",{"media":"secret:hidden.txt"},mt),"media digest ACL")
+                link=result(tool("core_getMediaDownloadLink",{"media":"mediaopen:large.txt"},mt))
+                assert link["requires_wiki_login"] and link["size"]==65537
+                assert urllib.parse.urlsplit(link["url"]).path=="/lib/exe/fetch.php"
+                assert urllib.parse.parse_qs(urllib.parse.urlsplit(link["url"]).query)["media"]==["mediaopen:large.txt"]
+                rejected(tool("core_getMediaDownloadLink",{"media":"secret:hidden.txt"},mt),"media link ACL")
+                print("PASS file input descriptor, blocked external URL, large digest and ACL-aware browser link",flush=True)
                 mid="mediawrite:sample.png"
                 mfile=wiki/"data/media/mediawrite/sample.png"
                 def upload_args(mid,data):

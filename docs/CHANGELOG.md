@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Experimentální import přílohy přes OpenAI fileParams, nejvýše 8 MiB, explicitní HTTPS hostitelé, kontrola veřejné IPv4 a připnutí DNS, žádná přesměrování. Privátní intent nese pouze načtené bajty a SHA-256, nikoli dočasnou URL. Přímý inline přenos stále 64 KiB. Nové ověření SHA-256 velké přílohy a nativní odkaz ke stažení s nezávislým ACL prohlížeče. Skutečný host ChatGPT vyžaduje staging ověření.
+
 - Experimentální mediální mutace: nahrání, náhrada, obnova a mazání s výslovným seznamem ID a samostatným OAuth rozsahem wiki:media:write. Výchozí režim vypnut. Privátní jednorázové intenty, společný zámek nativních požadavků, nativní ACL, SHA-256, historie, atomická tvorba bez přepsání, konzervativní kontrola referencí. Vyžaduje přípravu zámku při odstavené wiki a ověření konkrétního hostingu; žádné stabilní vydání.
 
 - Vyhledávání příloh podle doslovné části ID, s omezením hloubky a stránkováním výsledků filtrovaných nativními ACL. Opraven test historie: používá dvě platné PNG revize namísto TXT, které Mort výchozí konfigurací zakazuje.

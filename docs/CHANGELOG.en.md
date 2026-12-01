@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Experimental OpenAI fileParams attachment import up to 8 MiB with explicit HTTPS origins, public IPv4 check and DNS pinning, no redirects. Private intent carries fetched bytes and SHA-256, not the temporary URL. Inline remains limited to 64 KiB. Large-file digest and native browser download link with independent wiki ACL. Actual ChatGPT host requires staging verification.
+
 - Experimental media mutations: upload, replace, restore and delete using an explicit ID allowlist and separate wiki:media:write OAuth scope. Disabled by default. Private single-use intents, shared native request guard, native ACL, SHA-256, history, atomic no-clobber creation and conservative reference checks. Requires preparing the guard during downtime and validating the deployment; not a stable release.
 
 - Literal media ID substring search with bounded depth and pagination of ACL-filtered results. Fixed the history fixture to use two valid PNG revisions rather than TXT, which Mort disallows by default.

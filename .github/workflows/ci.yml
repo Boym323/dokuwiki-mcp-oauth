@@ -33,7 +33,9 @@ jobs:
           composer install --no-interaction --no-dev --prefer-dist
           composer audit --no-dev
       - name: Security policy tests
-        run: php tests/tool_policy.php
+        run: |
+          php tests/tool_policy.php
+          php tests/file_import.php
       - name: OAuth library integration tests
         run: php tests/oauth_flow.php
       - name: Updater archive and release policy tests
