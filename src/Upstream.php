@@ -40,6 +40,38 @@ final class Upstream {
         $decoded=json_decode($text,true);
         return json_last_error()===JSON_ERROR_NONE?$decoded:$text;
     }
+    // Limit inline content rather than treating the RPC response cap as a file limit.
+    public const MEDIA_INLINE_LIMIT=65536;
+    public function readMedia(array $args): array {
+        $media=$args['media'];
+        $info=$this->call('core_getMediaInfo',['media'=>$media,'rev'=>$args['rev']??0]);
+        if(!is_array($info)||($info['id']??null)!==$media||
+            !is_int($info['size']??null)||$info['size']<0||
+            !is_int($info['revision']??null)||$info['revision']<=0) throw new WikiToolException('invalid_media_metadata');
+        if($info['size']>self::MEDIA_INLINE_LIMIT) throw new WikiToolException('media_too_large');
+        $rev=$info['revision'];
+        $checked=$this->call('core_getMediaInfo',['media'=>$media,'rev'=>$rev,'hash'=>true]);
+        if(!is_array($checked)||($checked['id']??null)!==$media||($checked['revision']??null)!==$rev||
+            ($checked['size']??null)!==$info['size']||!is_string($checked['hash']??null)||
+            !preg_match('/^[a-f0-9]{32}$/D',$checked['hash'])) throw new WikiToolException('media_changed');
+        $r=$this->rpc(['jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call',
+            'params'=>['name'=>'core_getMedia','arguments'=>['media'=>$media,'rev'=>$rev]]]);
+        $result=$r['result']??null;
+        $encoded=$result->content[0]->text??null;
+        if(($result->isError??true)!==false||!is_string($encoded)||
+            strlen($encoded)>4*(int)ceil(self::MEDIA_INLINE_LIMIT/3)) throw new WikiToolException('media_read_failed');
+        $bytes=base64_decode($encoded,true);
+        if($bytes===false||base64_encode($bytes)!==$encoded||strlen($bytes)!==$info['size']||
+            !hash_equals($checked['hash'],md5($bytes))) throw new WikiToolException('media_changed');
+        // A second native metadata check detects revision replacement and ACL loss.
+        $after=$this->call('core_getMediaInfo',['media'=>$media,'rev'=>$rev,'hash'=>true]);
+        if(!is_array($after)||($after['id']??null)!==$media||($after['revision']??null)!==$rev||
+            ($after['size']??null)!==strlen($bytes)||($after['hash']??null)!==$checked['hash']) {
+            throw new WikiToolException('media_changed');
+        }
+        return ['id'=>$media,'revision'=>$rev,'size'=>strlen($bytes),
+            'sha256'=>hash('sha256',$bytes),'encoding'=>'base64','data'=>$encoded];
+    }
     public function assertIdentity(): void {
         $who=$this->call('core_whoAmI');
         if(!is_array($who)||($who['login']??null)!==$this->c['user']||
