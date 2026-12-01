@@ -16,5 +16,6 @@
   },
   "scripts": {
     "test": "php tests/tool_policy.php"
-  }
+  },
+  "description": "OAuth-protected MCP companion for DokuWiki"
 }
