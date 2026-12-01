@@ -16,7 +16,7 @@ final class ToolPolicy
         'core_getRecentPageChanges',
     ];
     // Only metadata operations; binary transfers and all media mutations remain denied.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -32,6 +32,7 @@ final class ToolPolicy
         'core_getPageHistory'=>['page','first'], 'core_getPageLinks'=>['page'],
         'core_getRecentPageChanges'=>['timestamp'],
         'core_listMedia'=>['namespace','depth'], 'core_getMediaInfo'=>['media','rev','hash'],
+        'core_getMediaHistory'=>['media','first'], 'core_getMediaUsage'=>['media'],
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
@@ -89,8 +90,9 @@ final class ToolPolicy
             if (!is_string($id) || strlen($id)>255 ||
                 ($id !== '' && !preg_match('/^[a-z0-9_][a-z0-9_.-]*(?::[a-z0-9_][a-z0-9_.-]*)*$/D', $id)) ||
                 str_contains($id, '..') ||
-                ($name === 'core_getMediaInfo' && $id === '') ||
-                ($name === 'core_listMedia' && isset($arguments->depth) && ($arguments->depth<1 || $arguments->depth>3))) {
+                ($name !== 'core_listMedia' && $id === '') ||
+                ($name === 'core_listMedia' && isset($arguments->depth) && ($arguments->depth<1 || $arguments->depth>3)) ||
+                ($name === 'core_getMediaHistory' && isset($arguments->first) && $arguments->first>10000)) {
                 throw new DomainException('Invalid media argument');
             }
         }
