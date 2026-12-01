@@ -5,6 +5,8 @@ declare(strict_types=1);
 if(!defined('DOKU_INC')) define('DOKU_INC',__DIR__.'/../../../');
 define('NOSESSION',true);
 require_once DOKU_INC.'inc/init.php';
+require_once __DIR__.'/src/UpdateLock.php';
+\DokuWikiMcpOAuth\UpdateLock::endpoint();
 require_once __DIR__.'/src/Storage.php';
 header('Cache-Control: no-store');
 header('Content-Type: text/plain; charset=UTF-8');
