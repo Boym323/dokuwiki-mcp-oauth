@@ -388,7 +388,11 @@ try {
                     'page'=>(object)['type'=>'string'],
                     'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>3],
                     'expected_revision'=>(object)['type'=>'integer','minimum'=>1],
-                    'expected_hash'=>(object)['type'=>'string','pattern'=>'^[a-f0-9]{32}
+                    'expected_hash'=>(object)['type'=>'string','pattern'=>'^[a-f0-9]{32}$']],
+                    'required'=>['page','media_ids','expected_revision','expected_hash'],'additionalProperties'=>false],
+                'annotations'=>(object)['readOnlyHint'=>false,'destructiveHint'=>false,'openWorldHint'=>false,'idempotentHint'=>false]];
+        }
+        if($binarySupported&&in_array('core_openMediaPicker',$allowed,true)) {
             $tools[]=(object)['name'=>'core_openMediaPicker','title'=>'DokuWiki: vybrat přílohu','description'=>'Open an interactive user-controlled attachment picker. Use when automatic fileParams resolution does not work. The picker can diagnose the origin or upload an explicitly selected file if configured.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
                 'outputSchema'=>(object)['type'=>'object','properties'=>(object)['writeConfigured'=>(object)['type'=>'boolean']],'required'=>['writeConfigured'],'additionalProperties'=>false],
