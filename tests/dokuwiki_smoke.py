@@ -1199,6 +1199,30 @@ $conf['mediarevisions']=1;
                 assert b"MIME change preview" in preview[2] and b"text/html" in preview[2] and b"!text/plain" in preview[2]
                 fingerprint=re.search(rb'name="mime_fingerprint" value="([a-f0-9]{64})"',preview[2]).group(1).decode()
                 assert mime_local.read_bytes()==before_mime
+                if os.environ.get("MCP_BROWSER_TEST")=="1":
+                    from playwright.sync_api import sync_playwright
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True)
+                        page=browser.new_page(ignore_https_errors=True)
+                        page.goto(BASE+"/doku.php?do=login")
+                        page.locator('input[name="u"]').fill("fixture_admin")
+                        page.locator('input[name="p"]').fill(admin_password)
+                        page.locator('input[name="p"]').press("Enter")
+                        page.wait_for_load_state("load")
+                        page.goto(admin_url)
+                        assert page.locator("#mcpoauth-mime").is_visible()
+                        page.locator('input[type="checkbox"][name="mime_exts[]"][value="stl"]').check()
+                        page.locator('input[type="checkbox"][name="mime_exts[]"][value="rsc"]').check()
+                        page.locator('button[value="mime_preview"]').click()
+                        page.wait_for_load_state("load")
+                        apply_form=page.locator("form").filter(has=page.locator('button[value="mime_apply"]'))
+                        assert apply_form.locator('input[type="hidden"][name="mime_exts[]"]').count()==2
+                        assert apply_form.locator('input[name="mime_fingerprint"]').input_value()==fingerprint
+                        apply_form.locator('button[value="mime_apply"]').click()
+                        assert apply_form.locator('input[name="mime_confirm"]').evaluate("(el)=>!el.validity.valid")
+                        browser.close()
+                    assert mime_local.read_bytes()==before_mime
+                    print("PASS Chromium MIME selection, preview form and required confirmation",flush=True)
                 data={"mime_exts[]":["stl","rsc"],"mime_fingerprint":fingerprint}
                 no_confirm=mime_post("mime_apply",**data)
                 assert b"Confirm the MIME configuration change." in no_confirm[2] and mime_local.read_bytes()==before_mime

@@ -164,13 +164,18 @@ final class MimeConfig {
         $name='mime-backup-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(8)).'.json';
         // Protected OAuth storage has already been checked by config().
         // A missing file is recorded distinctly from an empty file.
-        Storage::writeNew($dir.'/'.$name,json_encode([
+        $backupBytes=json_encode([
             'format'=>1,'exists'=>$plan['local']['exists'],'mode'=>$plan['local']['mode'],
             'uid'=>$plan['local']['uid'],'gid'=>$plan['local']['gid'],
             'sha256'=>hash('sha256',$plan['local']['bytes']),
             'base64'=>base64_encode($plan['local']['bytes']),'replacement_sha256'=>hash('sha256',$new),
             'extensions'=>$plan['selected']
-        ],JSON_THROW_ON_ERROR));
+        ],JSON_THROW_ON_ERROR);
+        Storage::writeNew($dir.'/'.$name,$backupBytes);
+        $saved=@file_get_contents($dir.'/'.$name,false,null,0,strlen($backupBytes)+1);
+        $backupStat=@lstat($dir.'/'.$name);
+        if($saved!==$backupBytes||!is_array($backupStat)||($backupStat['mode']&0170777)!==0100600||$backupStat['nlink']!==1)
+            self::fail('mime_write_failed');
         $tmp=null;$installed=false;
         try {
             $tmp=self::temp($new,$plan['local']);
