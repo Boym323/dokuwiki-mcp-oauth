@@ -87,16 +87,19 @@ final class Updater
                 }]);
             $ok=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
             if($ok===false) throw new UpdateException('update_network');
+            if($api) return self::apiBody($status,$body,$allowMissing);
             if($status===200) return $body;
-            if($api) {
-                if($allowMissing&&$status===404) return null;
-                if(in_array($status,[403,429],true)) throw new UpdateException('update_api_denied');
-                if($status>=500&&$status<=599) throw new UpdateException('update_api_unavailable');
-                throw new UpdateException('update_network');
-            }
             if(!$api&&in_array($status,[301,302,303,307,308],true)&&is_string($location)) {$url=$location;continue;}
             throw new UpdateException('update_network');
         }
+        throw new UpdateException('update_network');
+    }
+    /** Only an explicit tag lookup may interpret HTTP 404 as no release. */
+    private static function apiBody(int $status,string $body,bool $allowMissing): ?string {
+        if($status===200) return $body;
+        if($allowMissing&&$status===404) return null;
+        if(in_array($status,[403,429],true)) throw new UpdateException('update_api_denied');
+        if($status>=500&&$status<=599) throw new UpdateException('update_api_unavailable');
         throw new UpdateException('update_network');
     }
     /** Parse only GitHub JSON. Never use response-supplied URLs for API calls. */
@@ -317,6 +320,7 @@ final class Updater
     }
     public static function install(array $cfg,string $selected,string $fingerprint): void {
         if(!UpdateLock::exclusive()||UpdateLock::pending()) throw new UpdateException('update_busy');
+        if(!preg_match('/^[a-f0-9]{64}$/D',$fingerprint)) throw new UpdateException('update_changed');
         // Always re-read the exact selected tag, never the possibly stale list.
         // An explicitly selected higher version is allowed even if another
         // newer release exists. The existing ZIP/sidecar/digest checks follow.

@@ -34,6 +34,14 @@ check(Updater::select([$bad])===null,'duplicate asset rejected');
 // Exercise the exact discovery logic without live GitHub or DNS in unit tests.
 $discover=new ReflectionMethod(Updater::class,'discover');
 $confirm=new ReflectionMethod(Updater::class,'confirmSelection');
+$apiBody=new ReflectionMethod(Updater::class,'apiBody');
+check($apiBody->invoke(null,200,'{}',true)==='{}','successful API response preserved');
+check($apiBody->invoke(null,404,'',true)===null,'only tag lookup accepts HTTP 404');
+denied(fn()=>$apiBody->invoke(null,404,'',false),'update_network','list 404 is an API error');
+denied(fn()=>$apiBody->invoke(null,403,'',true),'update_api_denied','HTTP 403 is not missing release');
+denied(fn()=>$apiBody->invoke(null,429,'',true),'update_api_denied','HTTP 429 is not missing release');
+denied(fn()=>$apiBody->invoke(null,503,'',true),'update_api_unavailable','HTTP 503 is not missing release');
+denied(fn()=>$apiBody->invoke(null,302,'',true),'update_network','API redirect rejected');
 $listUrl='https://api.github.com/repos/Boym323/dokuwiki-mcp-oauth/releases?per_page=30';
 $tagUrl='https://api.github.com/repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v';
 $seen=[];
@@ -54,6 +62,12 @@ $r=$discover->invoke(null,'0.4.6',null,$fetch([$listUrl=>[$new],$tagUrl.'0.4.8'=
 check($r['version']==='0.4.7'&&$r['source']==='list'&&count($seen)===2,'next patch 404 retains list candidate');
 $r=$discover->invoke(null,'0.4.8',null,$fetch([$listUrl=>[$old],$tagUrl.'0.4.9'=>null]));
 check($r['version']==='0.4.6'&&$seen[1][0]===$tagUrl.'0.4.9','next patch uses installed version when list stale');
+$r=$discover->invoke(null,'0.4.6',null,$fetch([$listUrl=>[],$tagUrl.'0.4.7'=>$new]));
+check($r['version']==='0.4.7'&&$r['source']==='tag','empty list recovered by tag');
+$r=$discover->invoke(null,'0.4.6',null,$fetch([$listUrl=>[],$tagUrl.'0.4.7'=>null]));
+check($r===null&&count($seen)===2,'bounded discovery with no available release');
+$r=$discover->invoke(null,'0.4.999999',null,$fetch([$listUrl=>[]]));
+check($r===null&&count($seen)===1,'bounded patch component cannot overflow');
 $r=$discover->invoke(null,'0.4.6','0.5.0',$fetch([$tagUrl.'0.5.0'=>release('0.5.0')]));
 check($r['version']==='0.5.0'&&$seen===[[$tagUrl.'0.5.0',true]],'explicit version bypasses list entirely');
 denied(fn()=>$discover->invoke(null,'0.4.6','../latest',$fetch([])),'update_tag_invalid','invalid tag rejected without network');

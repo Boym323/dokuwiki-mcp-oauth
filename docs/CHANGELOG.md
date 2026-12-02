@@ -8,6 +8,14 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.8 – 2026-12-02
+
+### Přímé ověření a instalace konkrétního vydání
+- Automatická kontrola kromě seznamu vydání prověří nejvýše jeden následující patch tag od vyšší z nainstalované a nalezené verze. Řeší pozorovaný nesoulad seznamu a detailu GitHub API; neprohledává neomezené rozsahy tagů. Přímá kontrola konkrétní vyšší verze v administraci seznam úplně obchází.
+- Instalace znovu ověřuje přesný tag a potvrzená metadata (verze, název, velikost, digest a příznak preview), nikoli nejvyšší verzi ze seznamu. Zachována výslovná autorizace správce, CSRF, zámky, limity, TLS, kontrola ZIP a SHA-256, transakční záloha a rollback. Žádné libovolné URL ani downgrade přes instalaci.
+- Zobrazuje zdroj kontroly (seznam/tag) a rozlišuje chybějící tag, neplatná metadata, odmítnutí API/limit a nedostupnost serveru. 404 je považována za nepřítomnost jen u detailu tagu.
+- Testy simulují zastaralý seznam a funkční detail tagu, ověřují přesný výběr, chybové stavy, změnu potvrzených metadat a přechod z publikovaných v0.4.6 a v0.4.7 s rollbackem. Zachovává OAuth opravy v0.4.7. Předběžná verze; starší instalovaný updater tuto novou funkcionalitu nemá, může být nutný jednorázový ověřený přechod.
+
 ## v0.4.7 – 2026-12-02
 
 ### OAuth discovery a nezávislé čtení příloh

@@ -8,6 +8,14 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.8 – 2026-12-02
+
+### Direct release-tag lookup and installation
+- Automatic discovery checks the release list plus at most one next patch tag based on the higher of the installed and listed versions. Handles the observed GitHub list/detail inconsistency without unbounded tag probing. Explicit newer-version lookup in the admin UI bypasses the list entirely.
+- Installation revalidates the exact tag and confirmed metadata (version, name, size, digest and preview flag), rather than requiring it to remain highest in the list. Explicit administrator consent, CSRF, locks, limits, TLS, ZIP/SHA-256 verification, transactional backup and rollback remain. No arbitrary URLs or install-based downgrades.
+- Displays discovery source and distinguishes missing tag, invalid release metadata, API denial/rate limit and server failure. HTTP 404 means absence only for exact tag lookup.
+- Tests cover stale release lists, exact-tag lookup, error handling, changed confirmation metadata, and upgrades/rollback from published v0.4.6 and v0.4.7. Includes v0.4.7 OAuth fixes. Preview; existing older updaters lack this feature and may need a one-time verified upgrade.
+
 ## v0.4.7 – 2026-12-02
 
 ### OAuth discovery and independent media read
