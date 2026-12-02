@@ -42,13 +42,15 @@ final class Upstream {
     }
     // Limit inline content rather than treating the RPC response cap as a file limit.
     public const MEDIA_INLINE_LIMIT=65536;
-    public function readMedia(array $args): array {
+    public const MEDIA_EXPORT_LIMIT=1048576;
+    public function readMedia(array $args,int $limit=self::MEDIA_INLINE_LIMIT): array {
+        if(!in_array($limit,[self::MEDIA_INLINE_LIMIT,self::MEDIA_EXPORT_LIMIT],true)) throw new WikiToolException('invalid_media_limit');
         $media=$args['media'];
         $info=$this->call('core_getMediaInfo',['media'=>$media,'rev'=>$args['rev']??0]);
         if(!is_array($info)||($info['id']??null)!==$media||
             !is_int($info['size']??null)||$info['size']<0||
             !is_int($info['revision']??null)||$info['revision']<=0) throw new WikiToolException('invalid_media_metadata');
-        if($info['size']>self::MEDIA_INLINE_LIMIT) throw new WikiToolException('media_too_large');
+        if($info['size']>$limit) throw new WikiToolException('media_too_large');
         $rev=$info['revision'];
         $checked=$this->call('core_getMediaInfo',['media'=>$media,'rev'=>$rev,'hash'=>true]);
         if(!is_array($checked)||($checked['id']??null)!==$media||($checked['revision']??null)!==$rev||
@@ -59,7 +61,7 @@ final class Upstream {
         $result=$r['result']??null;
         $encoded=$result->content[0]->text??null;
         if(($result->isError??true)!==false||!is_string($encoded)||
-            strlen($encoded)>4*(int)ceil(self::MEDIA_INLINE_LIMIT/3)) throw new WikiToolException('media_read_failed');
+            strlen($encoded)>4*(int)ceil($limit/3)) throw new WikiToolException('media_read_failed');
         $bytes=base64_decode($encoded,true);
         if($bytes===false||base64_encode($bytes)!==$encoded||strlen($bytes)!==$info['size']||
             !hash_equals($checked['hash'],md5($bytes))) throw new WikiToolException('media_changed');

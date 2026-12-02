@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Stav: v0.3.0 – první stabilní vydání.**
+**Verze kódu: v0.5.1. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -12,7 +12,7 @@ Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAut
 
 ## Rychlé nastavení
 
-1. Nainstalujte ZIP z vydání v0.3.0 obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
+1. Nainstalujte nejnovější ověřený stabilní release ZIP obsahující závislosti Composeru, nikoli automatický archiv zdrojového kódu.
 2. Otevřete Administrace → MCP OAuth.
 3. Zadejte veřejnou HTTPS adresu wiki, přesnou URL zpětného volání z ChatGPT, existující neadministrátorský účet MCP a přenositelné úložiště @data/mcpoauth (nebo externí soukromý adresář).
 4. Průvodce vytvoří OAuth klienta, RSA a šifrovací klíče a získá nebo vytvoří nativní token. Tajný klíč klienta bezpečně uložte při jeho jednorázovém zobrazení.
@@ -32,6 +32,14 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 | [Přenositelné úložiště a migrace](docs/MIGRACE.cs.md) | Přesun na jiný hosting při zachování domény |
 | [Aktualizace přímo z DokuWiki](docs/AKTUALIZACE.cs.md) | Ověřené aktualizace z GitHubu a obnova kódu |
 | [Diagnostika a provoz](docs/DIAGNOSTIKA.cs.md) | Chybové stavy, údržba, hlášení problémů |
+
+## Přílohy od v0.5.1
+
+- Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do výslovně povolených ID; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.
+- Vložení 1–3 odkazů na existující čitelné přílohy do stránky po načtení její aktuální revize a MD5. Odkaz nemění ACL médií; názvy mohou být viditelné čtenářům stránky.
+- Export čitelné přílohy do ChatGPT pomocí pickeru s výslovným souhlasem a ověřením SHA-256, max 1 MiB. Knihovna souborů závisí na podpoře klienta; větší přílohy lze stáhnout nativním ACL odkazem.
+- Import PDF, ZIP a vybraných obrázků až 12 MiB pouze při konečném PHP memory_limit a nejméně 192 MiB volné rezervy v každém z obou PHP procesů; jinak 8 MiB. Ostatní formáty 8 MiB, modelové Base64 64 KiB. Nejde o streamování ani záruku RAM celého hostu. Při rollbacku do v0.5.0 mohou přílohy nad 8 MiB vyžadovat nativní správu médií.
+- Přehled uložených přesných cílů podle namespace v administraci bez rozšiřování oprávnění. [Podrobný postup](docs/MEDIA.cs.md).
 
 ## Architektura a bezpečnost
 

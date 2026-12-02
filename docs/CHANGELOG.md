@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.5.1 – 2026-12-02
+
+### Komfort práce s přílohami – první iterace
+- core_uploadMediaFiles: 1–3 soubory z ChatGPT, dvojice podle pořadí seznamů files/media_ids, jednotlivě nejvýše 8 MiB, předběžná kontrola všech přesných cílových ID a originů. Každý přenos používá stávající nativní intent, ACL a guard; nikdy nepřepisuje. Neatomická dávka, zastavení po prvním nepotvrzeném výsledku, potvrzené soubory ponechány, další nepokuseny. Před opakováním znovu načíst stav.
+- core_appendMediaLinks: 1–3 odkazy na existující čitelné přílohy do existující stránky, wiki:read + wiki:write + wiki:media:read, nativní ACL a očekávaná revize/MD5, pouze generované odkazy bez libovolného wiki textu. Nemění ACL příloh; názvy mohou být viditelné čtenářům stránky. Ověření souborů a zápis stránky nejsou atomické. První iterace prošla 595 hlášeními PASS (CI 46952359065); kompletní kandidát a živé ChatGPT fileParams pole vyžadují další ověření. Vydání je podmíněno plným CI včetně migrace z publikované v0.5.0 a rollbacku. Doplněno: soukromý export přes picker do ChatGPT (1 MiB, media-read ACL, SHA-256 v komponentě, výslovný souhlas a požadavek na uložení do knihovny; klientská podpora musí být ověřena), seskupený přehled uložených přesných cílů v administraci bez rozšíření oprávnění. Přenos PDF, ZIP a vybraných obrázků až 12 MiB, pouze s konečným PHP memory_limit a nejméně 192 MiB volné rezervy v příslušném procesu; jinak 8 MiB, ostatní formáty 8 MiB. Nejde o streamování ani záruku paměti celého hostu. Při rollbacku do v0.5.0 mohou soubory nad 8 MiB vyžadovat nativní správu médií. Přesná velikost dekódované Base64 se kontroluje i v nativním intentu před dekódováním; doplněny hraniční testy.
+
 ## v0.5.0 – 2026-12-02
 
 ### Odolnost CI/CD

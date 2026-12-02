@@ -32,6 +32,8 @@ $lang['wiki_account'] = 'Účet DokuWiki';
 $lang['authorize'] = 'Autorizační URL';
 $lang['token'] = 'URL tokenu';
 $lang['scopes'] = 'Rozsahy povolené serverem (ne aktuální OAuth token)';
+$lang['media_ids_summary'] = 'Uložené cíle: %d přesných ID v %d jmenných prostorech';
+$lang['media_transfer_limit'] = 'Aktuální paměťový odhad: až %d MiB pro PDF, ZIP a vybrané obrázky. Ostatní formáty nejvýše 8 MiB; vlastní přenos znovu ověří paměť. Přehled nemění oprávnění.';
 $lang['media_ids'] = 'Přesná ID příloh povolených k zápisu (jedno na řádek; prázdné = vypnuto; bez wildcard)';
 $lang['media_guard'] = 'Společný zámek mediálních operací:';
 $lang['media_guard_ready'] = 'Soubor zámku připraven; ověřte instalaci podle dokumentace.';

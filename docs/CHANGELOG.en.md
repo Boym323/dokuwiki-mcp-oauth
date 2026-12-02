@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.5.1 – 2026-12-02
+
+### Attachment usability – first iteration
+- core_uploadMediaFiles: 1–3 ChatGPT files paired with explicit media_ids by array order, max 8 MiB each, preflight all exact destination IDs and origins. Each transfer uses existing native intent, ACL and guard; never overwrites. Non-atomic batch, stops on first unconfirmed item, retains confirmed files, skips remaining items. Re-read before retrying.
+- core_appendMediaLinks: append 1–3 existing readable media links to an existing page, wiki:read + wiki:write + wiki:media:read, native ACL and expected revision/MD5, generated links only, no arbitrary wiki text. Does not change media ACL; page readers may see filenames. Media checks and page write are not atomic. The first iteration passed 595 PASS log entries (CI 46952359065); the complete candidate and live ChatGPT array fileParams require further verification. Publication requires full CI including migration from published v0.5.0 and rollback. Added: private picker export to ChatGPT (1 MiB, media-read ACL, component SHA-256 verification, explicit consent and library save request; actual client support must be verified), grouped admin overview of saved exact destinations without widening permissions. PDF, ZIP and selected images up to 12 MiB only with a finite PHP memory_limit and at least 192 MiB remaining process budget; otherwise 8 MiB, other formats 8 MiB. Not streaming or a host memory guarantee. After rollback to v0.5.0, files above 8 MiB may require native media management. Exact decoded Base64 size is checked in the native intent before decoding; boundary tests added.
+
 ## v0.5.0 – 2026-12-02
 
 ### CI/CD resilience

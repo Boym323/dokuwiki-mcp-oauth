@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Status: v0.3.0 — first stable release.**
+**Code version: v0.5.1. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -12,7 +12,7 @@ The extension connects ChatGPT directly to DokuWiki over HTTPS and OAuth with PK
 
 ## Quick setup
 
-1. Install the v0.3.0 release ZIP containing Composer dependencies, not the automatically generated source archive.
+1. Install the latest verified stable release ZIP containing Composer dependencies, not the automatically generated source archive.
 2. Open Administration → MCP OAuth.
 3. Enter the public HTTPS wiki URL, exact callback URL from ChatGPT, existing non-admin MCP account and portable @data/mcpoauth storage (or a private external directory).
 4. The wizard generates the OAuth client, RSA and encryption keys and retrieves or creates the native token. Save the client secret securely when it is displayed once.
@@ -32,6 +32,14 @@ The administration interface follows the wiki's Czech or English language; other
 | [Portable storage and migration](docs/MIGRATION.md) | Relocate to a new host while retaining the domain |
 | [In-wiki updates](docs/UPDATES.md) | Verified GitHub updates and code recovery |
 | [Troubleshooting and operations](docs/TROUBLESHOOTING.md) | Errors, maintenance and issue reporting |
+
+## Attachments from v0.5.1
+
+- Upload one or a batch of 1–3 real attachments to explicitly allowed IDs; batch uploads never overwrite and are not atomic. After partial failure, re-read destinations before retrying.
+- Append 1–3 links to existing readable attachments after reading the current page revision and MD5. Linking does not alter media ACL; filenames may become visible to page readers.
+- Export a readable attachment into ChatGPT via the picker after explicit consent and SHA-256 verification, max 1 MiB. File library availability depends on the client; larger files use native ACL-aware download links.
+- Import PDF, ZIP and selected images up to 12 MiB only with a finite PHP memory_limit and at least 192 MiB remaining in both PHP processes; otherwise 8 MiB. Other formats remain at 8 MiB, model Base64 at 64 KiB. Not streaming or a host RAM guarantee. After rollback to v0.5.0, attachments above 8 MiB may require native media management.
+- Admin overview groups saved exact destinations by namespace without broadening permissions.
 
 ## Architecture and security
 
