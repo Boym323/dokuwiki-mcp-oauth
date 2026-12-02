@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.3 – 2026-12-02
+
+### Real attachment handoff fix
+- Production v0.4.2 diagnostics confirmed the expected object and fields but rejected the file_id format. The ID is opaque companion metadata, never used for authorization, URL construction or destination paths. Require a string of at most 8192 bytes (including empty), without relying on an undocumented provider format.
+- Shared validation and diagnostics v2, unusual/long ID tests, unchanged type and size limits, OAuth, ACL, guard, HTTPS allowlist, DNS/TLS, MIME and SHA-256 checks. Actual published v0.4.2 migration and rollback tests. Preview; real import remains unconfirmed.
+
 ## v0.4.2 – 2026-12-02
 
 ### Attachment handoff diagnostics

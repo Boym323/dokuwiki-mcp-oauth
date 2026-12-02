@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.3 – 2026-12-02
+
+### Oprava skutečného předávání příloh
+- Produkční diagnostika v0.4.2 potvrdila korektní objekt s očekávanými poli, ale odmítnutí formátu file_id. Identifikátor je pouze neprůhledné doprovodné metadata; nepoužívá se k autorizaci, sestavení URL ani cílové cesty. Vyžaduje se řetězec do 8192 bajtů (včetně prázdného), bez závislosti na neveřejném formátu poskytovatele.
+- Sdílená validace a diagnostika v2, testy nestandardního a dlouhého ID, zachování kontroly typu a velikosti, OAuth, ACL, guardu, HTTPS allowlistu, DNS/TLS, MIME a SHA-256. Test skutečného publikovaného v0.4.2 a rollbacku. Předběžné vydání; reálný import zatím nepotvrzen.
+
 ## v0.4.2 – 2026-12-02
 
 ### Diagnostika předávání souborů
