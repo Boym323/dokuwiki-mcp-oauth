@@ -270,9 +270,11 @@ class admin_plugin_mcpoauth extends AdminPlugin
             echo '<table class="inline"><thead><tr><th scope="col">'.$this->e('mime_extension').'</th><th scope="col">'.$this->e('mime_current').'</th><th scope="col">'.$this->e('mime_proposed').'</th></tr></thead><tbody>';
             foreach($this->mimePlan['changes'] as $ext=>$row) {
                 echo '<tr><th scope="row">'.self::esc($ext).'</th><td><code>'.self::esc($row['current']?:$this->t('mime_unset')).'</code></td><td><code>'.self::esc($row['proposed']).'</code></td></tr>';
-                echo '<input type="hidden" name="mime_exts[]" value="'.self::esc($ext).'">';
             }
-            echo '</tbody></table><input type="hidden" name="mime_fingerprint" value="'.self::esc($this->mimePlan['fingerprint']).'">';
+            echo '</tbody></table>';
+            foreach(array_keys($this->mimePlan['changes']) as $ext)
+                echo '<input type="hidden" name="mime_exts[]" value="'.self::esc($ext).'">';
+            echo '<input type="hidden" name="mime_fingerprint" value="'.self::esc($this->mimePlan['fingerprint']).'">';
             echo '<p><label><input type="checkbox" name="mime_confirm" value="yes" required> '.$this->e('mime_confirm').'</label></p>';
             $this->button('mime_apply',$this->t('mime_apply'));echo '</form>';
         }

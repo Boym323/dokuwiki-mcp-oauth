@@ -134,8 +134,9 @@ final class MimeConfig {
     }
     private static function temp(string $bytes,array $original): string {
         $path=DOKU_CONF.'.mcpoauth-mime-'.bin2hex(random_bytes(24)).'.tmp';
+        $created=false;
         try {
-            Storage::writeNew($path,$bytes);
+            Storage::writeNew($path,$bytes);$created=true;
             $stat=@lstat($path);
             if(!$stat) self::fail('mime_write_failed');
             // Preserve original ownership and mode or fail closed. Never
@@ -150,7 +151,7 @@ final class MimeConfig {
                 ($original['exists']&&($check['uid']!==$original['uid']||$check['gid']!==$original['gid'])))
                 self::fail('mime_write_failed');
             return $path;
-        } catch(\Throwable $e) {@unlink($path);throw $e;}
+        } catch(\Throwable $e) {if($created) @unlink($path);throw $e;}
     }
     /** Must be called under the exclusive plugin update lock, after admin CSRF and confirmation. */
     public static function apply(array $c,array $selected,string $fingerprint): array {

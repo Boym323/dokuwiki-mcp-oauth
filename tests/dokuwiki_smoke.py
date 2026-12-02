@@ -1183,6 +1183,77 @@ $conf['mediarevisions']=1;
                 assert b'id="mcpoauth-media-targets"' in fallback[2] and b"Saved destinations:" in fallback[2]
                 print("PASS Czech localization and English fallback preserve settings",flush=True)
 
+                # Native MIME management: select, preview, confirm, backup and
+                # independent readback. The unrelated native mapping remains.
+                import base64 as mime_b64
+                mime_local=moved/"conf/mime.local.conf"
+                before_mime=b"# Preserve comments and unrelated mappings\ncustomfixture !application/octet-stream\nstl text/html # unsafe fixture mapping\n"
+                mime_local.write_bytes(before_mime)
+                mime_local.chmod(0o644)
+                mime_form={"id":"start","do":"admin","page":"mcpoauth","sectok":csrf_for(fallback)}
+                def mime_post(action,**fields):
+                    return status(req(admin_url,{**mime_form,"mcpoauth_action":action,**fields}),200,"MIME "+action)
+                bad=mime_post("mime_preview",**{"mime_exts[]":"php"})
+                assert b"Select one or more non-ready catalog formats." in bad[2] and mime_local.read_bytes()==before_mime
+                preview=mime_post("mime_preview",**{"mime_exts[]":["stl","rsc"]})
+                assert b"MIME change preview" in preview[2] and b"text/html" in preview[2] and b"!text/plain" in preview[2]
+                fingerprint=re.search(rb'name="mime_fingerprint" value="([a-f0-9]{64})"',preview[2]).group(1).decode()
+                assert mime_local.read_bytes()==before_mime
+                data={"mime_exts[]":["stl","rsc"],"mime_fingerprint":fingerprint}
+                no_confirm=mime_post("mime_apply",**data)
+                assert b"Confirm the MIME configuration change." in no_confirm[2] and mime_local.read_bytes()==before_mime
+                wrong_csrf=mime_post("mime_apply",**{**data,"mime_confirm":"yes","sectok":"bad"})
+                assert mime_local.read_bytes()==before_mime
+                mime_local.write_bytes(before_mime+b"# independent administrator edit\n")
+                stale=mime_post("mime_apply",**{**data,"mime_confirm":"yes"})
+                assert b"Generate a new preview." in stale[2]
+                before_mime=mime_local.read_bytes()
+                preview=mime_post("mime_preview",**{"mime_exts[]":["stl","rsc"]})
+                data["mime_fingerprint"]=re.search(rb'name="mime_fingerprint" value="([a-f0-9]{64})"',preview[2]).group(1).decode()
+                applied=mime_post("mime_apply",**{**data,"mime_confirm":"yes"})
+                assert b"MIME configuration saved and read back for verification." in applied[2]
+                current_mime=mime_local.read_bytes()
+                assert b"# independent administrator edit\n" in current_mime and b"customfixture !application/octet-stream\n" in current_mime
+                assert b"# mcpoauth previous: stl text/html # unsafe fixture mapping\n" in current_mime
+                assert b"\nstl !application/octet-stream\n" in current_mime and b"\nrsc !text/plain\n" in current_mime
+                assert mime_local.stat().st_mode&0o777==0o644
+                backups=list((moved/"data/mcpoauth").glob("mime-backup-*.json"))
+                assert len(backups)==1 and backups[0].stat().st_mode&0o777==0o600
+                bkp=json.loads(backups[0].read_text())
+                assert bkp["exists"] and mime_b64.b64decode(bkp["base64"])==before_mime
+                assert bkp["sha256"]==hashlib.sha256(before_mime).hexdigest() and bkp["replacement_sha256"]==hashlib.sha256(current_mime).hexdigest()
+                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                assert {"rsc","stl"}<=set(result(tool("core_getAccessStatus",token=token))["media_formats_native_ready"])
+                print("PASS MIME selected preview, CSRF, confirmation, stale state, private backup, preserved mappings and live token",flush=True)
+                # Refuse symlink and hardlink without following or changing either.
+                mime_other=moved/"conf/mime-other-test.conf"
+                mime_local.rename(mime_other)
+                mime_local.symlink_to(mime_other)
+                denied_mime=mime_post("mime_preview_all")
+                assert b"unsuitable for safe automatic editing" in denied_mime[2] and mime_local.is_symlink() and mime_other.read_bytes()==current_mime
+                mime_local.unlink()
+                os.link(mime_other,mime_local)
+                denied_mime=mime_post("mime_preview_all")
+                assert b"unsuitable for safe automatic editing" in denied_mime[2] and mime_other.read_bytes()==current_mime
+                mime_local.unlink();mime_other.rename(mime_local)
+                # Create missing mappings for a completely absent local file.
+                mime_local.unlink()
+                preview=mime_post("mime_preview_all")
+                assert b"MIME change preview" in preview[2] and not mime_local.exists()
+                selections=[x.decode() for x in re.findall(rb'type="hidden" name="mime_exts\[\]" value="([a-z0-9]+)"',preview[2])]
+                fingerprint=re.search(rb'name="mime_fingerprint" value="([a-f0-9]{64})"',preview[2]).group(1).decode()
+                assert len(selections)>1 and "stl" in selections
+                applied=mime_post("mime_apply",**{"mime_exts[]":selections,"mime_fingerprint":fingerprint,"mime_confirm":"yes"})
+                assert b"MIME configuration saved and read back for verification." in applied[2]
+                ready=result(tool("core_getAccessStatus",token=token))
+                assert set(ready["media_formats_native_ready"])==set(ready["media_format_catalog"])
+                assert len(ready["media_format_catalog"])==53
+                absent=[json.loads(p.read_text()) for p in (moved/"data/mcpoauth").glob("mime-backup-*.json")]
+                assert len(absent)==2 and any(not x["exists"] and x["base64"]=="" for x in absent)
+                print("PASS MIME all 53 mappings ready, absent-file backup and unsafe links refused",flush=True)
+                # Restore isolated fixture's initial state for unrelated migration tests.
+                mime_local.unlink()
+
                 assert b"Check for updates" in fallback[2]
                 assert b"Check specific version" in fallback[2] and b'name="update_tag"' in fallback[2]
                 tag_form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_check_tag",
