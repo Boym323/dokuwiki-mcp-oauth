@@ -73,6 +73,9 @@ function config(): array {
         if(!is_string($id)||!MediaMutation::allowedId($id)||cleanID($id)!==$id) throw new \RuntimeException('Invalid media write ID');
     }
     $c['media_file_hosts']=$c['media_file_hosts']??[];
+    $c['media_file_public_https']=$c['media_file_public_https']??false;
+    if(!is_bool($c['media_file_public_https'])||
+        ($c['media_file_public_https']&&!$c['media_write_ids'])) throw new \RuntimeException('Invalid public HTTPS media policy');
     if(!is_array($c['media_file_hosts'])||!array_is_list($c['media_file_hosts'])||count($c['media_file_hosts'])>10||
         ($c['media_file_hosts']&&!$c['media_write_ids'])) throw new \RuntimeException('Invalid media file host policy');
     foreach($c['media_file_hosts'] as $host) if(!is_string($host)||!FileImport::validHost($host))
