@@ -128,7 +128,7 @@ final class MediaMutation {
         foreach(new \DirectoryIterator($c['state_dir']) as $entry) {
             if(++$seen>512) break;
             if($entry->isLink()||!$entry->isFile()||
-                !preg_match('/^media-(intent-[a-f0-9]{64}\.json|stage-[a-f0-9]{64})$/D',$entry->getFilename())) continue;
+                !preg_match('/^media-(intent-[a-f0-9]{64}\.json|stage-[a-f0-9]{64}|format-[a-f0-9]{64})$/D',$entry->getFilename())) continue;
             if($entry->getMTime()<time()-600) @unlink($entry->getPathname());
         }
         require_once DOKU_INC.'inc/media.php';

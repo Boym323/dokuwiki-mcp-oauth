@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.5.3 – 2026-12-02
+
 - Katalog technických příloh rozšířen o konfigurace, exporty, logy, kancelářské dokumenty bez maker, 3D modely, archivy, databáze SQLite, záznamy síťového provozu a známé hlavičky RouterOS backup. Nová diagnostika MIME v administraci a core_getAccessStatus; místní MIME konfigurace zůstává nezávislou podmínkou. Nové typy pouze ke stažení, bez spouštění/extrakce; strukturované typy a binární podpisy kontrolovány, nejde o antivirovou kontrolu ani ověření obnovitelnosti záloh. Podpora složených přípon tar.gz/tar.bz2/tar.xz. Zatím vývoj, bez produkčního ověření.
 
 ## v0.5.2 – 2026-12-02

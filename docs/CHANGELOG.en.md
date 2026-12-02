@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.5.3 – 2026-12-02
+
 - Expanded technical attachment catalog for configuration, exports, logs, macro-free office documents, 3D models, archives, SQLite databases, packet captures and known RouterOS backup headers. New MIME readiness diagnostics in admin and core_getAccessStatus; local MIME configuration remains an independent requirement. New types are download-only, never executed or extracted; structured types and binary signatures are checked, not malware-scanned or verified restorable. Compound tar.gz/tar.bz2/tar.xz supported. Development only, no production verification yet.
 
 ## v0.5.2 – 2026-12-02
