@@ -315,6 +315,62 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=browser_tokens["access_token"]))["login"]==USER
                         context.close();browser.close()
                     print("PASS Chromium consent POST follows registered cross-origin callback",flush=True)
+                    # Run the actual static picker in Chromium with a mock host.
+                    # This proves component behavior, not the real ChatGPT bridge.
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True)
+                        page=browser.new_page()
+                        page.goto("about:blank")
+                        page.evaluate("""() => {
+                            window.calls=[];
+                            window.openai={
+                                toolOutput:{writeConfigured:false},
+                                selectFiles:async()=>[{fileId:'file_fixture',fileName:'fixture.png',mimeType:'image/png'}],
+                                uploadFile:async()=>({fileId:'file_local'}),
+                                getFileDownloadUrl:async()=>({downloadUrl:'https://files.example.com/signed?fixture=secret'}),
+                                callTool:async(name,args)=>{
+                                    window.calls.push({name,args});
+                                    const data=name==='core_pickerProbeMediaFile'
+                                      ?{host:'files.example.com',configured:true,fetched:false}
+                                      :{ok:true,id:args.media,revision:123,sha256:'a'.repeat(64)};
+                                    return {content:[{type:'text',text:JSON.stringify(data)}]};
+                                }
+                            };
+                        }""")
+                        page.set_content((ROOT/"src/media-picker.html").read_text())
+                        assert not page.locator("#writes").is_visible()
+                        page.locator("#library").click()
+                        page.wait_for_function("document.getElementById('chosen').textContent==='fixture.png'")
+                        assert page.evaluate("window.calls.length")==0
+                        page.locator("#probe").click()
+                        page.wait_for_function("document.getElementById('status').textContent.includes('files.example.com')")
+                        assert page.evaluate("window.calls[0].name")=="core_pickerProbeMediaFile"
+                        assert "fixture=secret" not in page.locator("body").inner_text()
+                        page.evaluate("window.openai.toolOutput.writeConfigured=true;window.dispatchEvent(new Event('openai:set_globals'))")
+                        assert page.locator("#writes").is_visible()
+                        page.locator("#media").fill("playground:fixture.png")
+                        assert page.locator("#submit").is_disabled()
+                        page.locator("#confirm").check()
+                        page.locator("#submit").click()
+                        page.wait_for_function("document.getElementById('status').textContent.includes('Zápis potvrzen')")
+                        assert page.evaluate("window.calls[1].name")=="core_pickerUploadMediaFile"
+                        assert page.locator("#submit").is_disabled()
+                        page.locator("#local").set_input_files({"name":"local.png","mimeType":"image/png","buffer":b"fixture"})
+                        page.wait_for_function("document.getElementById('chosen').textContent==='local.png'")
+                        assert page.evaluate("window.calls.length")==2
+                        page.locator("#op").select_option("replace")
+                        page.locator("#revision").fill("123")
+                        page.locator("#sha").fill("a"*64)
+                        assert page.locator("#submit").is_disabled()
+                        page.locator("#confirm").check()
+                        page.locator("#submit").click()
+                        page.wait_for_function("window.calls.length===3")
+                        assert page.evaluate("window.calls[2].name")=="core_pickerReplaceMediaFile"
+                        assert page.evaluate("window.calls[2].args.file.file_id")=="file_local"
+                        assert page.evaluate("window.calls[2].args.expected_revision")==123
+                        assert "fixture=secret" not in page.locator("body").inner_text()
+                        browser.close()
+                    print("PASS Chromium picker explicit selection, no automatic writes, consent and private descriptor handoff (mock host)",flush=True)
                 csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',first[2]).group(1).decode()
                 # A second form or reload must not overwrite the first pending consent.
                 second=status(req(url({**q,"ui_locales":"cs-CZ"}),origin="https://chatgpt.com"),200,"cross-origin Czech OAuth navigation")
@@ -757,7 +813,8 @@ $conf['mediarevisions']=1;
                     raise RuntimeError("Locale fixture startup failed")
                 switch_locale("en", debug=True)
                 debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
-                assert not ({"core_getMedia","core_probeMediaFile"} & {t["name"] for t in debug_tools})
+                assert not ({"core_getMedia","core_probeMediaFile","core_openMediaPicker","core_pickerProbeMediaFile"} & {t["name"] for t in debug_tools})
+                assert "error" in js(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},token))
                 rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
                 assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()

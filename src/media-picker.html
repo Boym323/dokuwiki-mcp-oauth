@@ -27,6 +27,7 @@ function refresh(){
   $("probe").disabled=busy||!selected||typeof api()?.getFileDownloadUrl!=="function"||typeof api()?.callTool!=="function";
   $("writes").hidden=api()?.toolOutput?.writeConfigured!==true;
   $("submit").disabled=$("probe").disabled||$("writes").hidden||!$("confirm").checked;
+  for(const id of ["media","op","revision","sha","confirm"])$(id).disabled=busy;
   $("preconditions").hidden=$("op").value!=="replace";
 }
 function choose(f){
@@ -81,17 +82,19 @@ $("submit").addEventListener("click",()=>run(async()=>{
   const media=$("media").value;
   if(!/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/.test(media)){say("Neplatné ID přílohy.");return;}
   const replace=$("op").value==="replace";
-  const args={media,file:await descriptor()};
+  const args={media};
   if(replace){const rev=Number($("revision").value),sha=$("sha").value;
     if(!Number.isSafeInteger(rev)||rev<1||!/^[a-f0-9]{64}$/.test(sha)){say("Zadej platnou revizi a SHA-256.");return;}
     args.expected_revision=rev;args.expected_sha256=sha;
   }
   $("confirm").checked=false;
+  args.file=await descriptor();
   const r=parse(await api().callTool(replace?"core_pickerReplaceMediaFile":"core_pickerUploadMediaFile",args));
   if(r.ok!==true||r.id!==media||!Number.isSafeInteger(r.revision)||!(/^[a-f0-9]{64}$/.test(r.sha256)))throw Error("Unconfirmed operation");
   say("Zápis potvrzen.\nID: "+r.id+"\nRevize: "+r.revision+"\nSHA-256: "+r.sha256);
 }));
 window.addEventListener("openai:set_globals",refresh);
+window.addEventListener("load",refresh);
 refresh();if(!api())say("Tento klient nepodporuje výběr souboru v komponentě. Použij podporovaného klienta nebo nativní správu médií DokuWiki.");
 })();
 </script></body></html>
