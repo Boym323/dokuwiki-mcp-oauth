@@ -139,7 +139,7 @@ final class ToolPolicy
             $ids=$arguments->media_ids??null;
             if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>3) throw new DomainException('Invalid media batch');
             foreach($ids as $id) {
-                if(!is_string($id)||strlen($id)>255||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) throw new DomainException('Invalid media ID');
+                if(!is_string($id)||strlen($id)>255||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/D',$id)) throw new DomainException('Invalid media ID');
             }
             if(count(array_unique($ids))!==count($ids)) throw new DomainException('Duplicate media ID');
             if(self::isBatchUpload($name)) {
@@ -200,7 +200,7 @@ final class ToolPolicy
             $id=$arguments->media??null;
             $hash=static fn($value):bool=>is_string($value)&&preg_match('/^[a-f0-9]{64}$/D',$value)===1;
             if(!is_string($id)||strlen($id)>255||
-                !preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) {
+                !preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/D',$id)) {
                 throw new DomainException('Invalid writable media ID');
             }
             if(in_array($name,['core_uploadMedia','core_replaceMedia'],true)) {

@@ -181,3 +181,8 @@ $lang['update_release_invalid'] = 'Release detail does not match the tag, is not
 $lang['update_api_denied'] = 'GitHub denied the API request (HTTP 403 or 429). Check API limits and access.';
 $lang['update_api_unavailable'] = 'GitHub API is temporarily unavailable (HTTP 5xx).';
 $lang['update_api_response'] = 'GitHub API returned an invalid response format.';
+
+$lang['media_formats'] = 'Supported attachment formats (MIME diagnostics)';
+$lang['media_formats_ready'] = 'Enabled by local MIME configuration:';
+$lang['media_formats_missing'] = 'Require MIME configuration or correction:';
+$lang['media_formats_help'] = 'See docs/MEDIA.cs.md and conf/mime.local.conf. Except images and PDF, forced download is required; ACL and content checks still apply. Configuration and backups can contain secrets. Formats are not malware-scanned.';
