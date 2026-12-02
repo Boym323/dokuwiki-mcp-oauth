@@ -64,6 +64,11 @@ jobs:
             --output "$RUNNER_TEMP/mcpoauth-v0.4.4.zip"
           echo "ee50bd2e0170495f2158f324d03d990a82a2ef706b1447605d35949589d7d210  $RUNNER_TEMP/mcpoauth-v0.4.4.zip" | sha256sum -c -
           echo "MCP_PUBLIC_ZIP=$RUNNER_TEMP/mcpoauth-v0.4.4.zip" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.4.5/mcpoauth-v0.4.5.zip \
+            --output "$RUNNER_TEMP/mcpoauth-v0.4.5.zip"
+          echo "9048f1c9128f1a1dc312bbf3ad5ab5b532008372a0d477c971f6d67e83f67368  $RUNNER_TEMP/mcpoauth-v0.4.5.zip" | sha256sum -c -
+          echo "MCP_GUARD_ZIP=$RUNNER_TEMP/mcpoauth-v0.4.5.zip" >> "$GITHUB_ENV"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -75,7 +80,8 @@ jobs:
         run: |
           php tests/tool_policy.php
           php tests/file_import.php
-          php tests/media_guard.php
+          command -v setfacl || (sudo apt-get update && sudo apt-get install -y acl)
+          MCP_GUARD_ACL_TEST=1 php tests/media_guard.php
       - name: OAuth library integration tests
         run: php tests/oauth_flow.php
       - name: Updater archive and release policy tests
@@ -122,7 +128,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v045-preview:
+  release-v046-preview:
     # Publish only from the original repository's main branch after full validation.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth'
     needs: verify
@@ -130,7 +136,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.4.5
+      group: mcpoauth-v0.4.6
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -145,12 +151,12 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.5"
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.6"
           gh release view v0.3.1 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.4.5 >/dev/null 2>&1; then
-            echo "v0.4.5 already exists; refusing to replace published assets."
+          if gh release view v0.4.6 >/dev/null 2>&1; then
+            echo "v0.4.6 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.4.5.zip
-          sha256sum mcpoauth-v0.4.5.zip > mcpoauth-v0.4.5.zip.sha256
-          gh release create v0.4.5 mcpoauth-v0.4.5.zip mcpoauth-v0.4.5.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.5 — Web media guard preparation preview" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.4.6.zip
+          sha256sum mcpoauth-v0.4.6.zip > mcpoauth-v0.4.6.zip.sha256
+          gh release create v0.4.6 mcpoauth-v0.4.6.zip mcpoauth-v0.4.6.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.6 — Media guard ACL compatibility preview" --notes-file release-notes.md

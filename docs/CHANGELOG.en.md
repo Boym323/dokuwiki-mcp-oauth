@@ -8,6 +8,13 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.6 – 2026-12-02
+
+### Guard permissions on ACL-enabled hosting
+- Explicitly chmod newly created files to 0600 and verify inode identity before and after chmod rather than relying solely on umask. Never replace or repair an existing coordination lock online.
+- Admin diagnostics distinguish presence, mode, regular file, link count, empty file, writability and verifiable ownership without exposing paths or contents. Recovery limited to an empty regular single-link marker owned by the verified PHP user when no lock exists and media writes are disabled. Other invalid states remain blocked.
+- Linux inherited default ACL reproduction and regression tests for recoverable marker and symlink/hardlink denial, upgrade from published v0.4.5. Preview. Actual DSM failure cause remains unverified.
+
 ## v0.4.5 – 2026-12-02
 
 ### Media guard preparation from administration

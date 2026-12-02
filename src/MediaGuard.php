@@ -76,7 +76,7 @@ final class MediaGuard {
         return self::available()?'ready':'invalid';
     }
     private static function createPrivate(string $path): void {
-        // Exclusive creation, no replacement, no chmod of existing paths.
+        // Exclusive creation; explicit chmod only of this new inode.
         $old=umask(0077);
         try {$f=@fopen($path,'x+b');} finally {umask($old);}
         if(!$f) throw new \RuntimeException('Cannot create media guard file.');

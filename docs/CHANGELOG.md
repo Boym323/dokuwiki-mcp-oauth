@@ -8,6 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.6 – 2026-12-02
+
+### Oprávnění mediálního zámku na hostingu s ACL
+- Při vytvoření nového souboru výslovně nastaví 0600 a ověří identitu inode před a po chmod. Nezávisí pouze na umask. Stávající zámek nikdy nepřepisuje ani neopravuje za běhu.
+- Diagnostika v administraci rozlišuje existenci, režim, typ, počet odkazů, prázdnost, zapisovatelnost a ověřitelnost vlastníka; bez plné cesty nebo obsahu. Bezpečné pokračování po chybě pouze pro prázdný běžný marker s jediným odkazem a ověřeným PHP vlastníkem, pokud zámek ještě neexistuje a mediální zápisy jsou vypnuté. Ostatní neplatné stavy zůstávají blokované.
+- Test reprodukuje umask s dědičnými ACL na Linuxu; přidány regresní testy opravitelného markeru a odmítnutí symlinků/hardlinků, migrace z publikované v0.4.5. Předběžná verze. Skutečná příčina na DSM zatím neověřena.
+
 ## v0.4.5 – 2026-12-02
 
 ### Příprava mediálního zámku z administrace

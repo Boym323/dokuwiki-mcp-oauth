@@ -59,8 +59,26 @@ try {
     $old=umask(0077);
     try {touch(MediaGuard::pendingPath());} finally {umask($old);}
     guardCheck(MediaGuard::status()==='incomplete'&&!MediaGuard::available(),'interrupted preparation fails closed');
+    if(getenv('MCP_GUARD_ACL_TEST')==='1') {
+        // Linux default ACL can override umask during open(O_CREAT).
+        exec('setfacl -d -m u::rwx,g::rwx,o::--- '.escapeshellarg($dir),$output,$rc);
+        guardCheck($rc===0,'default ACL fixture installed');
+        $probe=$dir.'/umask-probe';
+        $old=umask(0077);
+        try {$test=fopen($probe,'x+b');fclose($test);} finally {umask($old);}
+        guardCheck((fileperms($probe)&0777)!==0600,'inherited ACL reproduces umask-only mode mismatch');
+        unlink($probe);
+    }
     MediaGuard::prepare([]);
     guardCheck(MediaGuard::status()==='pending'&&!MediaGuard::available(),'interrupted preparation resumes');
+    if(getenv('MCP_GUARD_ACL_TEST')==='1') {
+        guardCheck(MediaGuard::diagnostics()['lock']['mode']==='0600','explicit chmod secures fresh lock despite default ACL');
+        // A new marker must be secured as well.
+        unlink(MediaGuard::path());unlink(MediaGuard::pendingPath());
+        MediaGuard::prepare([]);
+        $d=MediaGuard::diagnostics();
+        guardCheck($d['lock']['mode']==='0600'&&$d['pending']['mode']==='0600'&&!MediaGuard::available(),'both newly created files secured with default ACL');
+    }
     $inode=fileinode(MediaGuard::path());
     MediaGuard::prepare([]);
     guardCheck(fileinode(MediaGuard::path())===$inode,'retry retains stable lock inode');
