@@ -28,6 +28,33 @@ try {
     guardDenied(fn()=>MediaGuard::prepare([]),'symlink guard rejected');
     guardCheck(file_get_contents($target)==='unchanged'&&is_link(MediaGuard::path()),'invalid lock never replaced');
     unlink(MediaGuard::path());
+    // A pre-existing coordination lock is never repaired online.
+    touch(MediaGuard::path());chmod(MediaGuard::path(),0660);
+    $oldInode=fileinode(MediaGuard::path());
+    guardDenied(fn()=>MediaGuard::prepare([]),'invalid existing lock is not repaired');
+    clearstatcache(true,MediaGuard::path());
+    guardCheck(fileinode(MediaGuard::path())===$oldInode&&(fileperms(MediaGuard::path())&0777)===0660,'existing lock unchanged');
+    unlink(MediaGuard::path());
+    // Simulate inherited permissive ACL mode on a stranded empty marker.
+    touch(MediaGuard::pendingPath());chmod(MediaGuard::pendingPath(),0660);
+    $d=MediaGuard::diagnostics();
+    guardCheck($d['lock']['present']===false&&$d['pending']['mode']==='0660'&&$d['pending']['regular']&&$d['pending']['empty'],'diagnostic distinguishes missing lock and mode mismatch');
+    if(function_exists('posix_geteuid')) {
+        guardCheck(MediaGuard::canRepairMarker(),'owned empty marker is repairable');
+        file_put_contents(MediaGuard::pendingPath(),'not empty');
+        guardDenied(fn()=>MediaGuard::prepare([]),'nonempty marker never repaired');
+        file_put_contents(MediaGuard::pendingPath(),'');
+        $alias=$dir.'/marker-alias';link(MediaGuard::pendingPath(),$alias);
+        guardDenied(fn()=>MediaGuard::prepare([]),'multiply linked marker never repaired');
+        unlink($alias);
+        MediaGuard::prepare([]);
+        guardCheck(MediaGuard::status()==='pending'&&!MediaGuard::available(),'owned marker mode repaired without enabling writes');
+        // Disposable CLI fixture only, no requests yet.
+        unlink(MediaGuard::path());
+    } else {
+        guardDenied(fn()=>MediaGuard::prepare([]),'unknown ownership prevents repair');
+    }
+    unlink(MediaGuard::pendingPath());
     // Simulate interruption after marker creation; no new native request has started.
     $old=umask(0077);
     try {touch(MediaGuard::pendingPath());} finally {umask($old);}

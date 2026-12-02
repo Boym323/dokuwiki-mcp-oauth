@@ -157,3 +157,12 @@ $lang['error_media_activate'] = 'Aktivace zámku selhala.';
 $lang['error_media_confirm'] = 'Potvrďte přípravu zámku.';
 $lang['error_media_restart'] = 'Potvrďte úplné ukončení starých PHP workerů a restart.';
 $lang['error_media_finish_first'] = 'Před aktualizací nebo rollbackem dokončete aktivaci připraveného mediálního zámku.';
+
+$lang['error_media_permissions'] = 'Soubor se nepodařilo zabezpečit režimem 0600. Zkontrolujte dědičné ACL a oprávnění PHP k conf; zámek nebyl aktivován.';
+$lang['media_diag_lock'] = 'Soubor zámku';
+$lang['media_diag_pending'] = 'Příznak přípravy';
+$lang['media_diag_absent'] = 'neexistuje';
+$lang['media_diag_detail'] = 'režim %s; běžný soubor: %s; jediný odkaz: %s; prázdný: %s; zapisovatelný: %s; vlastník PHP: %s';
+$lang['media_diag_yes'] = 'ano';
+$lang['media_diag_no'] = 'ne';
+$lang['media_diag_unknown'] = 'neověřeno';
