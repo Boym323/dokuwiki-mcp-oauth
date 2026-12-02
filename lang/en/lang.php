@@ -166,3 +166,14 @@ $lang['media_diag_detail'] = 'mode %s; regular file: %s; single link: %s; empty:
 $lang['media_diag_yes'] = 'yes';
 $lang['media_diag_no'] = 'no';
 $lang['media_diag_unknown'] = 'unverified';
+
+$lang['update_tag_label'] = 'Specific newer version (e.g. 0.4.8, without v)';
+$lang['update_check_tag'] = 'Check specific version';
+$lang['update_source_tag'] = 'Source: direct GitHub release tag.';
+$lang['update_source_list'] = 'Source: GitHub release list.';
+$lang['update_tag_invalid'] = 'Enter a valid version such as 0.4.8 without extra characters.';
+$lang['update_tag_missing'] = 'Requested release was not found (GitHub HTTP 404).';
+$lang['update_release_invalid'] = 'Release detail does not match the tag, is not published, or lacks eligible ZIP and checksum assets. Nothing was installed.';
+$lang['update_api_denied'] = 'GitHub denied the API request (HTTP 403 or 429). Check API limits and access.';
+$lang['update_api_unavailable'] = 'GitHub API is temporarily unavailable (HTTP 5xx).';
+$lang['update_api_response'] = 'GitHub API returned an invalid response format.';

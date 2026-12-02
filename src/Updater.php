@@ -65,7 +65,7 @@ final class Updater
     }
 
     /** Fixed HTTPS hosts, bounded redirects/response sizes, no credentials. */
-    private static function get(string $url,int $limit,bool $api=false): string {
+    private static function get(string $url,int $limit,bool $api=false,bool $allowMissing=false): ?string {
         for($i=0;$i<5;$i++) {
             $p=parse_url($url);
             $hosts=$api?['api.github.com']:['github.com','release-assets.githubusercontent.com','objects.githubusercontent.com','github-releases.githubusercontent.com'];
@@ -76,7 +76,7 @@ final class Updater
             curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
                 CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>30,
                 CURLOPT_USERAGENT=>'DokuWiki-MCP-OAuth-updater',
-                CURLOPT_HTTPHEADER=>$api?['Accept: application/vnd.github+json','X-GitHub-Api-Version: 2022-11-28']:[],
+                CURLOPT_HTTPHEADER=>$api?['Accept: application/vnd.github+json','X-GitHub-Api-Version: 2022-11-28','Cache-Control: no-cache','Pragma: no-cache']:[],
                 CURLOPT_HEADERFUNCTION=>static function($ch,string $line) use (&$location):int {
                     if(stripos($line,'Location:')===0) $location=trim(substr($line,9));
                     return strlen($line);
@@ -88,16 +88,74 @@ final class Updater
             $ok=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
             if($ok===false) throw new UpdateException('update_network');
             if($status===200) return $body;
+            if($api) {
+                if($allowMissing&&$status===404) return null;
+                if(in_array($status,[403,429],true)) throw new UpdateException('update_api_denied');
+                if($status>=500&&$status<=599) throw new UpdateException('update_api_unavailable');
+                throw new UpdateException('update_network');
+            }
             if(!$api&&in_array($status,[301,302,303,307,308],true)&&is_string($location)) {$url=$location;continue;}
             throw new UpdateException('update_network');
         }
         throw new UpdateException('update_network');
     }
-    public static function check(): ?array {
-        $raw=self::get('https://api.github.com/repos/'.self::REPO.'/releases?per_page=30',2*1024*1024,true);
-        $items=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
-        if(!is_array($items)||!array_is_list($items)) throw new UpdateException('update_network');
-        return self::select($items);
+    /** Parse only GitHub JSON. Never use response-supplied URLs for API calls. */
+    private static function decodeReleaseJson(string $raw): array {
+        try {$value=json_decode($raw,true,64,JSON_THROW_ON_ERROR);}
+        catch(\JsonException) {throw new UpdateException('update_api_response');}
+        if(!is_array($value)) throw new UpdateException('update_api_response');
+        return $value;
+    }
+    private static function byTag(string $version,callable $fetch): ?array {
+        if(!self::validVersion($version)) throw new UpdateException('update_tag_invalid');
+        $raw=$fetch('https://api.github.com/repos/'.self::REPO.'/releases/tags/v'.$version,true);
+        if($raw===null) return null; // Only a genuine HTTP 404 from the exact tag endpoint.
+        $release=self::decodeReleaseJson($raw);
+        if(($release['tag_name']??null)!=='v'.$version) throw new UpdateException('update_release_invalid');
+        $selected=self::select([$release]);
+        if($selected===null||$selected['version']!==$version) throw new UpdateException('update_release_invalid');
+        $selected['source']='tag';
+        return $selected;
+    }
+    /** The transport is internal, injected only by disposable tests. Automatic
+     * discovery makes at most two API calls: list + next patch of the highest
+     * installed/listed version. Never scan an unbounded tag range. */
+    private static function discover(string $current,?string $requested,callable $fetch): ?array {
+        if(!self::validVersion($current)) throw new UpdateException('update_version_invalid');
+        if($requested!==null) {
+            if(!self::validVersion($requested)) throw new UpdateException('update_tag_invalid');
+            if(version_compare($requested,$current,'<=')) throw new UpdateException('update_changed');
+            $exact=self::byTag($requested,$fetch);
+            if($exact===null) throw new UpdateException('update_tag_missing');
+            return $exact;
+        }
+        $raw=$fetch('https://api.github.com/repos/'.self::REPO.'/releases?per_page=30',false);
+        if(!is_string($raw)) throw new UpdateException('update_api_response');
+        $items=self::decodeReleaseJson($raw);
+        if(!array_is_list($items)||!str_starts_with(ltrim($raw),'[')) throw new UpdateException('update_api_response');
+        $best=self::select($items);
+        if($best!==null) $best['source']='list';
+        $base=$best!==null&&version_compare($best['version'],$current,'>')?$best['version']:$current;
+        [$major,$minor,$patch]=array_map('intval',explode('.',$base));
+        if($patch<999999) {
+            $next=self::byTag($major.'.'.$minor.'.'.($patch+1),$fetch);
+            if($next!==null) return $next;
+        }
+        return $best;
+    }
+    public static function check(?string $requested=null): ?array {
+        return self::discover(self::version(),$requested,static fn(string $url,bool $allowMissing):?string=>
+            self::get($url,2*1024*1024,true,$allowMissing));
+    }
+    /** Bind confirmation to the selected release metadata, independent of
+     * whether list or exact-tag discovery found it. Not a signature. */
+    public static function fingerprint(array $release): string {
+        return hash('sha256',json_encode([$release['version'],$release['name'],$release['size'],
+            $release['digest'],$release['preview']],JSON_THROW_ON_ERROR));
+    }
+    private static function confirmSelection(array $release,string $fingerprint): void {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$fingerprint)||
+            !hash_equals(self::fingerprint($release),$fingerprint)) throw new UpdateException('update_changed');
     }
     public static function checksum(string $text,string $name): string {
         if(!preg_match('/^([a-fA-F0-9]{64}) [ *]'.preg_quote($name,'/').'\r?\n?$/D',$text,$m)) throw new UpdateException('update_checksum');
@@ -257,9 +315,14 @@ final class Updater
         if(realpath($root)!==$root||realpath(dirname(__DIR__))!==$root||!is_writable($root)) throw new UpdateException('update_backup');
         return $root;
     }
-    public static function install(array $cfg,string $selected): void {
-        $latest=self::check();
-        if($latest===null||$latest['version']!==$selected||version_compare($selected,self::version(),'<=')) throw new UpdateException('update_changed');
+    public static function install(array $cfg,string $selected,string $fingerprint): void {
+        if(!UpdateLock::exclusive()||UpdateLock::pending()) throw new UpdateException('update_busy');
+        // Always re-read the exact selected tag, never the possibly stale list.
+        // An explicitly selected higher version is allowed even if another
+        // newer release exists. The existing ZIP/sidecar/digest checks follow.
+        $latest=self::check($selected);
+        if($latest===null||$latest['version']!==$selected) throw new UpdateException('update_changed');
+        self::confirmSelection($latest,$fingerprint);
         if(!class_exists(ZipArchive::class)) throw new UpdateException('update_zip_missing');
         $name=$latest['name'];
         $sha=self::checksum(self::get(self::assetUrl($selected,$name.'.sha256'),4096),$name);
