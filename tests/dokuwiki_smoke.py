@@ -1132,7 +1132,9 @@ $conf['mediarevisions']=1;
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
                 cz=status(req(admin_url),200,"Czech administration")
                 assert "Místní diagnostika".encode() in cz[2], f"locale page: {re.findall(rb'<html[^>]*>|<h[12][^>]*>.*?</h[12]>',cz[2])[:12]!r}; admin-required={b'Administrator browser login required' in cz[2]}; invalid-config={b'Existing configuration is invalid' in cz[2]}; translated-invalid={'Existující konfigurace je neplatná'.encode() in cz[2]}"
-                assert "Povolit omezený zápis".encode() in cz[2]
+                assert "Povolit zápis wiki stránek podle ACL".encode() in cz[2]
+                assert "Nainstalovaná verze 0.5.3".encode() in cz[2] and "Verze 0.5.3 (předběžná)".encode() not in cz[2]
+                assert "Přehled provozu".encode() in cz[2] and b'id="mcpoauth-tokens"' in cz[2]
                 assert "Odvolat všechny současné tokeny".encode() in cz[2]
                 assert b"wiki:read wiki:write" in cz[2] and b"client_secret_basic" in cz[2]
                 assert b"/lib/plugins/mcpoauth/logo.svg" in cz[2]
@@ -1143,6 +1145,8 @@ $conf['mediarevisions']=1;
                 switch_locale("de")
                 fallback=status(req(admin_url),200,"English plugin fallback in German wiki")
                 assert b"Local diagnostics" in fallback[2]
+                assert b"Installed version 0.5.3" in fallback[2] and b"Version 0.5.3 (preview)" not in fallback[2]
+                assert b"Operational overview" in fallback[2] and b"OAuth token management" in fallback[2]
                 assert b'id="mcpoauth-media-targets"' in fallback[2] and b"Saved destinations:" in fallback[2]
                 print("PASS Czech localization and English fallback preserve settings",flush=True)
 
