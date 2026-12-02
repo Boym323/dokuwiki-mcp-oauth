@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use dokuwiki\Extension\AdminPlugin;
-use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException};
+use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard};
 use function DokuWikiMcpOAuth\config;
 
 if(!defined('DOKU_INC')) die();
@@ -84,6 +84,20 @@ class admin_plugin_mcpoauth extends AdminPlugin
             'Portable storage directory must be empty; existing files are not overwritten.'=>'error_portable_empty',
             'Storage check did not reach this wiki instance.'=>'error_instance',
             'Portable storage guard missing.'=>'error_guard',
+            'Media request guard is not prepared.'=>'media_guard_missing',
+            'File imports require media write IDs.'=>'error_media_ids_required',
+            'Invalid media write allowlist.'=>'error_media_ids',
+            'Invalid media file host policy.'=>'error_media_hosts',
+            'Invalid attachment origin mode.'=>'error_media_mode',
+            'Disable media writes before preparing guard.'=>'error_media_disable_first',
+            'Cannot create media guard file.'=>'error_media_create',
+            'Invalid media guard file.'=>'error_media_guard_invalid',
+            'Media guard preparation required.'=>'error_media_prepare_first',
+            'Media guard activation busy.'=>'error_media_busy',
+            'Cannot activate media guard.'=>'error_media_activate',
+            'Confirm media guard preparation.'=>'error_media_confirm',
+            'Confirm all PHP workers have been drained and restarted.'=>'error_media_restart',
+            'Finish media guard activation before updating or rolling back.'=>'error_media_finish_first',
         ];
         return isset($keys[$message])?$this->t($keys[$message]):$this->t($fallback);
     }
@@ -113,7 +127,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         try {
             $action=self::field('mcpoauth_action');
             $updateAction=in_array($action,['update_check','update_apply','update_rollback'],true);
-            UpdateLock::acquire(in_array($action,['update_apply','update_rollback'],true),$updateAction);
+            UpdateLock::acquire(in_array($action,['update_apply','update_rollback','media_prepare','media_activate'],true),$updateAction);
             if($action==='update_check') {
                 $this->updateInfo=Updater::check();
                 $this->updateChecked=true;
@@ -122,6 +136,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 if(self::field('update_confirm')!=='yes') throw new UpdateException('update_confirm_required');
                 $this->load();
                 $cfg=config();
+                if(MediaGuard::pending()) throw new RuntimeException('Finish media guard activation before updating or rolling back.');
                 if($action==='update_apply') {
                     if(UpdateLock::pending()) throw new UpdateException('update_recovery');
                     Updater::install($cfg,self::field('update_version'));
@@ -136,6 +151,19 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 $r=Setup::install(self::field('base_url'),self::field('callback'),self::field('mcp_user'),self::field('private_dir'));
                 $this->newSecret=$r['secret'];
                 $this->message=$this->t('created');
+            } elseif(in_array($action,['media_prepare','media_activate'],true)) {
+                $this->load();
+                Setup::checkEnvironment();
+                $cfg=config();
+                if($action==='media_prepare') {
+                    if(self::field('media_prepare_confirm')!=='yes') throw new RuntimeException('Confirm media guard preparation.');
+                    MediaGuard::prepare($cfg);
+                    $this->message=$this->t(MediaGuard::available()?'media_guard_ready':'media_prepared');
+                } else {
+                    if(self::field('media_restart_confirm')!=='yes') throw new RuntimeException('Confirm all PHP workers have been drained and restarted.');
+                    MediaGuard::activate($cfg);
+                    $this->message=$this->t('media_activated');
+                }
             } elseif(in_array($action,['rotate','revoke','save'],true)) {
                 $this->load();
                 if(self::field('change_confirm')!=='yes') throw new RuntimeException('Confirm token revocation and configuration change.');
@@ -258,6 +286,22 @@ class admin_plugin_mcpoauth extends AdminPlugin
             echo '<p><strong>'.$this->e('new_secret').'</strong></p><p><code id="mcpoauth-new-secret">'.self::esc($this->newSecret).'</code></p>';
         } else echo '<p>'.$this->e('secret_hidden').'</p>';
         echo '<p>'.$this->e('method').'</p>';
+        echo '<h2>'.$this->e('media_setup').'</h2>';
+        $guardStatus=MediaGuard::status();
+        echo '<p>'.$this->e('media_guard').' '.$this->e(match($guardStatus) {
+            'ready'=>'media_guard_ready','pending'=>'media_guard_pending','incomplete'=>'media_guard_incomplete',
+            'invalid'=>'error_media_guard_invalid',default=>'media_guard_missing',
+        }).'</p>';
+        if(in_array($guardStatus,['missing','incomplete'],true)) {
+            $this->formStart();
+            echo '<p><label><input type="checkbox" name="media_prepare_confirm" value="yes" required> '.$this->e('media_prepare_confirm').'</label></p>';
+            $this->button('media_prepare',$this->t('media_prepare'));echo '</form>';
+        } elseif($guardStatus==='pending') {
+            echo '<p>'.$this->e('media_restart_help').'</p>';
+            $this->formStart();
+            echo '<p><label><input type="checkbox" name="media_restart_confirm" value="yes" required> '.$this->e('media_restart_confirm').'</label></p>';
+            $this->button('media_activate',$this->t('media_activate'));echo '</form>';
+        }
         echo '<h2>'.$this->e('config').'</h2><p>'.$this->e('config_help').'</p>';
         $this->formStart();
         $this->input('callback',$this->t('callback'),$c['redirect_uri'],'url');
@@ -268,7 +312,6 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<p><label>'.$this->e('media_file_mode').' <select name="media_file_mode"><option value="exact"'.(!$public?' selected':'').'>'.$this->e('media_file_exact').'</option><option value="public"'.($public?' selected':'').'>'.$this->e('media_file_public').'</option></select></label></p>';
         echo '<p>'.$this->e('media_file_warning').'</p>';
         echo '<p><label>'.$this->e('media_file_hosts').'<br><textarea name="media_file_hosts" rows="3" cols="55">'.self::esc(implode("\n",$c['media_file_hosts']??[])).'</textarea></label></p>';
-        echo '<p>'.$this->e('media_guard').' '.(\DokuWikiMcpOAuth\MediaGuard::available()?$this->e('media_guard_ready'):$this->e('media_guard_missing')).'</p>';
         echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
         $this->button('save',$this->t('save'));$this->button('rotate',$this->t('rotate'));$this->button('revoke',$this->t('revoke'));echo '</form>';
         echo '<h2>'.$this->e('diagnostics').'</h2><p>'.$this->e('storage_ok').'</p>';
