@@ -244,9 +244,10 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $source=\DokuWikiMcpOAuth\FileImport::enabled($c);
         echo '<h2 id="mcpoauth-overview">'.$this->e('overview').'</h2><p>'.$this->e('overview_help').'</p>';
         echo '<nav aria-label="'. $this->e('sections').'"><ul>';
+        echo '<li><a href="#mcpoauth-overview">'.$this->e('overview').'</a></li>';
         foreach(['updates'=>'update_title','connection'=>'connection','guard'=>'media_setup','config'=>'config','mime'=>'mime_title','tokens'=>'token_actions','diagnostics'=>'diagnostics'] as $id=>$key)
             echo '<li><a href="#mcpoauth-'.self::esc($id).'">'.$this->e($key).'</a></li>';
-        echo '<li><a href="#mcpoauth-overview" data-mcp-all>'.$this->e('nav_all').'</a></li></ul></nav><div class="mcp-grid">';
+        echo '<li id="mcpoauth-all"><a href="#mcpoauth-all" data-mcp-all>'.$this->e('nav_all').'</a></li></ul></nav><div class="mcp-grid">';
         $rows=[
             'page_settings'=>$this->t($pages),
             'media_settings'=>$this->t($media).($media!=='state_off'&&!$guard?' – '.$this->t('state_blocked'):''),
@@ -381,7 +382,17 @@ class admin_plugin_mcpoauth extends AdminPlugin
         try {UpdateLock::acquire(false,true);}
         catch(Throwable $e) {echo '<p>'.$this->e('update_busy').'</p>';return;}
         try {$displayVersion=Updater::version();} catch(Throwable) {$displayVersion='?';}
-        echo '<div id="mcpoauth-admin"><style>';
+        $action=self::field('mcpoauth_action');
+        $pane=match(true) {
+            $this->newSecret!==null=>'connection',
+            str_starts_with($action,'mime_')=>'mime',
+            str_starts_with($action,'media_')=>'guard',
+            str_starts_with($action,'update_')=>'updates',
+            $action==='save'=>'config',
+            $action==='revoke'=>'tokens',
+            default=>'overview',
+        };
+        echo '<div id="mcpoauth-admin" data-mcp-default="'.self::esc($pane).'"><style>';
         readfile(__DIR__.'/src/admin-ui.css');
         echo '</style><script defer src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/src/admin-ui.js').'"></script>';
         try {$this->renderAdmin($displayVersion);} finally {echo '</div>';}

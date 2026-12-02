@@ -8,17 +8,18 @@
     if (nav && panes.length) {
         const links = [...nav.querySelectorAll('a[href^="#mcpoauth-"]')];
         function select(id) {
-            const valid = panes.some(p => p.dataset.mcpPane === id);
-            for (const p of panes) p.hidden = valid && p.dataset.mcpPane !== id;
+            const valid = id === 'all' || id === 'overview' || panes.some(p => p.dataset.mcpPane === id);
+            if (!valid) id = 'overview';
+            for (const p of panes) p.hidden = id !== 'all' && p.dataset.mcpPane !== id;
             for (const a of links) {
-                const active = valid ? a.hash === '#mcpoauth-' + id : a.hasAttribute('data-mcp-all');
+                const active = a.hash === '#mcpoauth-' + id;
                 if (active) a.setAttribute('aria-current', 'true');
                 else a.removeAttribute('aria-current');
             }
         }
         for (const a of links) a.addEventListener('click', () => select(a.hash.slice('#mcpoauth-'.length)));
         window.addEventListener('hashchange', () => select(location.hash.slice('#mcpoauth-'.length)));
-        select(location.hash.slice('#mcpoauth-'.length));
+        select(location.hash.startsWith('#mcpoauth-') ? location.hash.slice('#mcpoauth-'.length) : root.dataset.mcpDefault);
     }
     const filter = root.querySelector('.mcp-filter');
     if (filter) {

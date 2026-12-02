@@ -997,11 +997,14 @@ $conf['mediarevisions']=1;
                         page.wait_for_load_state("load")
                         page.goto(admin_url)
                         assert page.locator("#mcpoauth-overview").is_visible()
-                        assert page.locator("#mcpoauth-tokens").is_visible()
+                        assert not page.locator("#mcpoauth-tokens").is_visible()
+                        page.locator('#mcpoauth-admin nav a[href="#mcpoauth-config"]').click()
                         forms=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="save"]'))
                         assert forms.count()==1
                         assert forms.locator('button[value="rotate"],button[value="revoke"]').count()==0
                         page.locator('input[name="callback"]').fill("https://unsaved.example.invalid/callback")
+                        page.locator('#mcpoauth-admin nav a[href="#mcpoauth-tokens"]').click()
+                        assert page.locator("#mcpoauth-tokens").is_visible()
                         revoke=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="revoke"]'))
                         revoke.locator('button[value="revoke"]').click()
                         assert not revoke.locator('input[name="change_confirm"]').is_checked()
@@ -1210,7 +1213,7 @@ $conf['mediarevisions']=1;
                         page.locator('input[name="p"]').press("Enter")
                         page.wait_for_load_state("load")
                         page.goto(admin_url)
-                        assert page.locator("#mcpoauth-mime").is_visible()
+                        assert not page.locator("#mcpoauth-mime").is_visible()
                         assert page.locator(".mcp-grid .mcp-stat").count()>=8
                         assert page.locator(".mcp-format-group").count()==6
                         page.locator('#mcpoauth-admin nav a[href="#mcpoauth-mime"]').click()
