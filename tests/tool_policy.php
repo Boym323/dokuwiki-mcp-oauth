@@ -4,7 +4,8 @@ require __DIR__ . '/../src/ToolPolicy.php';
 
 use DokuWikiMcpOAuth\ToolPolicy;
 
-$read = ['wiki:read'];
+$baseRead = ['wiki:read'];
+$read = ['wiki:read','wiki:media:read'];
 $write = ['wiki:read', 'wiki:write'];
 $mediaWrite=['wiki:read','wiki:media:write'];
 $sha=str_repeat('a',64);
@@ -36,6 +37,15 @@ $cases = [
     ['media root', $call('core_listMedia'), $read, true],
     ['media info', $call('core_getMediaInfo', ['media'=>'ppstudio:logo.png','hash'=>true]), $read, true],
     ['media no scope', $call('core_listMedia'), [], false],
+    ['page-only read cannot list media', $call('core_listMedia'), $baseRead, false],
+    ['page-only read cannot download media', $call('core_getMedia',['media'=>'wiki:fixture.png']), $baseRead, false],
+    ['page-only read cannot open picker', $call('core_openMediaPicker'), $baseRead, false],
+    ['page-only read cannot access picker resource', $method('resources/list'), $baseRead, false],
+    ['media read scope can list resources', $method('resources/list'), $read, true],
+    ['media-write scope alone cannot read media', $call('core_getMedia',['media'=>'wiki:fixture.png']), $mediaWrite, false],
+    ['media-read scope cannot upload', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$read,false],
+    ['access status base read', $call('core_getAccessStatus'), $baseRead, true],
+    ['access status extra args denied', $call('core_getAccessStatus',['token'=>'fixture']), $baseRead, false],
     ['media traversal', $call('core_getMediaInfo', ['media'=>'ppstudio:../logo.png']), $read, false],
     ['media wildcard', $call('core_listMedia', ['namespace'=>'ppstudio:*']), $read, false],
     ['media url encoded', $call('core_getMediaInfo', ['media'=>'ppstudio:%2e%2e']), $read, false],
@@ -140,3 +150,13 @@ if (!ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"')
     exit(1);
 }
 echo "PASS: media version gate\n";
+
+foreach(range(0,15) as $mask) {
+    $all=['wiki:read','wiki:write','wiki:media:read','wiki:media:write'];$scopes=[];
+    foreach($all as $i=>$scope) if($mask&(1<<$i)) $scopes[]=$scope;
+    $allowed=ToolPolicy::allowedTools($scopes);
+    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1] as $name=>$bits) {
+        if(in_array($name,$allowed,true)!==(($mask&$bits)===$bits)) throw new RuntimeException('Scope matrix failed');
+    }
+}
+echo "PASS all 16 combinations of four OAuth scopes\n";

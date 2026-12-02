@@ -40,7 +40,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 - Metadata RFC 8414 a RFC 9728, PKCE S256, jednorázové autorizační kódy, časově omezené tokeny a rotace obnovovacích tokenů s detekcí opakovaného použití.
 - Souhlas prostřednictvím existující relace DokuWiki, ochrana CSRF a kontrola identity core_whoAmI. Původní token se nepředává OAuth klientovi; platí ACL DokuWiki.
 - Klíče a stav tokenů v neveřejném externím nebo chráněném datovém adresáři, mimo repozitář. HTTPS, kontrola Host a Origin. Provozovatel musí nastavit limity požadavků a omezit citlivé logování na reverse proxy.
-- Rozsahy wiki:read a wiki:write; výchozí režim pouze pro čtení. Zápis do výslovně povolených stránek nebo celé wiki (`*`) podle ACL, s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů, přesunu a mazání. Audit zápisů bez obsahu a tajných údajů.
+- Rozsahy `wiki:read` (stránky, povinný základ), `wiki:write` (zápis stránek), `wiki:media:read` (čtení příloh) a `wiki:media:write` (zápis povolených příloh); výchozí režim pouze pro čtení. Od v0.4.7 je nutný výslovný souhlas s mediálním čtením i při upgradu ze starší verze. `core_getAccessStatus` ukazuje skutečná oprávnění aktuálního tokenu a stav mediálních předpokladů. Discovery zobrazuje konfigurované možnosti, chybějící rozsah při volání vyvolá OAuth výzvu bez provedení operace. Zápis do výslovně povolených stránek nebo celé wiki (`*`) podle ACL, s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů, přesunu a mazání. Audit zápisů bez obsahu a tajných údajů.
 - Průvodce umožňuje výměnu tajného klíče, odvolání současných tokenů a lokální diagnostiku.
 
 ## Ověření a podmínky nasazení

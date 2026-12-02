@@ -10,7 +10,7 @@ use stdClass;
 final class ToolPolicy
 {
     private const READ = [
-        'core_whoAmI', 'core_getWikiVersion', 'core_aclCheck',
+        'core_getAccessStatus', 'core_whoAmI', 'core_getWikiVersion', 'core_aclCheck',
         'core_listPages', 'core_searchPages', 'core_getPage',
         'core_getPageInfo', 'core_getPageHistory', 'core_getPageLinks',
         'core_getRecentPageChanges',
@@ -37,7 +37,7 @@ final class ToolPolicy
     public static function isFileWrite(string $name): bool {return in_array($name,['core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'],true);}
     public static function mediaWriteTools(): array {return self::MEDIA_WRITE;}
     private const ARGUMENTS = [
-        'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
+        'core_getAccessStatus'=>[], 'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
         'core_listPages'=>['namespace','depth','hash'], 'core_searchPages'=>['query'],
         'core_getPage'=>['page','rev'], 'core_getPageInfo'=>['page','rev','author','hash'],
         'core_getPageHistory'=>['page','first'], 'core_getPageLinks'=>['page'],
@@ -70,10 +70,19 @@ final class ToolPolicy
         if (!in_array('wiki:read', $scopes, true)) {
             return [];
         }
-        $tools=array_merge(self::READ,self::MEDIA_READ);
+        $tools=self::READ;
+        if(in_array('wiki:media:read',$scopes,true)) $tools=array_merge($tools,self::MEDIA_READ);
         if(in_array('wiki:write',$scopes,true)) $tools=array_merge($tools,self::WRITE);
         if(in_array('wiki:media:write',$scopes,true)) $tools=array_merge($tools,self::MEDIA_WRITE);
         return $tools;
+    }
+
+    /** Scopes advertised for a configured tool, not a grant. */
+    public static function requiredScopes(string $name): array {
+        if(self::isMediaWrite($name)) return ['wiki:read','wiki:media:write'];
+        if(self::isMediaRead($name)) return ['wiki:read','wiki:media:read'];
+        if(in_array($name,self::WRITE,true)) return ['wiki:read','wiki:write'];
+        return ['wiki:read'];
     }
 
     /**
@@ -89,11 +98,13 @@ final class ToolPolicy
             throw new DomainException('MCP request denied');
         }
         if ($request->method==='resources/list') {
+            if(!in_array('wiki:media:read',$scopes,true)) throw new DomainException('Resource denied');
             if(isset($request->params)&&(!$request->params instanceof stdClass||get_object_vars($request->params)!==[]))
                 throw new DomainException('Invalid resource list');
             return;
         }
         if ($request->method==='resources/read') {
+            if(!in_array('wiki:media:read',$scopes,true)) throw new DomainException('Resource denied');
             if(!($request->params??null) instanceof stdClass||array_keys(get_object_vars($request->params))!==['uri']||
                 ($request->params->uri??null)!==self::PICKER_URI) throw new DomainException('Resource denied');
             return;

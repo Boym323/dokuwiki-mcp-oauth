@@ -31,7 +31,7 @@ $lang['callback_label'] = 'URL zpětného volání';
 $lang['wiki_account'] = 'Účet DokuWiki';
 $lang['authorize'] = 'Autorizační URL';
 $lang['token'] = 'URL tokenu';
-$lang['scopes'] = 'Rozsahy oprávnění';
+$lang['scopes'] = 'Rozsahy povolené serverem (ne aktuální OAuth token)';
 $lang['media_ids'] = 'Přesná ID příloh povolených k zápisu (jedno na řádek; prázdné = vypnuto; bez wildcard)';
 $lang['media_guard'] = 'Společný zámek mediálních operací:';
 $lang['media_guard_ready'] = 'Soubor zámku připraven; ověřte instalaci podle dokumentace.';

@@ -8,6 +8,14 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.7 – 2026-12-02
+
+### OAuth discovery and independent media read
+- New wiki:media:read scope; wiki:read remains mandatory for all tools but no longer includes media reads. Existing tokens retain explicitly granted scopes; media reading requires new consent, with no silent privilege expansion.
+- Authenticated discovery describes administrator-configured capabilities rather than already-granted scopes. Per-tool securitySchemes and metadata mirror; missing scopes return MCP mcp/www_authenticate requesting existing grants plus the required scope. Calls without required scopes are denied before upstream dispatch or download. ACL, media guard, exact IDs and network constraints unchanged.
+- New core_getAccessStatus returns actual granted/configured scopes, version and guard/native-method/import readiness flags without credentials, paths or specific IDs.
+- Tests of all 16 scope combinations, OAuth step-up, explicit consent, no side effects on denial, upgrade from published v0.4.6 and rollback. Preview; actual ChatGPT client remains to be verified.
+
 ## v0.4.6 – 2026-12-02
 
 ### Guard permissions on ACL-enabled hosting

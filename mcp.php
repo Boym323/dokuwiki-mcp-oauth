@@ -3,7 +3,7 @@ declare(strict_types=1);
 use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException,MediaMutation,MediaMutationException};
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\ResourceServer;
-use function DokuWikiMcpOAuth\{config,json,challenge,checkRequestOrigin};
+use function DokuWikiMcpOAuth\{config,json,challenge,scopeChallenge,supportedScopes,checkRequestOrigin};
 if(!defined('DOKU_INC')) define('DOKU_INC',__DIR__.'/../../../');
 // Do not let the wiki authenticate the OAuth access token as a native wiki token.
 define('NOSESSION',true);
@@ -27,8 +27,10 @@ try {
            $request->getAttribute('oauth_user_id')!==$c['user']) throw new RuntimeException('Token identity mismatch');
     } catch(Throwable) {json(['error'=>'invalid_token'],401,challenge($c));}
     $scopes=$request->getAttribute('oauth_scopes',[]);
-    if(!$c['enable_writes']) $scopes=array_values(array_diff($scopes,['wiki:write']));
-    if(empty($c['media_write_ids'])) $scopes=array_values(array_diff($scopes,['wiki:media:write']));
+    $configuredScopes=supportedScopes($c);
+    // Never infer media:read from a legacy wiki:read grant. Existing tokens
+    // retain only the scopes actually signed and currently enabled.
+    $scopes=array_values(array_intersect($configuredScopes,$scopes));
     if(!in_array('wiki:read',$scopes,true)) json(['error'=>'insufficient_scope'],403,challenge($c));
     header('Cache-Control: no-store');
     if($_SERVER['REQUEST_METHOD']!=='POST') json(['error'=>'method_not_allowed'],405,['Allow'=>'POST']);
@@ -39,7 +41,24 @@ try {
     }
     $id=($rpc instanceof stdClass)?($rpc->id??null):null;
     if(!is_string($id)&&!is_int($id)) $id=null;
-    try{ToolPolicy::assertAllowed($rpc,$scopes);}catch(DomainException) {
+    try {
+        // Validate the request shape against configured policy first, so an
+        // unknown tool or malformed call cannot trigger a consent prompt.
+        $call=($rpc instanceof stdClass)&&($rpc->method??null)==='tools/call';
+        ToolPolicy::assertAllowed($rpc,$call?$configuredScopes:$scopes);
+        if($call) {
+            $required=ToolPolicy::requiredScopes($rpc->params->name);
+            if(array_diff($required,$scopes)) {
+                if($id===null) throw new DomainException('Missing request ID');
+                $hint=scopeChallenge($c,array_merge($scopes,$required));
+                json(['jsonrpc'=>'2.0','id'=>$id,'result'=>[
+                    'content'=>[['type'=>'text','text'=>'Additional OAuth authorization required. No operation was performed.']],
+                    'isError'=>true,'_meta'=>['mcp/www_authenticate'=>[$hint]]]]);
+            }
+            // Independent execution gate: only signed, currently enabled scopes.
+            ToolPolicy::assertAllowed($rpc,$scopes);
+        }
+    } catch(DomainException) {
         json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Request denied']]);
     }
     $method=$rpc->method;
@@ -52,14 +71,15 @@ try {
     $upstream->assertIdentity();
     // Do not expose media tools on an upstream version whose media ACL was not inspected.
     $mediaSupported=false;
-    if(in_array($method,['tools/list','resources/list','resources/read'],true) || ($method==='tools/call' && (ToolPolicy::isMediaRead($rpc->params->name)||ToolPolicy::isMediaWrite($rpc->params->name)))) {
+    if(in_array($method,['tools/list','resources/list','resources/read'],true) || ($method==='tools/call' && (ToolPolicy::isMediaRead($rpc->params->name)||ToolPolicy::isMediaWrite($rpc->params->name)||$rpc->params->name==='core_getAccessStatus'))) {
         try {$mediaSupported=ToolPolicy::supportsMediaRead($upstream->call('core_getWikiVersion'));}
         catch(Throwable) {error_log('mcpoauth: media version check unavailable');}
     }
     // Native MCP debug logging contains full request and response bodies.
     // The configured upstream is this wiki's fixed native MCP endpoint.
     $binarySupported=$mediaSupported&&! \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging();
-    $mutationSupported=$binarySupported&&MediaMutation::enabled($c)&&in_array('wiki:media:write',$scopes,true);
+    $mutationConfigured=$binarySupported&&MediaMutation::enabled($c);
+    $mutationSupported=$mutationConfigured&&in_array('wiki:media:write',$scopes,true);
     if(in_array($method,['resources/list','resources/read'],true)) {
         if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Resource unavailable']]);
         $resource=['uri'=>ToolPolicy::PICKER_URI,'name'=>'DokuWiki attachment picker','mimeType'=>'text/html;profile=mcp-app'];
@@ -75,6 +95,26 @@ try {
     if($method==='tools/call') {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
+        if($name==='core_getAccessStatus') {
+            $native=[];
+            try {
+                $list=$upstream->rpc(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/list']);
+                $native=array_map(static fn($t)=>$t->name??null,$list['result']->tools??[]);
+            } catch(Throwable) {error_log('mcpoauth: native media discovery unavailable');}
+            $intentAvailable=in_array('plugin_mcpoauth_executeMediaIntent',$native,true);
+            $digestAvailable=in_array('plugin_mcpoauth_mediaDigest',$native,true);
+            $value=['version'=>trim(file_get_contents(__DIR__.'/VERSION')),
+                'granted_scopes'=>$scopes,'configured_scopes'=>$configuredScopes,
+                'media_version_supported'=>$mediaSupported,'binary_enabled'=>$binarySupported,
+                'guard_ready'=>\DokuWikiMcpOAuth\MediaGuard::available(),
+                'media_destinations_configured'=>!empty($c['media_write_ids']),
+                'file_source_configured'=>\DokuWikiMcpOAuth\FileImport::enabled($c),
+                'native_media_intent_available'=>$intentAvailable,'native_media_digest_available'=>$digestAvailable,
+                'media_write_configured'=>$mutationConfigured&&$intentAvailable,
+                'media_write_authorized'=>$mutationSupported&&$intentAvailable,
+                'file_upload_authorized'=>$mutationSupported&&$intentAvailable&&\DokuWikiMcpOAuth\FileImport::enabled($c)];
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
+        }
         if($name==='core_inspectMediaFile') {
             if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment diagnostics unavailable.']],'isError'=>true]]);
             $value=\DokuWikiMcpOAuth\FileShape::inspect($args['file']);
@@ -217,8 +257,14 @@ try {
         $response['result']->capabilities=(object)array_replace((array)($response['result']->capabilities??new stdClass()),['resources'=>(object)[]]);
     }
     if($method==='tools/list' && isset($response['result']->tools)) {
-        $allowed=ToolPolicy::allowedTools($scopes);
+        // Descriptors describe administrator-enabled capabilities, not the
+        // current token's authorization. Calls still enforce the real token.
+        $allowed=ToolPolicy::allowedTools($configuredScopes);
         $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile','core_inspectMediaFile'],true))));
+        $tools[]=(object)['name'=>'core_getAccessStatus',
+            'description'=>'Read current OAuth scopes and media readiness flags; no credentials, file IDs, paths, or URLs. Does not change anything.',
+            'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
+            'annotations'=>(object)['readOnlyHint'=>true,'destructiveHint'=>false,'openWorldHint'=>false,'idempotentHint'=>true]];
         if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
             in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
             $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_searchMedia'));
@@ -232,7 +278,7 @@ try {
                     'offset'=>(object)['type'=>'integer','minimum'=>0,'maximum'=>10000,'default'=>0]],
                     'required'=>['query'],'additionalProperties'=>false]];
         }
-        if($mutationSupported && in_array('plugin_mcpoauth_executeMediaIntent',
+        if($mutationConfigured && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $media=(object)['type'=>'string','description'=>'Explicitly allowed canonical media ID'];
             $rev=(object)['type'=>'integer','minimum'=>1,'description'=>'Current revision'];
@@ -255,7 +301,7 @@ try {
                         'required'=>array_keys($properties),'additionalProperties'=>false]];
             }
         }
-        if($mutationSupported && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('plugin_mcpoauth_executeMediaIntent',
+        if($mutationConfigured && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $file=(object)['type'=>'object','properties'=>(object)[
                 'download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
@@ -314,7 +360,7 @@ try {
         }
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
-            $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::isMediaWrite($tool->name)?['wiki:read','wiki:media:write']:($write?['wiki:read','wiki:write']:['wiki:read'])]];
+            $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::requiredScopes($tool->name)]];
             $tool->securitySchemes=$scheme;
             if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
                 $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name),
