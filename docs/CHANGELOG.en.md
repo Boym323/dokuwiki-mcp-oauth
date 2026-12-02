@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v0.5.4 – 2026-12-02
 
+- Native MIME management: catalog table, select individual or all non-ready formats, exact change preview, explicit confirmation, private backup, atomic write to standard mime.local.conf only and fresh readback. Preserves unrelated mappings, rejects stale previews, nonstandard cascades and unsafe files. No automatic enablement on upgrade or token changes. UI explains the global native DokuWiki effect.
+
 - Administration review: neutral installed-version label, local configuration and limit overview, navigation and separated settings and sensitive token forms; corrected ACL, guard and PHP restart guidance. No stale configuration form after code replacement. Administrator session, CSRF and explicit confirmation protections remain. Production verification pending.
 
 ## v0.5.3 – 2026-12-02
