@@ -8,6 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.5 – 2026-12-02
+
+### Příprava mediálního zámku z administrace
+- Dvoufázová příprava: správce s CSRF a výslovným souhlasem vytvoří nový stabilní soubor 0600 a příznak čekající aktivace bez SSH. Mediální zápisy a digest jsou blokovány do výslovného potvrzení úplného ukončení a restartu PHP workerů a získání výhradního zámku. Plugin nedokáže sám prokázat restart, nepřepisuje soubory ani nemění oprávnění existujících cest. Při chybě zůstává stav blokovaný; přípravu lze opakovat.
+- Konkrétní české a anglické chyby mediální politiky, blokace aktualizace/rollbacku během přípravy. Stávající platný ručně připravený zámek zachován; kontrola 0600, běžného souboru, jednoho hardlinku a vlastníka, je-li POSIX dostupné. Samotná příprava nemění OAuth konfiguraci ani nepovoluje zápis. Aktivace vyžaduje správce a restart, ne automatické hádání stavu PHP.
+- Integrační testy administrace, CSRF, opakování, blokace před aktivací, skutečného restartu, souběhu a následného zápisu; upgrade z publikované v0.4.4 a rollback. Předběžná verze.
+
 ## v0.4.4 – 2026-12-02
 
 ### Volitelný veřejný HTTPS import

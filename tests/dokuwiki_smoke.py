@@ -930,7 +930,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.4.5"),("rollback","0.4.4")]:
+                for action,expected in [("install","0.4.6"),("rollback","0.4.5")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -976,8 +976,12 @@ $conf['mediarevisions']=1;
                     assert hashlib.sha256(compat_zip.read_bytes()).hexdigest()=="962dacea2fc8516e09ff4495ef5e65e2993e5abeedab792bd23feaf0880dabdc"
                     with zipfile.ZipFile(compat_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.4.3"
+                    public_zip=Path(os.environ["MCP_PUBLIC_ZIP"]).resolve()
+                    assert hashlib.sha256(public_zip.read_bytes()).hexdigest()=="ee50bd2e0170495f2158f324d03d990a82a2ef706b1447605d35949589d7d210"
+                    with zipfile.ZipFile(public_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.4.4"
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
-                    candidate_zip=tmp/"candidate-0.4.4.zip"
+                    candidate_zip=tmp/"candidate-0.4.5.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -1002,22 +1006,26 @@ $conf['mediarevisions']=1;
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.4.4",candidate_zip),
+                        ("deny","0.3.0","0.4.5",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.4.4",candidate_zip),
-                        ("rollback","0.4.4","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.5",candidate_zip),
+                        ("rollback","0.4.5","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.4.4",candidate_zip),
-                        ("rollback","0.4.4","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.4.5",candidate_zip),
+                        ("rollback","0.4.5","0.4.0",candidate_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1","0.4.4",candidate_zip),
-                        ("rollback","0.4.4","0.4.1",candidate_zip),
+                        ("install","0.4.1","0.4.5",candidate_zip),
+                        ("rollback","0.4.5","0.4.1",candidate_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2","0.4.4",candidate_zip),
-                        ("rollback","0.4.4","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.4.5",candidate_zip),
+                        ("rollback","0.4.5","0.4.2",candidate_zip),
                         ("install","0.4.2","0.4.3",compat_zip),
-                        ("install","0.4.3","0.4.4",candidate_zip),
-                        ("rollback","0.4.4","0.4.3",candidate_zip),
+                        ("install","0.4.3","0.4.5",candidate_zip),
+                        ("rollback","0.4.5","0.4.3",candidate_zip),
+                        ("install","0.4.3","0.4.4",public_zip),
+                        ("install","0.4.4","0.4.5",candidate_zip),
+                        ("rollback","0.4.5","0.4.4",candidate_zip),
+                        ("install","0.4.4","0.4.5",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -1041,19 +1049,108 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4"))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4"))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4"))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5"))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5"))
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5"))
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.4.4 and rollback with existing token and picker discovery",flush=True)
-                    print("PASS actual published v0.4.1 to v0.4.4 and rollback with existing token and diagnostic discovery",flush=True)
-                    print("PASS actual published v0.4.2 to v0.4.4 and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.3 to v0.4.4 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.0 to v0.4.5 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.4.5 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.4.5 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.4.5 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.4 to v0.4.5 and rollback",flush=True)
+
+                    # Production-style first preparation in an existing wiki with
+                    # page write token and no guard. All data is disposable.
+                    lock=moved/"conf/mcpoauth-media.lock"
+                    pending=moved/"conf/mcpoauth-media.pending"
+                    assert not lock.exists() and not pending.exists()
+                    local=moved/"data/mcpoauth/local.php"
+                    old_config=local.read_bytes()
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                    baseform={"id":"start","do":"admin","page":"mcpoauth"}
+                    prepare={**baseform,"mcpoauth_action":"media_prepare","media_prepare_confirm":"yes"}
+                    req(admin_url,{**prepare,"sectok":"bad"})
+                    assert not lock.exists() and not pending.exists()
+                    print("PASS non-admin guard preparation blocked",flush=True)
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                    gp=status(req(admin_url),200,"media guard preparation form")
+                    csrf=csrf_for(gp)
+                    assert b'Prepare media storage' in gp[2]
+                    req(admin_url,{**prepare,"sectok":"bad"})
+                    assert not lock.exists() and not pending.exists()
+                    no_confirm=status(req(admin_url,{**baseform,"mcpoauth_action":"media_prepare","sectok":csrf}),200,"guard preparation confirmation required")
+                    assert b"Confirm media guard preparation." in no_confirm[2]
+                    assert not lock.exists() and not pending.exists()
+                    prep=status(req(admin_url,{**prepare,"sectok":csrf}),200,"admin prepares lock")
+                    assert lock.is_file() and pending.is_file() and lock.stat().st_mode&0o777==0o600 and pending.stat().st_mode&0o777==0o600
+                    inode=lock.stat().st_ino
+                    assert local.read_bytes()==old_config
+                    assert b"awaiting PHP restart and activation" in prep[2]
+                    prep=status(req(admin_url,{**prepare,"sectok":csrf}),200,"preparation idempotent")
+                    assert lock.stat().st_ino==inode and pending.exists()
+                    assert result(tool("core_whoAmI",token=token))["login"]==USER
+                    names={t["name"] for t in js(rpc(MCP,"tools/list",token=token))["result"]["tools"]}
+                    assert not ({"core_getMediaDigest","core_uploadMedia","core_uploadMediaFile"} & names)
+                    cfgsave={**baseform,"mcpoauth_action":"save","callback":CALLBACK,"enable_writes":"yes","write_pages":"*",
+                        "media_write_ids":"mediawrite:guard-setup.png","media_file_mode":"public","media_file_hosts":"",
+                        "change_confirm":"yes","sectok":csrf}
+                    blocked=status(req(admin_url,cfgsave),200,"pending guard blocks media policy enablement")
+                    assert b"Not prepared" in blocked[2] and local.read_bytes()==old_config
+                    activate={**baseform,"mcpoauth_action":"media_activate","sectok":csrf}
+                    unconfirmed=status(req(admin_url,activate),200,"restart confirmation required")
+                    assert b"Confirm full drain and PHP restart." in unconfirmed[2] and pending.exists()
+                    rollback=status(req(admin_url,{**baseform,"mcpoauth_action":"update_rollback","update_confirm":"yes","sectok":csrf}),200,"pending preparation blocks rollback")
+                    assert b"Finish pending media guard activation" in rollback[2]
+                    # Actually drain and restart the entire isolated PHP process group.
+                    os.killpg(proc.pid,signal.SIGTERM)
+                    proc.wait(timeout=10)
+                    proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    for attempt in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except Exception:pass
+                        time.sleep(.25)
+                    else:raise RuntimeError("Guard preparation restart failed")
+                    gp=status(req(admin_url),200,"pending guard survives restart")
+                    activate["sectok"]=csrf_for(gp)
+                    with lock.open("r+b") as held:
+                        fcntl.flock(held,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                        busy=status(req(admin_url,{**activate,"media_restart_confirm":"yes"}),200,"guard activation refuses concurrent request")
+                        assert b"Activation not performed" in busy[2] and pending.exists()
+                        fcntl.flock(held,fcntl.LOCK_UN)
+                    ready=status(req(admin_url,{**activate,"media_restart_confirm":"yes"}),200,"guard activation after real restart")
+                    assert not pending.exists() and lock.stat().st_ino==inode and local.read_bytes()==old_config
+                    assert b"Guard active." in ready[2]
+                    assert result(tool("core_whoAmI",token=token))["login"]==USER
+                    saved=status(req(admin_url,{**cfgsave,"sectok":csrf_for(ready)}),200,"media policy after activation")
+                    newcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(local)))
+                    assert newcfg["media_write_ids"]==["mediawrite:guard-setup.png"] and newcfg["media_file_public_https"] is True
+                    status(rpc(MCP,"tools/list",token=token),401,"media policy still revokes old token")
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                    gv=secrets.token_urlsafe(64)
+                    gq={**pq,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                        "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(gv.encode()).digest()).decode().rstrip("=")}
+                    gc=status(req(url(gq)),200,"prepared guard OAuth consent")
+                    gcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',gc[2]).group(1).decode()
+                    ga=status(req(url(gq),{"csrf":gcsrf,"approve":"yes"}),302,"prepared guard OAuth grant")
+                    gcode=urllib.parse.parse_qs(urllib.parse.urlparse(ga[1]["Location"]).query)["code"][0]
+                    gt=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
+                        "client_secret":ps,"redirect_uri":CALLBACK,"code":gcode,"code_verifier":gv,"resource":MCP}),200,"prepared guard token"))["access_token"]
+                    uploaded=result(tool("core_uploadMedia",upload_args("mediawrite:guard-setup.png",first),gt))
+                    assert uploaded["ok"] and (moved/"data/media/mediawrite/guard-setup.png").read_bytes()==first
+                    print("PASS web-only staged guard, real restart, exclusive activation and authorized media upload",flush=True)
 
 
 

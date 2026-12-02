@@ -8,6 +8,13 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.5 – 2026-12-02
+
+### Media guard preparation from administration
+- Two-stage preparation: administrator with CSRF and explicit confirmation creates a new stable 0600 lock and pending marker without SSH. Media writes and digests remain disabled until explicit confirmation of full PHP worker drain/restart and successful exclusive locking. Plugin cannot independently prove restart; never replaces existing paths or changes their permissions. Failure stays blocked; preparation is retryable.
+- Specific Czech and English media policy errors, updates/rollback blocked during preparation. Existing valid manually prepared locks retained; regular file, 0600, single hardlink and owner checks where POSIX is available. Preparation does not alter OAuth configuration or enable writes. Activation requires administrator confirmation, not guessed worker state.
+- Integration tests for admin/CSRF/retry/pending gate/actual restart/concurrency/subsequent authorized upload, upgrade from published v0.4.4 and rollback. Preview.
+
 ## v0.4.4 – 2026-12-02
 
 ### Optional public HTTPS imports
