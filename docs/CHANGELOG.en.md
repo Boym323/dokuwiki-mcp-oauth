@@ -10,12 +10,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v0.4.0 – 2026-12-01
 
-### Candidate (unreleased)
+### Preview (controlled deployment validation)
 - After upgrade and rollback, restart all PHP workers and verify MCP discovery; CI observed intermittent previous tool sets despite verified files on disk. Added best-effort OPcache invalidation after installation; not a substitute for restart.
 - Diagnostic core_probeMediaFile reports only the syntactically valid HTTPS attachment hostname and allowlist status, without DNS, fetching or writing; supports safe real-client import setup. Hidden and denied when debug logging is enabled.
 - Media listing, search, metadata, history and references; inline Base64 up to 64 KiB, SHA-256 and native download link. Upload, replace, restore and delete with separate OAuth scope and exact IDs, disabled by default. Shared native request lock, native ACL, preconditions, verified archive and conservative reference checks.
 - Attachment import via openai/fileParams up to 8 MiB with explicitly approved HTTPS hosts, public IPv4 validation and pinning, no redirects. Extension/MIME/content checks, private one-time intent, SHA-256, no credential or signed URL sharing. Browser download requires independent DokuWiki authorization.
-- Integration tests for ACL, concurrency, CRUD, larger files and upgrade from v0.3.0 via v0.3.1. Real ChatGPT client, Synology, memory/log configuration and security review remain release gates. No automatic publication from this branch.
+- Integration tests for ACL, concurrency, CRUD, larger files and upgrade from v0.3.0 via v0.3.1. Real ChatGPT client, Synology, memory/log configuration and security review remain stable-release gates. Publish the pre-release only from main after successful CI; install v0.3.1 first. Restart PHP after installation, keep media writes disabled until environment validation. Backup and rollback are available in administration.
 
 ## v0.3.1 – 2026-12-01
 
