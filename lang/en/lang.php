@@ -31,7 +31,7 @@ $lang['callback_label'] = 'Callback';
 $lang['wiki_account'] = 'Wiki account';
 $lang['authorize'] = 'Authorization URL';
 $lang['token'] = 'Token URL';
-$lang['scopes'] = 'Scopes';
+$lang['scopes'] = 'Server-enabled scopes (not current OAuth token)';
 $lang['media_ids'] = 'Exact writable attachment IDs (one per line; empty = disabled; no wildcard)';
 $lang['media_guard'] = 'Shared media operation guard:';
 $lang['media_guard_ready'] = 'Lock file ready; validate deployment according to documentation.';

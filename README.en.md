@@ -40,7 +40,7 @@ The administration interface follows the wiki's Czech or English language; other
 - RFC 8414 and RFC 9728 metadata, PKCE S256, one-time authorization codes, time-limited tokens and refresh token rotation with replay detection.
 - Consent through an existing DokuWiki session, CSRF protection and core_whoAmI identity verification. The native token is never shared with the OAuth client; DokuWiki ACLs apply.
 - Keys and token state in a non-public external or protected data directory, outside the repository. HTTPS, Host and Origin checks. Operators must configure request limits and restrict sensitive logging at the reverse proxy.
-- Scopes wiki:read and wiki:write; read-only by default. Writes to explicitly allowed page IDs or the entire wiki (`*`) subject to ACL, with revision and hash checks. Blank writes, administrative tools, moving and deletion are blocked. Write audit logs exclude content and secrets.
+- Scopes `wiki:read` (pages, required base), `wiki:write` (page writes), `wiki:media:read` (attachments), and `wiki:media:write` (allowed attachment mutations); read-only by default. From v0.4.7 media reading requires explicit consent, including after upgrade. `core_getAccessStatus` reports current token grants and media readiness. Discovery describes configured capabilities; a call missing a required scope returns an OAuth challenge without performing the operation. Writes to explicitly allowed page IDs or the entire wiki (`*`) subject to ACL, with revision and hash checks. Blank writes, administrative tools, moving and deletion are blocked. Write audit logs exclude content and secrets.
 - The wizard supports secret rotation, revocation of current tokens and local diagnostics.
 
 ## Verification and deployment gates

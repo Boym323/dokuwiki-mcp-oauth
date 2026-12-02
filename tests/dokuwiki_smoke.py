@@ -1052,6 +1052,7 @@ $conf['mediarevisions']=1;
                         except Exception:pass
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
+                    legacy_token=None
                     for mode,from_v,to_v,package in [
                         ("deny","0.3.0","0.4.7",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
@@ -1109,6 +1110,29 @@ $conf['mediarevisions']=1;
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
                         assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
                         assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
+                        if expected=="0.4.6" and mode=="install":
+                            # Obtain a real legacy access token from the published v0.4.6,
+                            # not a mocked token or one minted with the new implementation.
+                            opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                               urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                            req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                            lv=secrets.token_urlsafe(64)
+                            lq={**pq,"scope":"wiki:read wiki:write","state":secrets.token_hex(24),
+                                "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(lv.encode()).digest()).decode().rstrip("=")}
+                            lc=status(req(url(lq)),200,"published v0.4.6 legacy consent")
+                            lcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',lc[2]).group(1).decode()
+                            lg=status(req(url(lq),{"csrf":lcsrf,"approve":"yes"}),302,"published legacy OAuth grant")
+                            lcode=urllib.parse.parse_qs(urllib.parse.urlparse(lg[1]["Location"]).query)["code"][0]
+                            legacy_token=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
+                                "client_secret":ps,"redirect_uri":CALLBACK,"code":lcode,"code_verifier":lv,"resource":MCP}),200,"published legacy token"))["access_token"]
+                            assert result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token))["id"]=="mediaopen:sample.txt"
+                        if expected=="0.4.7" and legacy_token is not None:
+                            legacy_status=result(tool("core_getAccessStatus",token=legacy_token))
+                            assert set(legacy_status["granted_scopes"])=={"wiki:read","wiki:write"}
+                            assert "After migration" in result(tool("core_getPage",{"page":ppage},legacy_token))
+                            legacy_denied=tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token)
+                            assert legacy_denied["result"]["isError"] and "wiki:media:read" in legacy_denied["result"]["_meta"]["mcp/www_authenticate"][0]
+                            print("PASS real v0.4.6 access token survives upgrade without implicit media-read escalation",flush=True)
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
                     print("PASS actual published v0.4.0 to v0.4.7 and rollback with existing token and picker discovery",flush=True)
