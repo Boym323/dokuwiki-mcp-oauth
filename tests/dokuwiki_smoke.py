@@ -884,6 +884,10 @@ $conf['mediarevisions']=1;
                     with zipfile.ZipFile(stable_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.3.0"
                         assert z.read("mcpoauth/composer.json")== (ROOT/"composer.json").read_bytes()
+                    preview_zip=Path(os.environ["MCP_PREVIEW_ZIP"]).resolve()
+                    assert hashlib.sha256(preview_zip.read_bytes()).hexdigest()=="6e928fecb05cd4736e73ade1fabfc3bd7775c12db6a54b3f4e0604de4a646df0"
+                    with zipfile.ZipFile(preview_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.4.0"
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
                     candidate_zip=tmp/"candidate-0.4.1.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
@@ -914,6 +918,9 @@ $conf['mediarevisions']=1;
                         ("install","0.3.0","0.3.1",bridge_zip),
                         ("install","0.3.1","0.4.1",candidate_zip),
                         ("rollback","0.4.1","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.0",preview_zip),
+                        ("install","0.4.0","0.4.1",candidate_zip),
+                        ("rollback","0.4.1","0.4.0",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -937,13 +944,15 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected=="0.4.1"), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected=="0.4.1")
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1"))
+                        assert ("core_openMediaPicker" in ns)==(expected=="0.4.1")
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
-                        assert (root/"action.php").exists()==(expected=="0.4.1")
-                        assert (root/"remote.php").exists()==(expected=="0.4.1")
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1"))
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.0 to v0.4.1 and rollback with existing token and picker discovery",flush=True)
 
 
 
