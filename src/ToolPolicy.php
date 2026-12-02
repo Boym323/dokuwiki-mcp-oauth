@@ -18,7 +18,7 @@ final class ToolPolicy
     // Picker fallback keeps URL resolution inside a user-authorized ChatGPT component.
     public const PICKER_URI='ui://mcpoauth/media-picker.html';
     // Media writes are controlled by an independent scope and exact allowlist.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -42,6 +42,7 @@ final class ToolPolicy
         'core_getMedia'=>['media','rev'],
         'core_getMediaDigest'=>['media','rev'], 'core_getMediaDownloadLink'=>['media','rev'],
         'core_probeMediaFile'=>['file'],
+        'core_inspectMediaFile'=>['file'],
         'core_openMediaPicker'=>[],
         'core_pickerProbeMediaFile'=>['file'],
         'core_pickerUploadMediaFile'=>['media','file'],
@@ -106,6 +107,12 @@ final class ToolPolicy
         }
         if (array_diff(array_keys(get_object_vars($arguments)),self::ARGUMENTS[$name])) {
             throw new DomainException('Unexpected tool argument');
+        }
+        // Deliberately separate, read-only shape inspection. Never forward its
+        // arbitrary JSON value to another API or a file/network operation.
+        if($name==='core_inspectMediaFile') {
+            if(!property_exists($arguments,'file')) throw new DomainException('Missing diagnostic argument');
+            return;
         }
         foreach(get_object_vars($arguments) as $key=>$value) {
             $ok=match($key) {

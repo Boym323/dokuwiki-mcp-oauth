@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.2 – 2026-12-02
+
+### Attachment handoff diagnostics
+- Separate read-only core_inspectMediaFile reports argument type, known field presence, value types and strict validation flags only. Diagnoses objects, arrays and JSON strings. Never returns values, URLs, IDs, filenames or unknown keys; never fetches or writes.
+- Import and OAuth enforcement unchanged. Integration tests including migration from actual published v0.4.1 and rollback. Preview release; real fileParams rejection cause remains unconfirmed.
+
 ## v0.4.1 – 2026-12-02
 
 ### Preview attachment transport fix

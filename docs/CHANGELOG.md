@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.2 – 2026-12-02
+
+### Diagnostika předávání souborů
+- Samostatný čtecí nástroj core_inspectMediaFile zjišťuje pouze typ argumentu, přítomnost známých polí, typy hodnot a příznaky striktní validace. Podporuje diagnostiku objektu, pole i JSON řetězce. Nevrací hodnoty, URL, ID, názvy souborů ani neznámé klíče, nic nestahuje ani nezapisuje.
+- Kontroly importu a OAuth zůstávají beze změny. Nové integrační testy včetně migrace skutečného publikovaného v0.4.1 a rollbacku. Předběžné vydání; konkrétní příčina odmítnutí reálného fileParams zatím nepotvrzena.
+
 ## v0.4.1 – 2026-12-02
 
 ### Předběžná oprava přenosu příloh

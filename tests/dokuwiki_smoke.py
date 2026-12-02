@@ -498,6 +498,27 @@ $conf['mediarevisions']=1;
                 probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://files.example.com/signed?token=fixture-only"}},token))
                 assert probe=={"host":"files.example.com","configured":True,"fetched":False}
                 rejected(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://127.0.0.1/private"}},token),"origin probe rejects literal IP")
+                assert "core_inspectMediaFile" in mnames
+                inspector=next(t for t in mtools if t["name"]=="core_inspectMediaFile")
+                assert inspector["_meta"]["openai/fileParams"]==["file"]
+                sensitive="synthetic-sensitive-value"
+                descriptor={"download_url":"https://files.example.com/signed?token="+sensitive,"file_id":"file_fixture",
+                            "file_name":sensitive,"mime_type":"image/png","extra_"+sensitive:sensitive}
+                diagnostic=result(tool("core_inspectMediaFile",{"file":descriptor},token))
+                assert diagnostic["diagnostic_version"]==1 and diagnostic["fetched"] is False
+                shape=diagnostic["shape"]
+                assert shape["type"]=="object" and shape["fields"]["download_url"]=="string"
+                assert shape["file_id_valid"] and shape["unknown_fields_present"] and not shape["strict_descriptor_shape_valid"]
+                assert sensitive not in json.dumps(diagnostic) and "file_fixture" not in json.dumps(diagnostic) and "https://" not in json.dumps(diagnostic)
+                del descriptor["extra_"+sensitive]
+                assert result(tool("core_inspectMediaFile",{"file":descriptor},token))["shape"]["strict_descriptor_shape_valid"]
+                camel=result(tool("core_inspectMediaFile",{"file":[{"downloadUrl":sensitive,"fileId":sensitive}]},token))
+                assert camel["shape"]["first_item"]["fields"]=={"downloadUrl":"string","fileId":"string"}
+                nested=result(tool("core_inspectMediaFile",{"file":json.dumps({"file":{"download_url":sensitive}})},token))
+                assert nested["shape"]["json_string_shape"]["file_shape"]["fields"]["download_url"]=="string"
+                assert sensitive not in json.dumps(camel) and sensitive not in json.dumps(nested)
+                rejected(tool("core_uploadMediaFile",{"media":"mediawrite:sample.png","file":[descriptor]},mt),"shape inspection cannot loosen upload validation")
+                print("PASS redacted attachment shape diagnostics without URL, IDs or arbitrary keys",flush=True)
                 bare=result(tool("core_probeMediaFile",{"file":"file_fixture"},token))
                 assert bare=={"received":"file_id_only","configured":False,"fetched":False,"next":"open_media_picker"}
                 rejected(tool("core_probeMediaFile",{"file":"https://files.example.com/signed"},token),"bare URL cannot become file import")
@@ -813,7 +834,7 @@ $conf['mediarevisions']=1;
                     raise RuntimeError("Locale fixture startup failed")
                 switch_locale("en", debug=True)
                 debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
-                assert not ({"core_getMedia","core_probeMediaFile","core_openMediaPicker","core_pickerProbeMediaFile"} & {t["name"] for t in debug_tools})
+                assert not ({"core_getMedia","core_probeMediaFile","core_openMediaPicker","core_pickerProbeMediaFile","core_inspectMediaFile"} & {t["name"] for t in debug_tools})
                 assert "error" in js(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},token))
                 rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
@@ -854,7 +875,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.4.2"),("rollback","0.4.1")]:
+                for action,expected in [("install","0.4.3"),("rollback","0.4.2")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -888,8 +909,12 @@ $conf['mediarevisions']=1;
                     assert hashlib.sha256(preview_zip.read_bytes()).hexdigest()=="6e928fecb05cd4736e73ade1fabfc3bd7775c12db6a54b3f4e0604de4a646df0"
                     with zipfile.ZipFile(preview_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.4.0"
+                    previous_zip=Path(os.environ["MCP_PREVIOUS_ZIP"]).resolve()
+                    assert hashlib.sha256(previous_zip.read_bytes()).hexdigest()=="4a03f839d4d61172cf04859a69e9312a85137cea224687196e36cb5774193238"
+                    with zipfile.ZipFile(previous_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.4.1"
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
-                    candidate_zip=tmp/"candidate-0.4.1.zip"
+                    candidate_zip=tmp/"candidate-0.4.2.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -914,13 +939,16 @@ $conf['mediarevisions']=1;
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.4.1",candidate_zip),
+                        ("deny","0.3.0","0.4.2",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.4.1",candidate_zip),
-                        ("rollback","0.4.1","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.2",candidate_zip),
+                        ("rollback","0.4.2","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.4.1",candidate_zip),
-                        ("rollback","0.4.1","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.4.2",candidate_zip),
+                        ("rollback","0.4.2","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.4.1",previous_zip),
+                        ("install","0.4.1","0.4.2",candidate_zip),
+                        ("rollback","0.4.2","0.4.1",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -944,15 +972,17 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1"))
-                        assert ("core_openMediaPicker" in ns)==(expected=="0.4.1")
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2"))
+                        assert ("core_inspectMediaFile" in ns)==(expected=="0.4.2")
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2"))
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.4.1 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.0 to v0.4.2 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.4.2 and rollback with existing token and diagnostic discovery",flush=True)
 
 
 

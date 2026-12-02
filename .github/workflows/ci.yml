@@ -44,6 +44,11 @@ jobs:
             --output "$RUNNER_TEMP/mcpoauth-v0.4.0.zip"
           echo "6e928fecb05cd4736e73ade1fabfc3bd7775c12db6a54b3f4e0604de4a646df0  $RUNNER_TEMP/mcpoauth-v0.4.0.zip" | sha256sum -c -
           echo "MCP_PREVIEW_ZIP=$RUNNER_TEMP/mcpoauth-v0.4.0.zip" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.4.1/mcpoauth-v0.4.1.zip \
+            --output "$RUNNER_TEMP/mcpoauth-v0.4.1.zip"
+          echo "4a03f839d4d61172cf04859a69e9312a85137cea224687196e36cb5774193238  $RUNNER_TEMP/mcpoauth-v0.4.1.zip" | sha256sum -c -
+          echo "MCP_PREVIOUS_ZIP=$RUNNER_TEMP/mcpoauth-v0.4.1.zip" >> "$GITHUB_ENV"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -101,7 +106,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v041-preview:
+  release-v042-preview:
     # Publish only from the original repository's main branch after full validation.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth'
     needs: verify
@@ -109,7 +114,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.4.1
+      group: mcpoauth-v0.4.2
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -124,12 +129,12 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.1"
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.2"
           gh release view v0.3.1 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.4.1 >/dev/null 2>&1; then
-            echo "v0.4.1 already exists; refusing to replace published assets."
+          if gh release view v0.4.2 >/dev/null 2>&1; then
+            echo "v0.4.2 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.4.1.zip
-          sha256sum mcpoauth-v0.4.1.zip > mcpoauth-v0.4.1.zip.sha256
-          gh release create v0.4.1 mcpoauth-v0.4.1.zip mcpoauth-v0.4.1.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.1 — Attachment picker preview" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.4.2.zip
+          sha256sum mcpoauth-v0.4.2.zip > mcpoauth-v0.4.2.zip.sha256
+          gh release create v0.4.2 mcpoauth-v0.4.2.zip mcpoauth-v0.4.2.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.2 — Attachment diagnostics preview" --notes-file release-notes.md
