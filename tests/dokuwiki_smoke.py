@@ -665,6 +665,54 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),401,"old access token revoked")
                 assert result(tool("core_whoAmI",token=refreshed["access_token"]))["login"]==USER
 
+                # Test an actual administrator opt-in and a fresh media token.
+                # Original exact-host configuration was exercised above.
+                if attachment is not None:
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                    au=BASE+"/doku.php?id=start&do=admin&page=mcpoauth"
+                    ap=status(req(au),200,"public HTTPS administrator form")
+                    assert b'name="media_file_mode"' in ap[2] and b'value="exact" selected' in ap[2]
+                    csrf=re.search(rb'name="sectok" value="([^"]+)"',ap[2]).group(1).decode()
+                    save={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
+                          "callback":CALLBACK,"enable_writes":"yes","write_pages":"playground:mcpoauth_fixture\nnodered",
+                          "media_write_ids":lid,"media_file_hosts":"","media_file_mode":"public",
+                          "change_confirm":"yes","sectok":csrf}
+                    status(req(au,{**save,"media_write_ids":""}),200,"public HTTPS requires writable destination")
+                    oldcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                    assert not oldcfg.get("media_file_public_https",False)
+                    status(req(au,save),200,"administrator enables public HTTPS")
+                    newcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                    assert newcfg["media_file_public_https"] is True and newcfg["media_file_hosts"]==[]
+                    assert newcfg["media_write_epoch"]!=oldcfg["media_write_epoch"]
+                    status(rpc(MCP,"tools/list",token=mt),401,"origin mode change revokes old media token")
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                    ov=secrets.token_urlsafe(64)
+                    oq={**q,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                        "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(ov.encode()).digest()).decode().rstrip("=")}
+                    oc=status(req(url(oq)),200,"public HTTPS OAuth consent")
+                    ocsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',oc[2]).group(1).decode()
+                    og=status(req(url(oq),{"csrf":ocsrf,"approve":"yes"}),302,"public HTTPS OAuth grant")
+                    code=urllib.parse.parse_qs(urllib.parse.urlparse(og[1]["Location"]).query)["code"][0]
+                    ot=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":ov,"resource":MCP}),200,"public HTTPS token"))["access_token"]
+                    onames={t["name"] for t in js(status(rpc(MCP,"tools/list",token=ot),200,"public HTTPS tool discovery"))["result"]["tools"]}
+                    assert "core_uploadMediaFile" in onames and "core_replaceMediaFile" in onames
+                    assert result(tool("core_probeMediaFile",{"file":{"file_id":"fixture","download_url":"https://unconfigured.example.com/signed"}},ot))=={"host":"unconfigured.example.com","configured":True,"fetched":False}
+                    current=result(tool("core_getMediaDigest",{"media":lid},ot))
+                    pre={"expected_revision":current["revision"],"expected_sha256":current["sha256"]}
+                    rejected(tool("core_replaceMediaFile",{**from_file("/large.png","private.example.com"),**pre},ot),"public HTTPS private address denied")
+                    rejected(tool("core_replaceMediaFile",{**from_file("/redirect"),**pre},ot),"public HTTPS redirect denied")
+                    rejected(tool("core_replaceMediaFile",{**from_file("/oversize"),**pre},ot),"public HTTPS oversize denied")
+                    assert lf.read_bytes()==attachment.first
+                    time.sleep(1.1)
+                    changed=result(tool("core_replaceMediaFile",{**from_file("/replacement.png"),**pre},ot))
+                    assert changed["ok"] and changed["sha256"]==hashlib.sha256(attachment.second).hexdigest() and lf.read_bytes()==attachment.second
+                    print("PASS actual public HTTPS opt-in, token revocation, unlisted TLS import and private/redirect/size denials",flush=True)
+
                 # Admin wizard: exercise a clean install in the same disposable wiki.
                 (wiki/"conf/mcpoauth.path").unlink()
                 managed=tmp/"managed-state"
@@ -882,7 +930,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.4.4"),("rollback","0.4.3")]:
+                for action,expected in [("install","0.4.5"),("rollback","0.4.4")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -924,8 +972,12 @@ $conf['mediarevisions']=1;
                     assert hashlib.sha256(diagnostic_zip.read_bytes()).hexdigest()=="8bcd2ed68013c2bcea3ec3564e9bdb6cebb430df57a77d14c45d2fd746659e20"
                     with zipfile.ZipFile(diagnostic_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.4.2"
+                    compat_zip=Path(os.environ["MCP_COMPAT_ZIP"]).resolve()
+                    assert hashlib.sha256(compat_zip.read_bytes()).hexdigest()=="962dacea2fc8516e09ff4495ef5e65e2993e5abeedab792bd23feaf0880dabdc"
+                    with zipfile.ZipFile(compat_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.4.3"
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
-                    candidate_zip=tmp/"candidate-0.4.3.zip"
+                    candidate_zip=tmp/"candidate-0.4.4.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -950,19 +1002,22 @@ $conf['mediarevisions']=1;
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.4.3",candidate_zip),
+                        ("deny","0.3.0","0.4.4",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.4.3",candidate_zip),
-                        ("rollback","0.4.3","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.4",candidate_zip),
+                        ("rollback","0.4.4","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.4.3",candidate_zip),
-                        ("rollback","0.4.3","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.4.4",candidate_zip),
+                        ("rollback","0.4.4","0.4.0",candidate_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1","0.4.3",candidate_zip),
-                        ("rollback","0.4.3","0.4.1",candidate_zip),
+                        ("install","0.4.1","0.4.4",candidate_zip),
+                        ("rollback","0.4.4","0.4.1",candidate_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2","0.4.3",candidate_zip),
-                        ("rollback","0.4.3","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.4.4",candidate_zip),
+                        ("rollback","0.4.4","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.4.3",compat_zip),
+                        ("install","0.4.3","0.4.4",candidate_zip),
+                        ("rollback","0.4.4","0.4.3",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -986,18 +1041,19 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3"))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3"))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3"))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4"))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4"))
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4"))
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.4.3 and rollback with existing token and picker discovery",flush=True)
-                    print("PASS actual published v0.4.1 to v0.4.3 and rollback with existing token and diagnostic discovery",flush=True)
-                    print("PASS actual published v0.4.2 to v0.4.3 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.0 to v0.4.4 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.4.4 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.4.4 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.4.4 and rollback with existing token in exact mode",flush=True)
 
 
 

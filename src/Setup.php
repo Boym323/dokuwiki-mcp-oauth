@@ -124,7 +124,7 @@ final class Setup
     }
 
     /** Change an existing managed config without replacing keys or native token. */
-    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null): ?string {
+    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null): ?string {
         self::checkEnvironment();
         $cfg=config();
         $dir=$cfg['state_dir'];
@@ -182,7 +182,17 @@ final class Setup
                         $cfg['media_write_epoch']=bin2hex(random_bytes(32));
                     }
                 }
+                if($publicHttps!==null && $publicHttps!==($cfg['media_file_public_https']??false)) {
+                    $cfg['media_file_public_https']=$publicHttps;
+                    $cfg['media_write_epoch']=bin2hex(random_bytes(32));
+                }
+                if(($cfg['media_file_public_https']??false) && empty($cfg['media_write_ids'])) {
+                    if($publicHttps===true) throw new RuntimeException('File imports require media write IDs.');
+                    $cfg['media_file_public_https']=false;
+                    $cfg['media_write_epoch']=bin2hex(random_bytes(32));
+                }
                 if(empty($cfg['media_write_ids'])) $cfg['media_file_hosts']=[];
+                if(FileImport::enabled($cfg)&&!MediaGuard::available()) throw new RuntimeException('Media request guard is not prepared.');
             } else throw new RuntimeException('Unknown setup action.');
             // Permanently revoke old binding before changing configuration. Failure is fail-closed.
             $store->revokeBinding();

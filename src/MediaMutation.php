@@ -19,7 +19,7 @@ final class MediaMutation {
     private static function denied(string $code): never {throw new MediaMutationException($code);}
     private static function binding(array $c): string {
         return hash('sha256',json_encode([$c['user'],$c['client_id'],$c['resource'],$c['media_write_ids']??[],
-            $c['media_write_epoch']??'',$c['media_file_hosts']??[],hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
+            $c['media_write_epoch']??'',$c['media_file_hosts']??[],$c['media_file_public_https']??false,hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
     }
     private static function intentPath(array $c,string $nonce): string {
         if(!preg_match('/^[a-f0-9]{64}$/D',$nonce)) self::denied('invalid_media_intent');
@@ -28,7 +28,7 @@ final class MediaMutation {
     public static function request(array $c,Upstream $upstream,string $name,array $args): array {
         if(!self::enabled($c)||!in_array($args['media']??null,$c['media_write_ids'],true)) self::denied('media_write_denied');
         if(ToolPolicy::isFileWrite($name)) {
-            if(empty($c['media_file_hosts'])) self::denied('file_import_disabled');
+            if(!FileImport::enabled($c)) self::denied('file_import_disabled');
             $bytes=FileImport::fetch($c,$args['file']);
             unset($args['file']);
             $args['sha256']=hash('sha256',$bytes);

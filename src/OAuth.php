@@ -58,6 +58,7 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
         // Preserve the v0.3.0 binding only when media policy has never been enabled.
         if(!empty($this->cfg['media_write_epoch'])) $binding[]=['media',$this->cfg['media_write_epoch'],$this->cfg['media_write_ids']??[]];
         if(!empty($this->cfg['media_file_hosts'])) $binding[]=['file_hosts',$this->cfg['media_file_hosts']];
+        if(($this->cfg['media_file_public_https']??false)===true) $binding[]=['public_https',true];
         return hash('sha256',json_encode($binding,JSON_THROW_ON_ERROR));
     }
     private function persist(string $kind, object $entity): void {

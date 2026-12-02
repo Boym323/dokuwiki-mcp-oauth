@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
 
-/** Fetch only an explicitly configured provider origin; never forward wiki credentials. */
+/** Fetch from the selected HTTPS origin policy; never forward wiki credentials. */
 final class FileImport {
     public const LIMIT=8388608;
     public static function validHost(string $host): bool {
@@ -17,9 +17,16 @@ final class FileImport {
             !str_starts_with($u['path']??'','/')) throw new MediaMutationException('file_url_denied');
         return $host;
     }
-    public static function host(string $url,array $hosts): string {
+    public static function enabled(array $c): bool {
+        return ($c['media_file_public_https']??false)===true || !empty($c['media_file_hosts']);
+    }
+    public static function hostAllowed(string $host,array $c): bool {
+        return self::validHost($host) && (($c['media_file_public_https']??false)===true ||
+            in_array($host,$c['media_file_hosts']??[],true));
+    }
+    public static function host(string $url,array $hosts,bool $publicHttps=false): string {
         $host=self::originHost($url);
-        if(!in_array($host,$hosts,true)) throw new MediaMutationException('file_url_denied');
+        if(!self::hostAllowed($host,['media_file_hosts'=>$hosts,'media_file_public_https'=>$publicHttps])) throw new MediaMutationException('file_url_denied');
         return $host;
     }
     public static function publicIPv4(string $ip): bool {
@@ -27,11 +34,18 @@ final class FileImport {
         // PHP global-range filters are version-dependent; explicitly exclude
         // multicast/reserved class D/E and other non-unicast edge ranges.
         $octets=explode('.',$ip);
-        return (int)$octets[0]>0 && (int)$octets[0]<224;
+        [$a,$b,$c]=array_map('intval',array_slice($octets,0,3));
+        if($a===0||$a>=224||$a===10||$a===127||
+            ($a===100&&$b>=64&&$b<=127)||($a===169&&$b===254)||
+            ($a===172&&$b>=16&&$b<=31)||($a===192&&$b===168)||
+            ($a===192&&$b===0&&($c===0||$c===2))||
+            ($a===192&&$b===88&&$c===99)||($a===198&&($b===18||$b===19))||
+            ($a===198&&$b===51&&$c===100)||($a===203&&$b===0&&$c===113)) return false;
+        return true;
     }
     public static function fetch(array $c,\stdClass $file): string {
         $url=$file->download_url;
-        $host=self::host($url,$c['media_file_hosts']??[]);
+        $host=self::host($url,$c['media_file_hosts']??[],($c['media_file_public_https']??false)===true);
         $ips=@gethostbynamel($host);
         if(!$ips) throw new MediaMutationException('file_dns_denied');
         foreach($ips as $ip) if(!self::publicIPv4($ip)) throw new MediaMutationException('file_dns_denied');

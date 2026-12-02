@@ -82,7 +82,7 @@ try {
         }
         if($name==='core_openMediaPicker') {
             if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment picker unavailable.']],'isError'=>true]]);
-            $ready=$mutationSupported&&!empty($c['media_file_hosts']);
+            $ready=$mutationSupported&&\DokuWikiMcpOAuth\FileImport::enabled($c);
             $result=['content'=>[['type'=>'text','text'=>'Select a non-sensitive file using the attachment picker. No transfer to the wiki occurs until you explicitly request it.']],
                 'structuredContent'=>['writeConfigured'=>$ready],'isError'=>false];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
@@ -98,7 +98,7 @@ try {
                     json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
                 }
                 $host=\DokuWikiMcpOAuth\FileImport::originHost($args['file']->download_url);
-                $value=['host'=>$host,'configured'=>in_array($host,$c['media_file_hosts'],true),'fetched'=>false];
+                $value=['host'=>$host,'configured'=>\DokuWikiMcpOAuth\FileImport::hostAllowed($host,$c),'fetched'=>false];
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
             } catch(Throwable) {
                 $result=['content'=>[['type'=>'text','text'=>'Attachment origin unavailable or invalid.']],'isError'=>true];
@@ -255,7 +255,7 @@ try {
                         'required'=>array_keys($properties),'additionalProperties'=>false]];
             }
         }
-        if($mutationSupported && !empty($c['media_file_hosts']) && in_array('plugin_mcpoauth_executeMediaIntent',
+        if($mutationSupported && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $file=(object)['type'=>'object','properties'=>(object)[
                 'download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],

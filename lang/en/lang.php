@@ -128,4 +128,8 @@ $lang['error_storage_create'] = 'Cannot create storage directory. Check PHP writ
 $lang['error_storage_inspect'] = 'Cannot inspect storage directory. Check PHP access.';
 $lang['error_storage_chmod'] = 'Cannot set storage permissions to 0700. Check PHP ownership or hosting ACL.';
 
-$lang['media_file_hosts'] = 'Approved exact HTTPS attachment hosts (one per line; empty disables imports)';
+$lang['media_file_hosts'] = 'Approved exact HTTPS hosts (one per line; empty disables imports in exact mode)';
+$lang['media_file_mode'] = 'Attachment origin mode';
+$lang['media_file_exact'] = 'Explicitly approved hosts only (default)';
+$lang['media_file_public'] = 'All public HTTPS hosts';
+$lang['media_file_warning'] = 'Public mode increases the risk of authorized client misuse. Public IPv4 validation, TLS, no redirects or proxies, OAuth, ACL and allowed media IDs still apply. Use independent network egress protection; the host list is not used in this mode.';
