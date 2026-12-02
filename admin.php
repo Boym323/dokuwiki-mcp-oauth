@@ -109,6 +109,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         require_once __DIR__.'/src/bootstrap.php';
         require_once __DIR__.'/src/OAuth.php';
         require_once __DIR__.'/src/Setup.php';
+        require_once __DIR__.'/src/Upstream.php';
     }
     private static function field(string $name): string {
         $v=$_POST[$name]??'';

@@ -985,9 +985,42 @@ $conf['mediarevisions']=1;
                 follow=status(req(admin_url),200,"wizard configured")
                 assert client_secret.encode() not in follow[2],"Secret shown again"
                 saved=(managed/"local.php").read_bytes()
+                if os.environ.get("MCP_BROWSER_TEST")=="1":
+                    from playwright.sync_api import sync_playwright
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True)
+                        page=browser.new_page(ignore_https_errors=True)
+                        page.goto(BASE+"/doku.php?do=login")
+                        page.locator('input[name="u"]').fill("fixture_admin")
+                        page.locator('input[name="p"]').fill(admin_password)
+                        page.locator('input[name="p"]').press("Enter")
+                        page.wait_for_load_state("load")
+                        page.goto(admin_url)
+                        assert page.locator("#mcpoauth-overview").is_visible()
+                        assert page.locator("#mcpoauth-tokens").is_visible()
+                        forms=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="save"]'))
+                        assert forms.count()==1
+                        assert forms.locator('button[value="rotate"],button[value="revoke"]').count()==0
+                        page.locator('input[name="callback"]').fill("https://unsaved.example.invalid/callback")
+                        revoke=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="revoke"]'))
+                        revoke.locator('button[value="revoke"]').click()
+                        assert not revoke.locator('input[name="change_confirm"]').is_checked()
+                        assert revoke.locator('input[name="change_confirm"]').evaluate("(el)=>!el.validity.valid")
+                        revoke.locator('input[name="change_confirm"]').check()
+                        revoke.locator('button[value="revoke"]').click()
+                        page.wait_for_load_state("load")
+                        assert page.locator('input[name="callback"]').input_value()==CALLBACK
+                        assert not page.locator("#mcpoauth-new-secret").count()
+                        browser.close()
+                    assert (managed/"local.php").read_bytes()==saved
+                    print("PASS Chromium separate token action, required confirmation and unsaved configuration isolation",flush=True)
                 req(admin_url,{**payload,"sectok":csrf_for(follow)})
                 assert (managed/"local.php").read_bytes()==saved,"Setup overwrote existing config"
                 print("PASS wizard does not overwrite existing configuration",flush=True)
+                rejected_rotate=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"rotate",
+                                             "sectok":csrf_for(follow)}),200,"rotation requires explicit confirmation")
+                assert b'id="mcpoauth-new-secret"' not in rejected_rotate[2]
+                assert (managed/"local.php").read_bytes()==saved
                 rotated=status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"rotate",
                                              "change_confirm":"yes","sectok":csrf_for(follow)}),200,"wizard secret rotation")
                 new=re.search(rb'id="mcpoauth-new-secret">([a-f0-9]{64})</code>',rotated[2])
