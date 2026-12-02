@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.5.1. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.5.2. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -66,3 +66,7 @@ Validate ACL, HTTPS, storage protection and PHP-FPM capacity for each deployment
 - [Reference fork (not safe to deploy unmodified)](https://github.com/NFAcz/dokuwiki-plugin-mcp)
 
 Wiki-wide write mode: enable restricted writes and enter `*` alone in the page allowlist. MCP account ACLs and deletion protection still apply. The change revokes existing OAuth tokens.
+
+### Optional ACL-only attachment destinations (from v0.5.2)
+
+Enable **Allow attachment writes according to DokuWiki ACL (no ID list required)** in the administrator form, confirm token revocation, then reauthorize. Disabled by default; exact IDs remain the fallback when unchecked. Native per-operation ACL, guard, supported canonical IDs and formats, hashes, revisions and reference checks remain mandatory. Before downgrading to 0.5.1 turn this mode off and configure exact IDs or disable imports. Check `media_write_acl_all` in access status.

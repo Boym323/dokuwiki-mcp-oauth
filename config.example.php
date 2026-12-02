@@ -14,8 +14,8 @@ return [
     'enable_writes' => false,
     // Exact canonical IDs only. Start with a dedicated staging/test page.
     'write_pages' => ['playground:mcpoauth_test'],
-    // Media writes are disabled until an exact allowlist and fresh 64-hex epoch
-    // are set via administration, and the native request guard is prepared.
+    // Media writes require explicit ACL mode or exact IDs, a fresh epoch and a prepared guard.
+    'media_write_acl_all' => false,
     'media_write_ids' => [],
     'media_write_epoch' => '',
     // Default exact host allowlist; empty disables imports unless public HTTPS is explicitly enabled.

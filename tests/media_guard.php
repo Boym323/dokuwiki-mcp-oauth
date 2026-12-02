@@ -2,6 +2,9 @@
 declare(strict_types=1);
 use DokuWikiMcpOAuth\MediaGuard;
 require __DIR__.'/../src/MediaGuard.php';
+require __DIR__.'/../src/MediaMutation.php';
+use DokuWikiMcpOAuth\MediaMutation;
+function cleanID(string $id): string {return strtolower($id);}
 $dir=sys_get_temp_dir().'/mcpoauth-guard-'.bin2hex(random_bytes(12));
 if(!mkdir($dir,0700)) throw new RuntimeException('fixture directory failed');
 define('DOKU_CONF',$dir.'/');
@@ -15,6 +18,16 @@ function guardDenied(callable $fn,string $label): void {
     guardCheck($denied,$label);
 }
 try {
+    guardCheck(!MediaMutation::destinationsConfigured([]),'empty policy stays disabled');
+    guardCheck(!MediaMutation::destinationAllowed([], 'test:sample.pdf'),'empty policy denies destination');
+    guardCheck(MediaMutation::destinationAllowed(['media_write_ids'=>['test:sample.pdf']], 'test:sample.pdf'),'exact ID stays supported');
+    guardCheck(!MediaMutation::destinationAllowed(['media_write_ids'=>['test:sample.pdf']], 'test:other.pdf'),'exact policy rejects unlisted destination');
+    guardCheck(MediaMutation::destinationAllowed(['media_write_acl_all'=>true], 'test:other.pdf'),'explicit ACL mode accepts unlisted canonical target');
+    guardCheck(!MediaMutation::destinationAllowed(['media_write_acl_all'=>true], 'test:../other.pdf'),'ACL mode rejects traversal');
+    guardCheck(!MediaMutation::destinationAllowed(['media_write_acl_all'=>true], 'test:other.php'),'ACL mode rejects unsafe extension');
+    guardCheck(!MediaMutation::destinationAllowed(['media_write_acl_all'=>'true'], 'test:other.pdf'),'nonboolean mode does not expand policy');
+    guardDenied(fn()=>MediaGuard::prepare(['media_write_acl_all'=>true]),'ACL mode blocks guard preparation');
+    guardDenied(fn()=>MediaGuard::activate(['media_write_acl_all'=>true]),'ACL mode blocks guard activation');
     guardCheck(MediaGuard::status()==='missing'&&!MediaGuard::available(),'unprepared guard is disabled');
     guardDenied(fn()=>MediaGuard::prepare(['media_write_ids'=>['test:sample.pdf']]),'preparation requires media writes disabled');
     guardCheck(!file_exists(MediaGuard::path())&&!file_exists(MediaGuard::pendingPath()),'denied preparation has no side effects');

@@ -85,7 +85,7 @@ final class MediaGuard {
         try {self::setPrivateMode($path,$f);} finally {fclose($f);}
     }
     public static function prepare(array $c): void {
-        if(!empty($c['media_write_ids'])) throw new \RuntimeException('Disable media writes before preparing guard.');
+        if(($c['media_write_acl_all']??false)===true||!empty($c['media_write_ids'])) throw new \RuntimeException('Disable media writes before preparing guard.');
         $status=self::status();
         if($status==='ready'||$status==='pending') return;
         if($status==='invalid'&&self::canRepairMarker()) {
@@ -100,7 +100,7 @@ final class MediaGuard {
         if(self::status()!=='pending') throw new \RuntimeException('Invalid media guard file.');
     }
     public static function activate(array $c): void {
-        if(!empty($c['media_write_ids'])) throw new \RuntimeException('Disable media writes before preparing guard.');
+        if(($c['media_write_acl_all']??false)===true||!empty($c['media_write_ids'])) throw new \RuntimeException('Disable media writes before preparing guard.');
         if(self::status()!=='pending') throw new \RuntimeException('Media guard preparation required.');
         // Caller is an authenticated administrator who has explicitly confirmed
         // a full drain/restart. We cannot independently prove old worker exit.

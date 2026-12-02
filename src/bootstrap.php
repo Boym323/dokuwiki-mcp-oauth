@@ -64,20 +64,21 @@ function config(): array {
         }
     }
     $c['media_write_ids']=$c['media_write_ids']??[];
+    $c['media_write_acl_all']=$c['media_write_acl_all']??false;
     $c['media_write_epoch']=$c['media_write_epoch']??'';
     if(!is_array($c['media_write_ids'])||!array_is_list($c['media_write_ids'])||count($c['media_write_ids'])>1000||
-        !is_string($c['media_write_epoch'])||
+        !is_bool($c['media_write_acl_all'])||!is_string($c['media_write_epoch'])||
         ($c['media_write_epoch']!==''&&!preg_match('/^[a-f0-9]{64}$/D',$c['media_write_epoch']))||
-        ($c['media_write_ids']&&$c['media_write_epoch']==='')) throw new \RuntimeException('Invalid media write configuration');
+        (MediaMutation::destinationsConfigured($c)&&$c['media_write_epoch']==='')) throw new \RuntimeException('Invalid media write configuration');
     foreach($c['media_write_ids'] as $id) {
         if(!is_string($id)||!MediaMutation::allowedId($id)||cleanID($id)!==$id) throw new \RuntimeException('Invalid media write ID');
     }
     $c['media_file_hosts']=$c['media_file_hosts']??[];
     $c['media_file_public_https']=$c['media_file_public_https']??false;
     if(!is_bool($c['media_file_public_https'])||
-        ($c['media_file_public_https']&&!$c['media_write_ids'])) throw new \RuntimeException('Invalid public HTTPS media policy');
+        ($c['media_file_public_https']&&!MediaMutation::destinationsConfigured($c))) throw new \RuntimeException('Invalid public HTTPS media policy');
     if(!is_array($c['media_file_hosts'])||!array_is_list($c['media_file_hosts'])||count($c['media_file_hosts'])>10||
-        ($c['media_file_hosts']&&!$c['media_write_ids'])) throw new \RuntimeException('Invalid media file host policy');
+        ($c['media_file_hosts']&&!MediaMutation::destinationsConfigured($c))) throw new \RuntimeException('Invalid media file host policy');
     foreach($c['media_file_hosts'] as $host) if(!is_string($host)||!FileImport::validHost($host))
         throw new \RuntimeException('Invalid media file host');
     if($portable) Storage::verify($dir,substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')));
@@ -104,7 +105,7 @@ function supportedScopes(array $c): array {
     $scopes=['wiki:read'];
     if($c['enable_writes']) $scopes[]='wiki:write';
     $scopes[]='wiki:media:read';
-    if(!empty($c['media_write_ids'])) $scopes[]='wiki:media:write';
+    if(MediaMutation::destinationsConfigured($c)) $scopes[]='wiki:media:write';
     return $scopes;
 }
 function metadata(array $c): array {

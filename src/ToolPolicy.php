@@ -17,7 +17,7 @@ final class ToolPolicy
     ];
     // Picker fallback keeps URL resolution inside a user-authorized ChatGPT component.
     public const PICKER_URI='ui://mcpoauth/media-picker.html';
-    // Media writes are controlled by an independent scope and exact allowlist.
+    // Media writes are controlled by an independent scope and explicit destination policy.
     private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia'];
     // The provider file ID is opaque metadata. It is not used for URL
     // resolution, authorization, destination paths, or native media intents.

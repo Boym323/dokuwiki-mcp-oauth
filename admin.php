@@ -178,7 +178,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 $fileHosts=array_values(array_filter(array_map('trim',$fileHosts),fn($p)=>$p!==''));
                 $mode=self::field('media_file_mode');
                 if(!in_array($mode,['','exact','public'],true)) throw new RuntimeException('Invalid attachment origin mode.');
-                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds,$fileHosts,$mode==='public');
+                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds,$fileHosts,$mode==='public',self::field('media_write_acl_all')==='yes');
                 $this->message=$this->t('completed');
             } else throw new RuntimeException('Unknown action.');
             $this->success=true;
@@ -333,6 +333,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->input('callback',$this->t('callback'),$c['redirect_uri'],'url');
         echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
         echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
+        echo '<p><label><input type="checkbox" name="media_write_acl_all" value="yes"'.(($c['media_write_acl_all']??false)===true?' checked':'').'> '.$this->e('media_acl_all').'</label></p><p>'.$this->e('media_acl_all_help').'</p>';
         echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="8" cols="72">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';
         // Admin-only, read-only overview of the currently saved exact IDs.
         // Never expand namespaces into write permission.
