@@ -10,6 +10,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v0.4.8 – 2026-12-02
 
+### Kompatibilita discovery se staršími OAuth tokeny
+- v0.4.7 vyžadovala wiki:media:read i pro seznam a načtení statické HTML šablony pickeru, přestože ji deklarovala již při discovery. To může zablokovat obnovení aplikace před získáním nového scope. v0.4.8 umožňuje ověřenému tokenu wiki:read načíst pouze tuto pevnou statickou šablonu a seznam; neobsahuje wiki data, tajemství ani individuální konfiguraci. Čtení a zápis příloh, spuštění pickeru a jeho RPC nadále vyžadují původní příslušné scopes. Libovolné URI zůstává odmítnuté; při vypnutém binárním režimu je seznam prázdný.
+- Test celého initialize/tools/list/resources/list/resources/read s base-only tokenem a skutečným starým tokenem po migraci, samostatné odmítnutí čtení a zápisu dat bez scope. Příčina konkrétní chyby klienta při refresh zatím není potvrzena jeho logy.
+
 ### Přímé ověření a instalace konkrétního vydání
 - Automatická kontrola kromě seznamu vydání prověří nejvýše jeden následující patch tag od vyšší z nainstalované a nalezené verze. Řeší pozorovaný nesoulad seznamu a detailu GitHub API; neprohledává neomezené rozsahy tagů. Přímá kontrola konkrétní vyšší verze v administraci seznam úplně obchází.
 - Instalace znovu ověřuje přesný tag a potvrzená metadata (verze, název, velikost, digest a příznak preview), nikoli nejvyšší verzi ze seznamu. Zachována výslovná autorizace správce, CSRF, zámky, limity, TLS, kontrola ZIP a SHA-256, transakční záloha a rollback. Žádné libovolné URL ani downgrade přes instalaci.

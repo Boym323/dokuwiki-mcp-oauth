@@ -10,6 +10,10 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v0.4.8 – 2026-12-02
 
+### Discovery compatibility with legacy OAuth tokens
+- v0.4.7 required wiki:media:read for listing and reading the static picker HTML template even though discovery already advertised it. This can prevent app refresh before the new scope is granted. v0.4.8 allows a verified wiki:read token to list/read only this fixed static template; it contains no wiki data, secrets or per-user configuration. Media reads/writes, opening the picker and its RPCs retain their original scope requirements. Arbitrary URIs remain denied; when binary support is disabled the resource list is empty.
+- Tests cover initialize/tools/list/resources/list/resources/read with base-only and real migrated legacy tokens, plus denial of media data reads and writes without the required grant. The specific client refresh failure is not yet confirmed by client logs.
+
 ### Direct release-tag lookup and installation
 - Automatic discovery checks the release list plus at most one next patch tag based on the higher of the installed and listed versions. Handles the observed GitHub list/detail inconsistency without unbounded tag probing. Explicit newer-version lookup in the admin UI bypasses the list entirely.
 - Installation revalidates the exact tag and confirmed metadata (version, name, size, digest and preview flag), rather than requiring it to remain highest in the list. Explicit administrator consent, CSRF, locks, limits, TLS, ZIP/SHA-256 verification, transactional backup and rollback remain. No arbitrary URLs or install-based downgrades.

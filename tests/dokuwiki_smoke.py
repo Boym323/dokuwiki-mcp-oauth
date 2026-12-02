@@ -509,9 +509,23 @@ $conf['mediarevisions']=1;
                 assert result(tool("core_getPage",{"page":"nodered"},lt))
                 ld=tool("core_getMedia",{"media":"mediaopen:sample.txt"},lt)
                 assert ld["result"]["isError"] and "wiki:media:read" in ld["result"]["_meta"]["mcp/www_authenticate"][0]
-                assert "error" in js(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},lt))
-                assert {"core_getMedia","core_uploadMediaFile"}<={d["name"] for d in js(rpc(MCP,"tools/list",token=lt))["result"]["tools"]}
-                print("PASS base-only legacy-equivalent grant cannot read media or picker resource",flush=True)
+                # Discovery must complete even before the separate media grant.
+                # This resource is a fixed UI bundle, never wiki data.
+                boot=js(status(rpc(MCP,"initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"base-only-discovery","version":"1"}},lt),200,"base-only initialize"))
+                assert "resources" in boot["result"]["capabilities"]
+                status(rpc(MCP,"notifications/initialized",token=lt,id=None),202,"base-only initialized")
+                assert {"core_getMedia","core_uploadMediaFile","core_getAccessStatus"}<={d["name"] for d in js(status(rpc(MCP,"tools/list",token=lt),200,"base-only tools discovery"))["result"]["tools"]}
+                br=js(status(rpc(MCP,"resources/list",token=lt),200,"base-only resource discovery"))["result"]["resources"]
+                assert [r["uri"] for r in br]==["ui://mcpoauth/media-picker.html"]
+                template=js(status(rpc(MCP,"resources/read",{"uri":br[0]["uri"]},lt),200,"base-only static UI discovery"))["result"]["contents"][0]
+                assert template["text"]==(ROOT/"src/media-picker.html").read_text()
+                assert "error" in js(rpc(MCP,"resources/read",{"uri":"file:///etc/passwd"},lt))
+                blocked_picker=tool("core_openMediaPicker",token=lt)
+                assert blocked_picker["result"]["isError"] and "wiki:media:read" in blocked_picker["result"]["_meta"]["mcp/www_authenticate"][0]
+                blocked_write=tool("core_uploadMediaFile",{"media":"mediawrite:sample.png","file":{"file_id":"fixture","download_url":"https://files.example.com/signed"}},lt)
+                assert blocked_write["result"]["isError"] and "wiki:media:write" in blocked_write["result"]["_meta"]["mcp/www_authenticate"][0]
+                assert not (wiki/"data/media/mediawrite/sample.png").exists()
+                print("PASS base-only discovery of static template without any media data read or write grant",flush=True)
                 mv=secrets.token_urlsafe(64)
                 mq={**q,"scope":"wiki:read wiki:media:read wiki:media:write","state":secrets.token_hex(24),
                     "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(mv.encode()).digest()).decode().rstrip("=")}
@@ -929,6 +943,7 @@ $conf['mediarevisions']=1;
                 switch_locale("en", debug=True)
                 debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
                 assert not ({"core_getMedia","core_probeMediaFile","core_openMediaPicker","core_pickerProbeMediaFile","core_inspectMediaFile"} & {t["name"] for t in debug_tools})
+                assert js(status(rpc(MCP,"resources/list",token=token),200,"debug mode empty resource discovery"))["result"]["resources"]==[]
                 assert "error" in js(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},token))
                 rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
@@ -1150,6 +1165,11 @@ $conf['mediarevisions']=1;
                             assert "After migration" in result(tool("core_getPage",{"page":ppage},legacy_token))
                             legacy_denied=tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token)
                             assert legacy_denied["result"]["isError"] and "wiki:media:read" in legacy_denied["result"]["_meta"]["mcp/www_authenticate"][0]
+                            if expected=="0.4.8":
+                                lr=js(status(rpc(MCP,"resources/list",token=legacy_token),200,"legacy token resource discovery after upgrade"))["result"]["resources"]
+                                assert [r["uri"] for r in lr]==["ui://mcpoauth/media-picker.html"]
+                                lc=js(status(rpc(MCP,"resources/read",{"uri":lr[0]["uri"]},legacy_token),200,"legacy token static template after upgrade"))["result"]["contents"][0]
+                                assert lc["text"]==(ROOT/"src/media-picker.html").read_text()
                             print("PASS real v0.4.6 access token survives upgrade without implicit media-read escalation",flush=True)
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
