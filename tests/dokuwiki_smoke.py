@@ -230,7 +230,7 @@ $conf['mediarevisions']=1;
                     if origin is not None:headers["Origin"]=origin
                     if token:headers["Authorization"]="Bearer "+token
                     if isinstance(data,dict):
-                        data=urllib.parse.urlencode(data).encode()
+                        data=urllib.parse.urlencode(data,doseq=True).encode()
                         headers["Content-Type"]="application/x-www-form-urlencoded"
                     elif isinstance(data,bytes):headers["Content-Type"]="application/json"
                     request=urllib.request.Request(url,data,headers)
