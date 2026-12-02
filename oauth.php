@@ -172,6 +172,9 @@ try {
             $access.=$c['write_pages']===['*']?($cs?' a zápis do celé wiki podle ACL (bez mazání)':' and wiki-wide writes subject to ACL (no deletion)'):
                 ($cs?' a zápis do povolených stránek podle ACL (bez mazání)':' and writes to allowed pages subject to ACL (no deletion)');
         }
+        if(in_array('wiki:media:read',$scopes,true)) {
+            $access.=$cs?' a čtení, vyhledávání a stahování příloh podle ACL':' and reading, searching and downloading attachments subject to ACL';
+        }
         if(in_array('wiki:media:write',$scopes,true)) {
             $access.=$cs?' a nahrávání, náhrady, obnovu a mazání výslovně povolených příloh podle ACL':' and upload, replace, restore and delete explicitly allowed attachments subject to ACL';
             if($c['media_file_public_https']) $access.=$cs?' včetně importu z libovolného veřejného HTTPS hostitele':' including imports from any public HTTPS host';

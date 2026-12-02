@@ -103,6 +103,7 @@ function checkRequestOrigin(array $c,bool $browserConsent=false): void {
 function supportedScopes(array $c): array {
     $scopes=['wiki:read'];
     if($c['enable_writes']) $scopes[]='wiki:write';
+    $scopes[]='wiki:media:read';
     if(!empty($c['media_write_ids'])) $scopes[]='wiki:media:write';
     return $scopes;
 }
@@ -119,4 +120,9 @@ function protectedMetadata(array $c): array {
 }
 function challenge(array $c): array {
     return ['WWW-Authenticate'=>'Bearer resource_metadata="'.$c['issuer'].'/oauth.php?action=resource-metadata"'];
+}
+/** Reauthorization hint only; never grant a scope not explicitly consented. */
+function scopeChallenge(array $c,array $scopes): string {
+    $scopes=array_values(array_intersect(supportedScopes($c),$scopes));
+    return challenge($c)['WWW-Authenticate'].', error="insufficient_scope", error_description="Additional authorization required", scope="'.implode(' ',$scopes).'"';
 }
