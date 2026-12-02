@@ -43,7 +43,9 @@ final class FileShape {
             $r['unknown_fields_present']=array_diff_key($fields,array_fill_keys(self::FIELDS,true))!==[];
             $r['unexpected_for_strict_descriptor']=array_diff_key($fields,array_fill_keys(['download_url','file_id','mime_type','file_name'],true))!==[];
             $id=$fields['file_id']??null;$url=$fields['download_url']??null;
-            $r['file_id_valid']=is_string($id)&&preg_match('/^[a-zA-Z0-9_-]{1,256}$/D',$id)===1;
+            $r['file_id_legacy_format']=is_string($id)&&preg_match('/^[a-zA-Z0-9_-]{1,256}$/D',$id)===1;
+            $r['file_id_valid']=ToolPolicy::validProviderFileId($id);
+            $r['file_id_empty']=is_string($id)&&$id==='';
             $r['download_url_string_within_limit']=is_string($url)&&strlen($url)<=8192;
             $r['download_url_https_prefix']=is_string($url)&&str_starts_with($url,'https://');
             foreach(['mime_type','file_name'] as $key) {
@@ -59,6 +61,6 @@ final class FileShape {
         return $r;
     }
     public static function inspect(mixed $value): array {
-        return ['diagnostic_version'=>1,'fetched'=>false,'shape'=>self::shape($value)];
+        return ['diagnostic_version'=>2,'fetched'=>false,'shape'=>self::shape($value)];
     }
 }

@@ -19,6 +19,11 @@ final class ToolPolicy
     public const PICKER_URI='ui://mcpoauth/media-picker.html';
     // Media writes are controlled by an independent scope and exact allowlist.
     private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile'];
+    // The provider file ID is opaque metadata. It is not used for URL
+    // resolution, authorization, destination paths, or native media intents.
+    public static function validProviderFileId(mixed $id): bool {
+        return is_string($id)&&strlen($id)<=8192;
+    }
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -129,7 +134,7 @@ final class ToolPolicy
             $f=$arguments->file??null;
             if(!$f instanceof stdClass||array_diff(array_keys(get_object_vars($f)),['download_url','file_id','mime_type','file_name'])||
                 !is_string($f->download_url??null)||strlen($f->download_url)>8192||
-                !is_string($f->file_id??null)||!preg_match('/^[a-zA-Z0-9_-]{1,256}$/D',$f->file_id))
+                !self::validProviderFileId($f->file_id??null))
                 throw new DomainException('Invalid file input');
             foreach(['mime_type','file_name'] as $k) if(isset($f->$k)&&(!is_string($f->$k)||strlen($f->$k)>512))
                 throw new DomainException('Invalid file metadata');
