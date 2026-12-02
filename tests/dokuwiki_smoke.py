@@ -865,6 +865,37 @@ $conf['mediarevisions']=1;
                     assert ast["media_write_acl_all"] and ast["media_write_authorized"] and ast["file_upload_authorized"]
                     anames={t["name"] for t in js(status(rpc(MCP,"tools/list",token=at),200,"ACL-only discovery"))["result"]["tools"]}
                     assert {"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles","core_pickerUploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=anames
+                    # Native MIME configuration is independent of the catalog.
+                    assert "rsc" in ast["media_format_catalog"]
+                    native_mime=wiki/"conf/mime.local.conf"
+                    saved_mime=native_mime.read_bytes() if native_mime.exists() else None
+                    rejected(tool("core_uploadMedia",upload_args("mediawrite:missing-mime.rsc",b"/system identity print\n"),at),"unconfigured technical MIME denied")
+                    native_mime.write_bytes((saved_mime or b"")+b"\n"+(ROOT/"docs/mime.technical.conf").read_bytes())
+                    try:
+                        import gzip,io,zipfile
+                        package=io.BytesIO()
+                        with zipfile.ZipFile(package,"w") as z:
+                            z.writestr("[Content_Types].xml",'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+                            z.writestr("word/document.xml","<document/>")
+                        tests={"router.rsc":b"/system identity print\n","compose.yaml":b"services: {}\n",
+                               "settings.xml":b"<root/>","archive.tar.gz":gzip.compress(b"synthetic archive fixture"),
+                               "model.step":b"ISO-10303-21;\nEND-ISO-10303-21;",
+                               "report.docx":package.getvalue()}
+                        fmt=result(tool("core_getAccessStatus",token=at))
+                        assert {"rsc","yaml","xml","gz","step","docx"}<=set(fmt["media_formats_native_ready"])
+                        for name,data in tests.items():
+                            target="mediawrite:"+name
+                            written=result(tool("core_uploadMedia",upload_args(target,data),at))
+                            digest=result(tool("core_getMediaDigest",{"media":target},at))
+                            assert written["sha256"]==digest["sha256"]==hashlib.sha256(data).hexdigest()
+                            assert (wiki/"data/media/mediawrite"/name).read_bytes()==data
+                            print("PASS actual native technical format",name,flush=True)
+                        rejected(tool("core_uploadMedia",upload_args("mediawrite:bad.xml",b"<!DOCTYPE x><x/>"),at),"native XML DTD denied")
+                        rejected(tool("core_uploadMedia",upload_args("mediawrite:bad.docx",b"not office"),at),"native false Office denied")
+                        rejected(tool("core_uploadMedia",upload_args("secret:router.rsc",b"/system identity print\n"),at),"technical ACL remains enforced")
+                    finally:
+                        if saved_mime is None: native_mime.unlink()
+                        else: native_mime.write_bytes(saved_mime)
                     aid="mediawrite:acl-only-regression.png"
                     anew=result(tool("core_uploadMedia",upload_args(aid,first),at))
                     assert anew["sha256"]==hashlib.sha256(first).hexdigest()
