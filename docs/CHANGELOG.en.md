@@ -8,6 +8,10 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+### Attachment usability – first iteration
+- core_uploadMediaFiles: 1–3 ChatGPT files paired with explicit media_ids by array order, max 8 MiB each, preflight all exact destination IDs and origins. Each transfer uses existing native intent, ACL and guard; never overwrites. Non-atomic batch, stops on first unconfirmed item, retains confirmed files, skips remaining items. Re-read before retrying.
+- core_appendMediaLinks: append 1–3 existing readable media links to an existing page, wiki:read + wiki:write + wiki:media:read, native ACL and expected revision/MD5, generated links only, no arbitrary wiki text. Does not change media ACL; page readers may see filenames. Media checks and page write are not atomic. New tests prepared; CI and live ChatGPT array fileParams not yet verified. Higher limits, export to ChatGPT and destination management remain future tasks.
+
 ## v0.5.0 – 2026-12-02
 
 ### CI/CD resilience

@@ -14,7 +14,24 @@ $call = static fn(string $name, array $args = []) => (object)[
     'params' => (object)['name' => $name, 'arguments' => (object)$args],
 ];
 $method = static fn(string $name) => (object)['jsonrpc' => '2.0', 'method' => $name];
+$file=(object)['download_url'=>'https://example.com/file','file_id'=>'file_fixture'];
+$batch=['media_ids'=>['ppstudio:a.pdf','ppstudio:b.pdf'],'files'=>[$file,$file]];
+$links=['page'=>'ppstudio:test','media_ids'=>['ppstudio:a.pdf','ppstudio:b.pdf'],'expected_revision'=>123,'expected_hash'=>str_repeat('a',32)];
+$linkScopes=['wiki:read','wiki:write','wiki:media:read'];
 $cases = [
+    ['batch upload valid',$call('core_uploadMediaFiles',$batch),$mediaWrite,true],
+    ['batch denied without media write',$call('core_uploadMediaFiles',$batch),$read,false],
+    ['batch mismatched counts',$call('core_uploadMediaFiles',array_replace($batch,['files'=>[$file]])),$mediaWrite,false],
+    ['batch duplicate target',$call('core_uploadMediaFiles',array_replace($batch,['media_ids'=>['ppstudio:a.pdf','ppstudio:a.pdf']])),$mediaWrite,false],
+    ['batch invalid descriptor',$call('core_uploadMediaFiles',array_replace($batch,['files'=>[$file,'file_fixture']])),$mediaWrite,false],
+    ['batch traversal',$call('core_uploadMediaFiles',array_replace($batch,['media_ids'=>['ppstudio:a.pdf','../b.pdf']])),$mediaWrite,false],
+    ['batch oversized',$call('core_uploadMediaFiles',['media_ids'=>['a:a.pdf','a:b.pdf','a:c.pdf','a:d.pdf'],'files'=>[$file,$file,$file,$file]]),$mediaWrite,false],
+    ['link append valid',$call('core_appendMediaLinks',$links),$linkScopes,true],
+    ['link append requires media read',$call('core_appendMediaLinks',$links),$write,false],
+    ['link append requires page write',$call('core_appendMediaLinks',$links),$read,false],
+    ['link append requires existing page',$call('core_appendMediaLinks',array_replace($links,['expected_revision'=>0,'expected_hash'=>''])),$linkScopes,false],
+    ['link append rejects markup injection',$call('core_appendMediaLinks',array_replace($links,['media_ids'=>['ppstudio:a.pdf}}']])), $linkScopes,false],
+    ['link append rejects free text',$call('core_appendMediaLinks',$links+['text'=>'injected']),$linkScopes,false],
     ['read', $call('core_getPage', ['page' => 'nodered']), $read, true],
     ['list', $method('tools/list'), $read, true],
     ['no scope', $method('tools/list'), [], false],
@@ -158,8 +175,13 @@ foreach(range(0,15) as $mask) {
     $all=['wiki:read','wiki:write','wiki:media:read','wiki:media:write'];$scopes=[];
     foreach($all as $i=>$scope) if($mask&(1<<$i)) $scopes[]=$scope;
     $allowed=ToolPolicy::allowedTools($scopes);
-    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1] as $name=>$bits) {
+    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_appendMediaLinks'=>7] as $name=>$bits) {
         if(in_array($name,$allowed,true)!==(($mask&$bits)===$bits)) throw new RuntimeException('Scope matrix failed');
     }
 }
 echo "PASS all 16 combinations of four OAuth scopes\n";
+
+foreach(['core_uploadMediaFiles'=>$batch,'core_appendMediaLinks'=>$links] as $name=>$args) {
+    try {ToolPolicy::assertAllowed($call($name,$args),['wiki:read','wiki:write','wiki:media:read','wiki:media:write'],true);throw new RuntimeException('Composite native intent accepted');}
+    catch(DomainException) {echo 'PASS: composite private intent denied '.$name.PHP_EOL;}
+}

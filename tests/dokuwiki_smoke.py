@@ -200,7 +200,7 @@ $conf['mediarevisions']=1;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediawrite:batch-a.png','mediawrite:batch-b.png','mediawrite:batch-c.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -614,6 +614,27 @@ $conf['mediarevisions']=1;
                 rejected(tool("core_getMediaDownloadLink",{"media":"secret:hidden.txt"},mt),"media link ACL")
                 print("PASS file input descriptor, blocked external URL, large digest and ACL-aware browser link",flush=True)
                 if attachment is not None:
+                    batch_ids=["mediawrite:batch-a.png","mediawrite:batch-b.png"]
+                    def batch_file(path):
+                        return {"file_id":"fixture","download_url":"https://files.example.com"+path}
+                    batch_args={"media_ids":batch_ids,"files":[batch_file("/large.png"),batch_file("/replacement.png")]}
+                    batch_desc=next(t for t in mtools if t["name"]=="core_uploadMediaFiles")
+                    assert batch_desc["_meta"]["openai/fileParams"]==["files"]
+                    assert set(batch_desc["inputSchema"]["properties"]["files"]["items"]["required"])=={"download_url","file_id"}
+                    rejected(tool("core_uploadMediaFiles",batch_args,token),"batch requires media write")
+                    rejected(tool("core_uploadMediaFiles",{**batch_args,"media_ids":[batch_ids[0],"mediawrite:unlisted.png"]},mt),"batch preflight rejects unlisted destination")
+                    assert not (wiki/"data/media/mediawrite/batch-a.png").exists()
+                    batch_result=result(tool("core_uploadMediaFiles",batch_args,mt))
+                    assert batch_result["complete"] and [x["status"] for x in batch_result["items"]]==["confirmed","confirmed"]
+                    assert (wiki/"data/media/mediawrite/batch-a.png").read_bytes()==attachment.first
+                    assert (wiki/"data/media/mediawrite/batch-b.png").read_bytes()==attachment.second
+                    partial_args={"media_ids":[batch_ids[0],"mediawrite:batch-c.png"],"files":[batch_file("/large.png"),batch_file("/large.png")]}
+                    partial=tool("core_uploadMediaFiles",partial_args,mt)
+                    assert partial["result"]["isError"]
+                    partial_data=json.loads(partial["result"]["content"][0]["text"])
+                    assert [x["status"] for x in partial_data["items"]]==["unconfirmed","not_attempted"]
+                    assert not (wiki/"data/media/mediawrite/batch-c.png").exists()
+                    print("PASS non-atomic batch upload, preflight, ACL scope and stop-on-error",flush=True)
                     lid="mediawrite:large_import.png"
                     lf=wiki/"data/media/mediawrite/large_import.png"
                     def from_file(path,host="files.example.com"):
@@ -707,6 +728,16 @@ $conf['mediarevisions']=1;
                 result(tool("core_appendPage",change,token));print("PASS update with revision",flush=True)
                 assert "Second version" in result(tool("core_getPage",{"page":page},token))
                 rejected(tool("core_appendPage",change,token),"stale revision rejected")
+                linkinfo=result(tool("core_getPageInfo",{"page":page},token))
+                linkargs={"page":page,"media_ids":["mediaopen:sample.txt","mediaopen:large.txt"],"expected_revision":linkinfo["revision"],"expected_hash":linkinfo["hash"]}
+                rejected(tool("core_appendMediaLinks",linkargs,mt),"link append requires page scope")
+                rejected(tool("core_appendMediaLinks",{**linkargs,"media_ids":["mediaopen:sample.txt","secret:hidden.txt"]},token),"link append denies inaccessible media")
+                assert result(tool("core_getPageInfo",{"page":page},token))["hash"]==linkinfo["hash"]
+                result(tool("core_appendMediaLinks",linkargs,token))
+                linked=result(tool("core_getPage",{"page":page},token))
+                assert "{{:mediaopen:sample.txt?linkonly|sample.txt}}" in linked and "{{:mediaopen:large.txt?linkonly|large.txt}}" in linked
+                rejected(tool("core_appendMediaLinks",linkargs,token),"link append rejects stale revision")
+                print("PASS attachment links with dual scope, ACL and page revision",flush=True)
                 rejected(tool("core_savePage",{**args,"text":"\n "},token),"blank write rejected")
                 rejected(tool("core_savePage",{**args,"page":"start"},token),"unlisted page denied")
                 rejected(tool("plugin_acl_addAcl",{},token),"admin tool blocked")

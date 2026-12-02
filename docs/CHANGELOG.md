@@ -8,6 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+### Komfort práce s přílohami – první iterace
+- core_uploadMediaFiles: 1–3 soubory z ChatGPT, dvojice podle pořadí seznamů files/media_ids, jednotlivě nejvýše 8 MiB, předběžná kontrola všech přesných cílových ID a originů. Každý přenos používá stávající nativní intent, ACL a guard; nikdy nepřepisuje. Neatomická dávka, zastavení po prvním nepotvrzeném výsledku, potvrzené soubory ponechány, další nepokuseny. Před opakováním znovu načíst stav.
+- core_appendMediaLinks: 1–3 odkazy na existující čitelné přílohy do existující stránky, wiki:read + wiki:write + wiki:media:read, nativní ACL a očekávaná revize/MD5, pouze generované odkazy bez libovolného wiki textu. Nemění ACL příloh; názvy mohou být viditelné čtenářům stránky. Ověření souborů a zápis stránky nejsou atomické. Nové testy připraveny, CI ani živé ChatGPT fileParams pole zatím neověřeny. Vyšší limit, export do ChatGPT a správa cílů zůstávají dalšími úkoly.
+
 ## v0.5.0 – 2026-12-02
 
 ### Odolnost CI/CD

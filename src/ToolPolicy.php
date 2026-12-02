@@ -33,7 +33,9 @@ final class ToolPolicy
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
     private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];
-    public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true);}
+    public static function isBatchUpload(string $name): bool {return $name==='core_uploadMediaFiles';}
+    public static function isMediaLink(string $name): bool {return $name==='core_appendMediaLinks';}
+    public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true)||self::isBatchUpload($name);}
     public static function isFileWrite(string $name): bool {return in_array($name,['core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'],true);}
     public static function mediaWriteTools(): array {return self::MEDIA_WRITE;}
     private const ARGUMENTS = [
@@ -55,6 +57,8 @@ final class ToolPolicy
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
         'core_uploadMedia'=>['media','base64','sha256'],
         'core_uploadMediaFile'=>['media','file'],
+        'core_uploadMediaFiles'=>['media_ids','files'],
+        'core_appendMediaLinks'=>['page','media_ids','expected_revision','expected_hash'],
         'core_replaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_replaceMedia'=>['media','base64','sha256','expected_revision','expected_sha256'],
         'core_deleteMedia'=>['media','expected_revision','expected_sha256'],
@@ -73,12 +77,14 @@ final class ToolPolicy
         $tools=self::READ;
         if(in_array('wiki:media:read',$scopes,true)) $tools=array_merge($tools,self::MEDIA_READ);
         if(in_array('wiki:write',$scopes,true)) $tools=array_merge($tools,self::WRITE);
-        if(in_array('wiki:media:write',$scopes,true)) $tools=array_merge($tools,self::MEDIA_WRITE);
+        if(in_array('wiki:media:write',$scopes,true)) $tools=array_merge($tools,self::MEDIA_WRITE,['core_uploadMediaFiles']);
+        if(in_array('wiki:write',$scopes,true)&&in_array('wiki:media:read',$scopes,true)) $tools[]='core_appendMediaLinks';
         return $tools;
     }
 
     /** Scopes advertised for a configured tool, not a grant. */
     public static function requiredScopes(string $name): array {
+        if(self::isMediaLink($name)) return ['wiki:read','wiki:write','wiki:media:read'];
         if(self::isMediaWrite($name)) return ['wiki:read','wiki:media:write'];
         if(self::isMediaRead($name)) return ['wiki:read','wiki:media:read'];
         if(in_array($name,self::WRITE,true)) return ['wiki:read','wiki:write'];
@@ -125,6 +131,25 @@ final class ToolPolicy
         }
         if (array_diff(array_keys(get_object_vars($arguments)),self::ARGUMENTS[$name])) {
             throw new DomainException('Unexpected tool argument');
+        }
+        // Composite tools are proxy-only, never native one-time intents.
+        if(self::isBatchUpload($name)||self::isMediaLink($name)) {
+            if($privateIntent) throw new DomainException('Composite intent denied');
+            $ids=$arguments->media_ids??null;
+            if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>3) throw new DomainException('Invalid media batch');
+            foreach($ids as $id) {
+                if(!is_string($id)||strlen($id)>255||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) throw new DomainException('Invalid media ID');
+            }
+            if(count(array_unique($ids))!==count($ids)) throw new DomainException('Duplicate media ID');
+            if(self::isBatchUpload($name)) {
+                $files=$arguments->files??null;
+                if(!is_array($files)||!array_is_list($files)||count($files)!==count($ids)) throw new DomainException('Invalid file batch');
+                foreach($ids as $i=>$id) self::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call','params'=>(object)['name'=>'core_uploadMediaFile','arguments'=>(object)['media'=>$id,'file'=>$files[$i]]]],$scopes);
+            } else {
+                $page=$arguments->page??null;
+                if(!is_string($page)||strlen($page)>255||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*$/D',$page)||!is_int($arguments->expected_revision??null)||$arguments->expected_revision<1||!is_string($arguments->expected_hash??null)||!preg_match('/^[a-f0-9]{32}$/D',$arguments->expected_hash)) throw new DomainException('Invalid page link precondition');
+            }
+            return;
         }
         // Deliberately separate, read-only shape inspection. Never forward its
         // arbitrary JSON value to another API or a file/network operation.
