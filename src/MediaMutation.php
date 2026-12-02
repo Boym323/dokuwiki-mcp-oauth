@@ -22,6 +22,10 @@ final class MediaMutation {
     public static function largeFormat(string $id): bool {
         return in_array(pathinfo($id,PATHINFO_EXTENSION),['png','jpg','jpeg','gif','webp','pdf','zip'],true);
     }
+    // Size of canonical Base64 before decoding; exact boundary, including padding.
+    public static function decodedSize(string $encoded): int {
+        return intdiv(strlen($encoded),4)*3-(str_ends_with($encoded,'==')?2:(str_ends_with($encoded,'=')?1:0));
+    }
     public static function transferLimit(string $id): int {
         return self::largeFormat($id)&&self::largeMemoryAvailable()?self::LIMIT:self::LEGACY_LIMIT;
     }
@@ -82,7 +86,8 @@ final class MediaMutation {
         $path=self::intentPath($c,$nonce);
         if(!is_file($path)||is_link($path)||(fileperms($path)&0077)!==0) self::denied('invalid_media_intent');
         clearstatcache(true,$path);
-        $intentLimit=self::largeMemoryAvailable()?self::INTENT_LIMIT:self::LEGACY_INTENT_LIMIT;
+        $largeAllowed=self::largeMemoryAvailable();
+        $intentLimit=$largeAllowed?self::INTENT_LIMIT:self::LEGACY_INTENT_LIMIT;
         $intentSize=@filesize($path);
         if(!is_int($intentSize)||$intentSize<1||$intentSize>=$intentLimit) self::denied('invalid_media_intent');
         $raw=@file_get_contents($path,false,null,0,$intentLimit);
@@ -96,6 +101,7 @@ final class MediaMutation {
         ToolPolicy::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
             'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true);
         if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
+        if(isset($args['base64'])&&self::decodedSize($args['base64'])>self::LEGACY_LIMIT&&(!$largeAllowed||!self::largeFormat($args['media']))) self::denied('media_too_large_or_invalid');
         if(!in_array($args['media'],$c['media_write_ids'],true)) self::denied('media_write_denied');
         try {MediaGuard::upgrade();}
         catch(\Throwable) {self::denied('media_guard_busy');}

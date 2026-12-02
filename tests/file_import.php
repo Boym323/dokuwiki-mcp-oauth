@@ -61,3 +61,15 @@ if(MediaMutation::largeMemoryBudget(-1,0)||MediaMutation::largeMemoryBudget(128*
     MediaMutation::transferLimit('wiki:test.json')!==8388608||
     FileImport::LIMIT!==12582912) throw new RuntimeException('Extended file memory policy mismatch');
 echo "PASS conservative extended file memory budget and format gate\n";
+
+foreach([8388607,8388608,8388609,12582912] as $n) {
+    $b=base64_encode(str_repeat('x',$n));
+    if(MediaMutation::decodedSize($b)!==$n) throw new RuntimeException('Decoded size boundary mismatch');
+    unset($b);
+}
+$oldLimit=ini_get('memory_limit');
+try {
+    ini_set('memory_limit','128M');
+    if(MediaMutation::transferLimit('wiki:test.pdf')!==8388608) throw new RuntimeException('Low memory fallback mismatch');
+} finally {ini_set('memory_limit',$oldLimit);}
+echo "PASS exact Base64 decoded length boundary and low-memory import fallback\n";
