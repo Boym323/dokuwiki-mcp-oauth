@@ -61,7 +61,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v030:
+  release-v031:
     # Publish only the validated stable release, never from a PR or fork.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
@@ -69,7 +69,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.3.0
+      group: mcpoauth-v0.3.1
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -83,11 +83,11 @@ jobs:
         run: |
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.3.0"
-          if gh release view v0.3.0 >/dev/null 2>&1; then
-            echo "v0.3.0 already exists; refusing to replace published assets."
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.3.1"
+          if gh release view v0.3.1 >/dev/null 2>&1; then
+            echo "v0.3.1 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.3.0.zip
-          sha256sum mcpoauth-v0.3.0.zip > mcpoauth-v0.3.0.zip.sha256
-          gh release create v0.3.0 mcpoauth-v0.3.0.zip mcpoauth-v0.3.0.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.3.0 — First stable release" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.3.1.zip
+          sha256sum mcpoauth-v0.3.1.zip > mcpoauth-v0.3.1.zip.sha256
+          gh release create v0.3.1 mcpoauth-v0.3.1.zip mcpoauth-v0.3.1.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.3.1 — Updater migration bridge" --notes-file release-notes.md
