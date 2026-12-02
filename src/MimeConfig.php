@@ -42,14 +42,14 @@ final class MimeConfig {
         $dir=rtrim(DOKU_CONF,'/');
         if(!is_dir($dir)||is_link($dir)||!is_readable($dir)) self::fail('mime_unsafe_file');
     }
-    private static function snapshot(string $path,bool $optional): array {
+    private static function snapshot(string $path,bool $optional,bool $readOnly=false): array {
         clearstatcache(true,$path);
         $stat=@lstat($path);
         if($stat===false) {
             if(!$optional||file_exists($path)||is_link($path)) self::fail('mime_unsafe_file');
             return ['exists'=>false,'bytes'=>'','mode'=>0600,'uid'=>null,'gid'=>null,'dev'=>null,'ino'=>null];
         }
-        if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||$stat['size']>self::MAX||($stat['mode']&07022)!==0)
+        if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||$stat['size']>self::MAX||($stat['mode']&($readOnly?07002:07022))!==0)
             self::fail('mime_unsafe_file');
         $f=@fopen($path,'rb');
         if(!$f) self::fail('mime_unsafe_file');
@@ -69,6 +69,65 @@ final class MimeConfig {
             return ['exists'=>true,'bytes'=>$bytes,'mode'=>$stat['mode']&0777,'uid'=>$stat['uid'],'gid'=>$stat['gid'],
                 'dev'=>$stat['dev'],'ino'=>$stat['ino']];
         } finally {fclose($f);}
+    }
+    /** Read-only admin diagnostics. No permission changes, shell commands or ACL guesses. */
+    public static function diagnostics(): array {
+        $rows=[];
+        foreach(['mime.conf'=>false,'mime.local.conf'=>true] as $name=>$optional) {
+            $path=DOKU_CONF.$name;
+            clearstatcache(true,$path);$stat=@lstat($path);
+            $row=['name'=>$name,'mode'=>null,'uid'=>null,'gid'=>null,'links'=>null,'size'=>null,'reason'=>'mime_diag_ok'];
+            if(!is_array($stat)) {
+                $row['reason']=$optional&&!file_exists($path)&&!is_link($path)?'mime_diag_new':'mime_diag_absent';
+            } else {
+                $row['mode']=sprintf('%04o',$stat['mode']&07777);
+                foreach(['uid','gid','size'] as $key) $row[$key]=$stat[$key];
+                $row['links']=$stat['nlink'];
+                $row['reason']=match(true) {
+                    ($stat['mode']&0170000)!==0100000=>'mime_diag_type',
+                    $stat['nlink']!==1=>'mime_diag_links',
+                    $stat['size']>self::MAX=>'mime_diag_size',
+                    ($stat['mode']&07000)!==0=>'mime_diag_special',
+                    ($stat['mode']&0002)!==0=>'mime_diag_world',
+                    ($stat['mode']&0020)!==0=>'mime_diag_group',
+                    !is_readable($path)=>'mime_diag_read',
+                    default=>'mime_diag_ok'
+                };
+                if($row['reason']==='mime_diag_ok') {
+                    try {self::snapshot($path,$optional);}
+                    catch(\Throwable) {$row['reason']='mime_diag_content';}
+                }
+            }
+            $rows[]=$row;
+        }
+        try {self::cascade();$cascade=true;}catch(\Throwable) {$cascade=false;}
+        return ['files'=>$rows,'standard_cascade'=>$cascade,'directory_writable'=>is_writable(DOKU_CONF),
+            'automatic'=>$cascade&&is_writable(DOKU_CONF)&&!array_filter($rows,fn($r)=>!in_array($r['reason'],['mime_diag_ok','mime_diag_new'],true))];
+    }
+    /** For DSM and other ACL hosts: produce only fixed catalog mappings, not
+     * an automatic write or privileged command. Existing effective mappings
+     * are read through the native parser; administrator applies offline. */
+    public static function manualPlan(array $selected,bool $all=false): array {
+        self::cascade();
+        $base=self::snapshot(DOKU_CONF.'mime.conf',false,true);
+        $local=self::snapshot(self::path(),true,true);
+        $effective=self::effective($base,$local);
+        $rows=[];
+        foreach(self::mappings() as $ext=>$mime) {
+            $old=$effective[$ext]??'';
+            $rows[$ext]=['current'=>$old,'proposed'=>$mime,'ready'=>self::allowed($ext,$old)];
+        }
+        $missing=array_keys(array_filter($rows,fn($row)=>!$row['ready']));
+        if($all) $selected=$missing;
+        if(!$selected||count($selected)>count($rows)||!array_is_list($selected)) self::fail('mime_select');
+        foreach($selected as $ext) if(!is_string($ext)||!in_array($ext,$missing,true)) self::fail('mime_select');
+        $selected=array_values(array_unique($selected));sort($selected,SORT_STRING);
+        $changes=[];$lines=[];
+        foreach($selected as $ext) {
+            $changes[$ext]=$rows[$ext];
+            $lines[]=$ext.' '.$rows[$ext]['proposed'];
+        }
+        return ['changes'=>$changes,'lines'=>implode("\n",$lines)."\n"];
     }
     private static function parsed(string $bytes): array {
         $lines=preg_split('/(?<=\n)/',$bytes,-1,PREG_SPLIT_NO_EMPTY);

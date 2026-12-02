@@ -61,3 +61,16 @@ Metadata se očekávají s HTTP 200, anonymní MCP s HTTP 401. Není nutné při
 Verzi pluginu, DokuWiki, PHP a DSM, typ web serveru/reverse proxy, anonymizovanou HTTP odpověď, očekávaný a skutečný výsledek, kroky reprodukce a zda problém nastává při discovery, autorizaci, token exchange nebo MCP volání. Nikdy nepřikládejte skutečný local.php, JWT, client secret, databázi tokenů, obsah neveřejné wiki ani privátní klíče.
 
 Aktuální omezení: připojení ChatGPT a řízený zápis byly ověřeny na jednom nasazení Synology s v0.2.8. Pro každé nasazení ověřte provozní limity PHP-FPM, ACL a ochranu úložiště. Nezávislá bezpečnostní kontrola zatím neproběhla.
+
+## Přílohy a MIME
+
+| Projev | Kontrola |
+|---|---|
+| media_extension_denied | Přípona není povolena nativní MIME konfigurací; porovnejte katalog a media_formats_native_ready. |
+| media_mime_denied | Nesoulad MIME, nuceného stažení nebo obsahu; nenahrazujte typ nebezpečným mapováním. |
+| MIME automatický zápis zablokován | Zkontrolujte mode, UID/GID a důvod v administraci; DSM skupinová ACL vyžadují ruční náhled. |
+| Chybí media scope | core_getAccessStatus, nový OAuth souhlas; discovery není grant. |
+| ACL / guard / revize | Ověřte cílovou ACL a guard, znovu načtěte revizi a digest. |
+| Velký soubor | STL max 8 MiB, picker export 1 MiB; viz limity. |
+
+[Správa příloh](MEDIA.cs.md).

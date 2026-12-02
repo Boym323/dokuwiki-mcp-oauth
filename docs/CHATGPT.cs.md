@@ -4,7 +4,7 @@
 
 [Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Stabilní verze v0.3.0, založená na produkčně ověřené v0.2.8. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+Návod pro aktuální kód v0.5.5; dostupnost ověřeného balíčku kontrolujte v Releases. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
 ## 1. Získání callback URL
 
@@ -57,7 +57,7 @@ Po připojení vyberte plugin DokuWiki v nabídce nástrojů a požádejte postu
 2. „Vyhledej stránky obsahující Node-RED. Nic neměň.“
 3. „Načti stránku nodered a informaci o její revizi. Nic neupravuj.“
 
-Jde o příklad názvu stránky, použijte existující ID ve své wiki. Ověřte, že core_whoAmI hlásí očekávaný účet, skupinu mcp, isadmin=false a ismanager=false. Vyzkoušejte zamítnutí čtení stránky, ke které účet podle ACL přístup nemá. Nástroje pro zápis nesmějí být v režimu wiki:read dostupné. Znovu ověřte připojení po vypršení krátkodobého tokenu (15 minut), aby se prokázala obnova relace. Automatické CI testy nejsou důkazem kompatibility s konkrétním účtem ChatGPT.
+Jde o příklad názvu stránky, použijte existující ID ve své wiki. Ověřte, že core_whoAmI hlásí očekávaný účet, skupinu mcp, isadmin=false a ismanager=false. Vyzkoušejte zamítnutí čtení stránky, ke které účet podle ACL přístup nemá. Discovery popisuje konfiguraci serveru; bez příslušného uděleného rozsahu musí být zápis odmítnut před operací a může vyvolat nový OAuth souhlas. Znovu ověřte připojení po vypršení krátkodobého tokenu (15 minut), aby se prokázala obnova relace. Automatické CI testy nejsou důkazem kompatibility s konkrétním účtem ChatGPT.
 
 ## 5. Zápis (až po bezpečnostní kontrole)
 
@@ -80,3 +80,7 @@ Při chybě `invalid_origin` během přechodu na autorizační stránku aktualiz
 Při chybě `access_denied` po stisknutí Povolit ve v0.2.7 zaznamenejte pouze diagnostický kód z obrazovky (např. `consent_not_found`, `csrf_missing`, `request_changed`, `consent_expired`, `session_save_failed`). Nesdílejte autorizační URL, kódy, cookies ani tajné klíče. Přihlaste se jako účet MCP ve stejném prohlížeči a zahajte novou autorizaci; staré formuláře po aktualizaci nefungují. Souhlas je platný deset minut, autorizační kód nadále tři minuty.
 
 Pokud první kliknutí na Povolit zdánlivě nic neudělá a druhé vrátí `consent_not_found`, prohlížeč mohl zablokovat návrat na callback. Od v0.2.8 CSP autorizační stránky povoluje původ registrované callback adresy. Zahajte nový pokus. Při dalším selhání ověřte v konzoli prohlížeče porušení CSP a HTTP stav POST (bez sdílení URL s kódem či state). Další CSP může přidávat reverzní proxy; neuvolňujte CSP globálně.
+
+## 6. Přílohy a rozsahy
+
+Ověřte core_getAccessStatus: granted_scopes jsou skutečně udělené rozsahy, configured_scopes serverová konfigurace. wiki:read je základ, wiki:write zápis stránek, wiki:media:read čtení příloh a wiki:media:write jejich zápis. Při chybějícím scope potvrďte nový OAuth souhlas. Ověřte malý testovací upload, SHA-256 a zamítnutí zakázaného cíle. Skutečné fileParams a picker/export závisejí na klientovi; testujte s reálnou přílohou. [Správa příloh](MEDIA.cs.md).

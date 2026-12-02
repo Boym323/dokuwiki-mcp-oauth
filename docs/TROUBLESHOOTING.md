@@ -61,3 +61,16 @@ Expect HTTP 200 for metadata and HTTP 401 for anonymous MCP. No secrets are requ
 Include plugin, DokuWiki, PHP and DSM versions, web server/proxy type, sanitized HTTP response, expected and actual behavior, reproduction steps and whether the problem occurs during discovery, consent, token exchange or MCP calls. Never attach actual local.php, JWTs, client secrets, token databases, private wiki content or private keys.
 
 Current limits: ChatGPT connectivity and controlled writes were verified on one Synology deployment running v0.2.8. Validate PHP-FPM capacity, ACL and storage protection for each deployment. An independent security review has not yet been completed.
+
+## Attachments and MIME
+
+| Symptom | Check |
+|---|---|
+| media_extension_denied | Native MIME does not allow the extension; compare catalog and media_formats_native_ready. |
+| media_mime_denied | MIME, forced-download or content validation mismatch; do not use unsafe mappings. |
+| Automatic MIME write blocked | Inspect mode, UID/GID and reason in administration; DSM group ACLs require manual preview. |
+| Missing media scope | core_getAccessStatus and new consent; discovery is not a grant. |
+| ACL / guard / revision | Check target ACL and guard; reread revision/digest. |
+| Large file | STL max 8 MiB, picker export 1 MiB; see limits. |
+
+[Attachment management](MEDIA.md).

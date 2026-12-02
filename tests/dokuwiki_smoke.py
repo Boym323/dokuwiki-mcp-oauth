@@ -997,11 +997,14 @@ $conf['mediarevisions']=1;
                         page.wait_for_load_state("load")
                         page.goto(admin_url)
                         assert page.locator("#mcpoauth-overview").is_visible()
-                        assert page.locator("#mcpoauth-tokens").is_visible()
+                        assert not page.locator("#mcpoauth-tokens").is_visible()
+                        page.locator('#mcpoauth-admin nav a[href="#mcpoauth-config"]').click()
                         forms=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="save"]'))
                         assert forms.count()==1
                         assert forms.locator('button[value="rotate"],button[value="revoke"]').count()==0
                         page.locator('input[name="callback"]').fill("https://unsaved.example.invalid/callback")
+                        page.locator('#mcpoauth-admin nav a[href="#mcpoauth-tokens"]').click()
+                        assert page.locator("#mcpoauth-tokens").is_visible()
                         revoke=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="revoke"]'))
                         revoke.locator('button[value="revoke"]').click()
                         assert not revoke.locator('input[name="change_confirm"]').is_checked()
@@ -1166,7 +1169,7 @@ $conf['mediarevisions']=1;
                 cz=status(req(admin_url),200,"Czech administration")
                 assert "Místní diagnostika".encode() in cz[2], f"locale page: {re.findall(rb'<html[^>]*>|<h[12][^>]*>.*?</h[12]>',cz[2])[:12]!r}; admin-required={b'Administrator browser login required' in cz[2]}; invalid-config={b'Existing configuration is invalid' in cz[2]}; translated-invalid={'Existující konfigurace je neplatná'.encode() in cz[2]}"
                 assert "Povolit zápis wiki stránek podle ACL".encode() in cz[2]
-                assert "Nainstalovaná verze 0.5.4".encode() in cz[2] and "Verze 0.5.4 (předběžná)".encode() not in cz[2]
+                assert "Nainstalovaná verze 0.5.5".encode() in cz[2] and "Verze 0.5.5 (předběžná)".encode() not in cz[2]
                 assert "Přehled provozu".encode() in cz[2] and b'id="mcpoauth-tokens"' in cz[2]
                 assert "Odvolat všechny současné tokeny".encode() in cz[2]
                 assert b"wiki:read wiki:write" in cz[2] and b"client_secret_basic" in cz[2]
@@ -1178,7 +1181,7 @@ $conf['mediarevisions']=1;
                 switch_locale("de")
                 fallback=status(req(admin_url),200,"English plugin fallback in German wiki")
                 assert b"Local diagnostics" in fallback[2]
-                assert b"Installed version 0.5.4" in fallback[2] and b"Version 0.5.4 (preview)" not in fallback[2]
+                assert b"Installed version 0.5.5" in fallback[2] and b"Version 0.5.5 (preview)" not in fallback[2]
                 assert b"Operational overview" in fallback[2] and b"OAuth token management" in fallback[2]
                 assert b'id="mcpoauth-media-targets"' in fallback[2] and b"Saved destinations:" in fallback[2]
                 print("PASS Czech localization and English fallback preserve settings",flush=True)
@@ -1210,7 +1213,23 @@ $conf['mediarevisions']=1;
                         page.locator('input[name="p"]').press("Enter")
                         page.wait_for_load_state("load")
                         page.goto(admin_url)
+                        assert not page.locator("#mcpoauth-mime").is_visible()
+                        assert page.locator(".mcp-grid .mcp-stat").count()>=8
+                        assert page.locator(".mcp-format-group").count()==6
+                        page.locator('#mcpoauth-admin nav a[href="#mcpoauth-mime"]').click()
+                        assert not page.locator("#mcpoauth-tokens").is_visible()
                         assert page.locator("#mcpoauth-mime").is_visible()
+                        page.locator("[data-mcp-search]").fill("stl")
+                        assert page.locator('[data-mcp-format="stl"]').is_visible()
+                        assert not page.locator('[data-mcp-format="rsc"]').is_visible()
+                        page.locator("[data-mcp-search]").fill("")
+                        page.locator("[data-mcp-missing]").check()
+                        assert not page.locator('[data-mcp-format="png"]').is_visible()
+                        page.locator("[data-mcp-missing]").uncheck()
+                        page.set_viewport_size({"width":390,"height":844})
+                        assert page.locator("#mcpoauth-admin").evaluate("(el)=>el.scrollWidth<=el.clientWidth+2")
+                        page.set_viewport_size({"width":1280,"height":900})
+                        print("PASS Chromium responsive dashboard, section navigation, MIME search and filter",flush=True)
                         page.locator('input[type="checkbox"][name="mime_exts[]"][value="stl"]').check()
                         page.locator('input[type="checkbox"][name="mime_exts[]"][value="rsc"]').check()
                         page.locator('button[value="mime_preview"]').click()
@@ -1260,6 +1279,21 @@ $conf['mediarevisions']=1;
                 denied_mime=mime_post("mime_preview_all")
                 assert b"unsuitable for safe automatic editing" in denied_mime[2] and mime_other.read_bytes()==current_mime
                 mime_local.unlink();mime_other.rename(mime_local)
+                # DSM-like group-writable mode: safe read-only preview, no bypass.
+                mime_local.chmod(0o770)
+                original=mime_local.read_bytes()
+                dsm=status(req(admin_url),200,"group-writable MIME diagnostics")
+                assert b"0770" in dsm[2] and b"Group writable (possible DSM ACL)" in dsm[2]
+                blocked=mime_post("mime_preview_all")
+                assert b"unsuitable for safe automatic editing" in blocked[2]
+                manual=mime_post("mime_manual_all")
+                assert b"Manual preview ready; no file changed." in manual[2]
+                assert b"yaml !text/plain" in manual[2]
+                assert mime_local.read_bytes()==original and mime_local.stat().st_mode&0o777==0o770
+                bad=mime_post("mime_manual",**{"mime_exts[]":"php"})
+                assert b"Select one or more non-ready catalog formats." in bad[2]
+                mime_local.chmod(0o644)
+                print("PASS DSM-like mode diagnostics, manual catalog preview and no permission bypass",flush=True)
                 # Create missing mappings for a completely absent local file.
                 mime_local.unlink()
                 preview=mime_post("mime_preview_all")
@@ -1286,7 +1320,7 @@ $conf['mediarevisions']=1;
                 assert b"Enter a valid version" in invalid_tag[2]
                 old_tag=status(req(admin_url,{**tag_form,"update_tag":"0.4.6"}),200,"older tag denied by admin")
                 assert b"requested version is not newer" in old_tag[2]
-                no_fingerprint=status(req(admin_url,{**tag_form,"mcpoauth_action":"update_apply","update_version":"0.5.5","update_confirm":"yes"}),200,"missing confirmation fingerprint denied")
+                no_fingerprint=status(req(admin_url,{**tag_form,"mcpoauth_action":"update_apply","update_version":"0.5.6","update_confirm":"yes"}),200,"missing confirmation fingerprint denied")
                 assert b"Release selection changed" in no_fingerprint[2]
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 # Reject update actions without explicit confirmation or CSRF,
@@ -1306,7 +1340,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.5.5"),("rollback","0.5.4")]:
+                for action,expected in [("install","0.5.6"),("rollback","0.5.5")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -1389,7 +1423,11 @@ $conf['mediarevisions']=1;
                     assert hashlib.sha256(stable053_zip.read_bytes()).hexdigest()=="272f9afb17a2136e9e43b962d265a1bf02e492902b0c0523f88b94750112f8e6"
                     with zipfile.ZipFile(stable053_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.5.3"
-                    candidate_zip=tmp/"candidate-0.5.4.zip"
+                    stable054_zip=Path(os.environ["MCP_STABLE_054_ZIP"]).resolve()
+                    assert hashlib.sha256(stable054_zip.read_bytes()).hexdigest()=="5aa056f15a6084a41072605097989aa9e022392061170a1aa6c4cca6278f1520"
+                    with zipfile.ZipFile(stable054_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.5.4"
+                    candidate_zip=tmp/"candidate-0.5.5.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -1415,50 +1453,53 @@ $conf['mediarevisions']=1;
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     legacy_token=None
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.5.4",candidate_zip),
+                        ("deny","0.3.0","0.5.5",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.0",candidate_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.1",candidate_zip),
+                        ("install","0.4.1","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.1",candidate_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.2",candidate_zip),
                         ("install","0.4.2","0.4.3",compat_zip),
-                        ("install","0.4.3","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.3",candidate_zip),
+                        ("install","0.4.3","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.3",candidate_zip),
                         ("install","0.4.3","0.4.4",public_zip),
-                        ("install","0.4.4","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.4",candidate_zip),
+                        ("install","0.4.4","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.4",candidate_zip),
                         ("install","0.4.4","0.4.5",guard_zip),
-                        ("install","0.4.5","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.5",candidate_zip),
+                        ("install","0.4.5","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.5",candidate_zip),
                         ("install","0.4.5","0.4.6",acl_zip),
-                        ("install","0.4.6","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.6",candidate_zip),
+                        ("install","0.4.6","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.6",candidate_zip),
                         ("install","0.4.6","0.4.7",scope_zip),
-                        ("install","0.4.7","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.7",candidate_zip),
+                        ("install","0.4.7","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.7",candidate_zip),
                         ("install","0.4.7","0.4.8",updater_zip),
-                        ("install","0.4.8","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.4.8",candidate_zip),
+                        ("install","0.4.8","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.4.8",candidate_zip),
                         ("install","0.4.8","0.5.0",stable050_zip),
-                        ("install","0.5.0","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.5.0",candidate_zip),
+                        ("install","0.5.0","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.5.0",candidate_zip),
                         ("install","0.5.0","0.5.1",stable051_zip),
-                        ("install","0.5.1","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.5.1",candidate_zip),
+                        ("install","0.5.1","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.5.1",candidate_zip),
                         ("install","0.5.1","0.5.2",stable052_zip),
-                        ("install","0.5.2","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.5.2",candidate_zip),
+                        ("install","0.5.2","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.5.2",candidate_zip),
                         ("install","0.5.2","0.5.3",stable053_zip),
-                        ("install","0.5.3","0.5.4",candidate_zip),
-                        ("rollback","0.5.4","0.5.3",candidate_zip),
-                        ("install","0.5.3","0.5.4",candidate_zip),
+                        ("install","0.5.3","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.5.3",candidate_zip),
+                        ("install","0.5.3","0.5.4",stable054_zip),
+                        ("install","0.5.4","0.5.5",candidate_zip),
+                        ("rollback","0.5.5","0.5.4",candidate_zip),
+                        ("install","0.5.4","0.5.5",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -1482,16 +1523,16 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
                         assert not ({"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles"} & ns)
-                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4"))
-                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4"))
-                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"))
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"))
+                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
+                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
+                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"))
                         if expected=="0.4.6" and mode=="install":
                             # Obtain a real legacy access token from the published v0.4.6,
                             # not a mocked token or one minted with the new implementation.
@@ -1508,37 +1549,38 @@ $conf['mediarevisions']=1;
                             legacy_token=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
                                 "client_secret":ps,"redirect_uri":CALLBACK,"code":lcode,"code_verifier":lv,"resource":MCP}),200,"published legacy token"))["access_token"]
                             assert result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token))["id"]=="mediaopen:sample.txt"
-                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4") and legacy_token is not None:
+                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5") and legacy_token is not None:
                             legacy_status=result(tool("core_getAccessStatus",token=legacy_token))
                             assert set(legacy_status["granted_scopes"])=={"wiki:read","wiki:write"}
                             assert "After migration" in result(tool("core_getPage",{"page":ppage},legacy_token))
                             legacy_denied=tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token)
                             assert legacy_denied["result"]["isError"] and "wiki:media:read" in legacy_denied["result"]["_meta"]["mcp/www_authenticate"][0]
-                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4"):
+                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5"):
                                 lr=js(status(rpc(MCP,"resources/list",token=legacy_token),200,"legacy token resource discovery after upgrade"))["result"]["resources"]
                                 assert [r["uri"] for r in lr]==["ui://mcpoauth/media-picker.html"]
                                 lc=js(status(rpc(MCP,"resources/read",{"uri":lr[0]["uri"]},legacy_token),200,"legacy token static template after upgrade"))["result"]["contents"][0]
-                                if expected=="0.5.4":
+                                if expected=="0.5.5":
                                     assert lc["text"]==(ROOT/"src/media-picker.html").read_text()
                                 else:
-                                    with zipfile.ZipFile(stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
+                                    with zipfile.ZipFile(stable054_zip if expected=="0.5.4" else stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
                                         assert lc["text"]==z.read("mcpoauth/src/media-picker.html").decode()
                             print("PASS real v0.4.6 access token survives upgrade without implicit media-read escalation",flush=True)
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.5.4 and rollback with existing token and picker discovery",flush=True)
-                    print("PASS actual published v0.4.1 to v0.5.4 and rollback with existing token and diagnostic discovery",flush=True)
-                    print("PASS actual published v0.4.2 to v0.5.4 and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.3 to v0.5.4 and rollback with existing token in exact mode",flush=True)
-                    print("PASS actual published v0.4.4 to v0.5.4 and rollback",flush=True)
-                    print("PASS actual published v0.4.5 to v0.5.4 and rollback",flush=True)
-                    print("PASS actual published v0.4.6 to v0.5.4 and rollback",flush=True)
-                    print("PASS actual published v0.4.7 to v0.5.4 and rollback",flush=True)
-                    print("PASS actual published v0.4.8 to v0.5.4 and rollback",flush=True)
-                    print("PASS actual published v0.5.0 to v0.5.4 and rollback",flush=True)
-                    print("PASS actual published v0.5.1 to v0.5.4 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.2 to v0.5.4 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.3 to v0.5.4 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.4.0 to v0.5.5 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.5.5 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.5.5 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.5.5 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.4 to v0.5.5 and rollback",flush=True)
+                    print("PASS actual published v0.4.5 to v0.5.5 and rollback",flush=True)
+                    print("PASS actual published v0.4.6 to v0.5.5 and rollback",flush=True)
+                    print("PASS actual published v0.4.7 to v0.5.5 and rollback",flush=True)
+                    print("PASS actual published v0.4.8 to v0.5.5 and rollback",flush=True)
+                    print("PASS actual published v0.5.0 to v0.5.5 and rollback",flush=True)
+                    print("PASS actual published v0.5.1 to v0.5.5 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.2 to v0.5.5 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.3 to v0.5.5 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.4 to v0.5.5 and rollback with legacy defaults",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.

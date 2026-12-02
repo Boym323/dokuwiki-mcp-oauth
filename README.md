@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.5.4. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.5.5. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -26,16 +26,17 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 
 | Návod | Obsah |
 |---|---|
-| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Doporučený postup pro v0.3.0 |
+| [Průvodce bez SSH](docs/PRUVODCE.cs.md) | Aktuální průvodce instalací a administrací |
 | [Instalace na Synology](docs/INSTALACE.cs.md) | Předpoklady, alternativní ruční konfigurace, reverse proxy, kontroly a odstavení |
 | [Připojení ChatGPT](docs/CHATGPT.cs.md) | OAuth formulář, autorizace, test čtení a zápisu |
 | [Přenositelné úložiště a migrace](docs/MIGRACE.cs.md) | Přesun na jiný hosting při zachování domény |
 | [Aktualizace přímo z DokuWiki](docs/AKTUALIZACE.cs.md) | Ověřené aktualizace z GitHubu a obnova kódu |
+| [Správa příloh](docs/MEDIA.cs.md) | 53 formátů, MIME, ACL, limity, import/export a DSM |
 | [Diagnostika a provoz](docs/DIAGNOSTIKA.cs.md) | Chybové stavy, údržba, hlášení problémů |
 
-## Přílohy od v0.5.1
+## Přílohy
 
-- Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do výslovně povolených ID; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.
+- Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do cílů podle ACL a nastaveného režimu příloh; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.
 - Vložení 1–3 odkazů na existující čitelné přílohy do stránky po načtení její aktuální revize a MD5. Odkaz nemění ACL médií; názvy mohou být viditelné čtenářům stránky.
 - Export čitelné přílohy do ChatGPT pomocí pickeru s výslovným souhlasem a ověřením SHA-256, max 1 MiB. Knihovna souborů závisí na podpoře klienta; větší přílohy lze stáhnout nativním ACL odkazem.
 - Import PDF, ZIP a vybraných obrázků až 12 MiB pouze při konečném PHP memory_limit a nejméně 192 MiB volné rezervy v každém z obou PHP procesů; jinak 8 MiB. Ostatní formáty 8 MiB, modelové Base64 64 KiB. Nejde o streamování ani záruku RAM celého hostu. Při rollbacku do v0.5.0 mohou přílohy nad 8 MiB vyžadovat nativní správu médií.
@@ -53,7 +54,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 
 ## Ověření a podmínky nasazení
 
-Základ vydání v0.2.8 prošel [CI č. 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294) včetně 160 hlášení PASS, skutečného Chromium, migrace úložiště, obnovy tokenů a rollbacku. Dne 1. 12. 2026 bylo na Synology s DokuWiki Mort a PHP 8.4 prakticky ověřeno připojení ChatGPT, vytvoření, čtení, doplnění a úprava testovací stránky, historie tří revizí a odmítnutí nesprávného hashe, zastaralé revize i prázdného zápisu. v0.3.0 zachovává funkční kód v0.2.8; před publikací opakuje celé CI.
+Základ vydání v0.2.8 prošel [CI č. 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294) včetně 160 hlášení PASS, skutečného Chromium, migrace úložiště, obnovy tokenů a rollbacku. Dne 1. 12. 2026 bylo na Synology s DokuWiki Mort a PHP 8.4 prakticky ověřeno připojení ChatGPT, vytvoření, čtení, doplnění a úprava testovací stránky, historie tří revizí a odmítnutí nesprávného hashe, zastaralé revize i prázdného zápisu. Tento historický test neprokazuje funkčnost každé novější verze. Aktuální výsledky viz GitHub Actions a changelog.
 
 Každé nové nasazení vyžaduje vlastní kontrolu ACL, HTTPS, ochrany úložiště a kapacity PHP-FPM. Nezávislý bezpečnostní audit zatím neproběhl a obnova tokenů, zakázané ACL a migrace byly samostatně ověřeny v CI, nikoli na produkčním hostingu. Doporučujeme nejprve izolovanou kopii wiki.
 
@@ -74,3 +75,7 @@ Správce může výslovně povolit zápis všech podporovaných příloh podle n
 ### Technické přílohy (od v0.5.3)
 
 Rozšířený katalog a MIME diagnostika: viz [technické přílohy](docs/MEDIA.cs.md) a [příklad místního MIME](docs/mime.technical.conf). Správce vybírá potřebné formáty v DokuWiki, nové formáty pouze ke stažení. Ukládat citlivé zálohy a konfigurace jen do chráněných namespace. Katalog není antivirová kontrola.
+
+### Administrace a Synology DSM (v0.5.5)
+
+Přehledové karty, navigace sekcí, skupiny formátů a filtr. V sekci MIME lze vybrat nepřipravené formáty, zobrazit náhled a potvrdit bezpečný zápis s privátní zálohou (od v0.5.4). Pokud soubor nevyhovuje bezpečnostním kontrolám, v0.5.5 zobrazí konkrétní důvod, režim a UID/GID a nabídne ruční náhled. Na DSM s dědičnými ACL nemění vlastníka ani oprávnění a neobchází automatickou kontrolu. Ruční postup viz [správa příloh](docs/MEDIA.cs.md). Automatická výměna souborů s rozšířenými DSM ACL dosud není ověřena. Limity a OAuth oprávnění se nemění.

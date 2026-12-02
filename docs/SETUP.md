@@ -1,14 +1,14 @@
-# v0.3.0 setup wizard without SSH
+# v0.5.5 setup wizard without SSH
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
 [Home](../README.en.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-First stable release based on live-tested v0.2.8. Validate each new deployment on an isolated wiki copy and start with read-only access.
+Guide for v0.5.5; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
 
 ## 1. Installation
 
-- Download **mcpoauth-v0.3.0.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download **mcpoauth-v0.5.5.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 
@@ -48,3 +48,7 @@ Since v0.2.5, enter `*` alone in the writable page list for all pages permitted 
 ## Administration overview from v0.5.4
 
 The installed version label is neutral; local readiness and estimated limits are distinct from the current ChatGPT token and target ACL. Settings are grouped. Saving revokes tokens; rotation and revocation have separate confirmations and never save unsaved settings. After code installation or rollback restart all PHP workers and reopen administration; the stale configuration form is suppressed after code replacement.
+
+## Attachments and navigation
+
+Select a section or All sections. Configure attachments separately: prepare the guard only with writes disabled, restart all PHP workers, activate the guard and choose exact IDs or ACL-wide mode. Saving settings revokes tokens; MIME changes do not. Filter formats in the MIME section; on DSM automatic writes may be blocked. Use the [manual preview and verification procedure](MEDIA.md).

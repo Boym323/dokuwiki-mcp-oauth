@@ -4,7 +4,7 @@
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Stable v0.3.0, based on live-tested v0.2.8. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
+Guide for current v0.5.5 code; verify package availability in Releases. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
 ## 1. Obtain the callback URL
 
@@ -57,7 +57,7 @@ After connection, select DokuWiki in the tool menu and ask:
 2. "Search for pages containing Node-RED. Do not change anything."
 3. "Read the nodered page and its revision information. Do not edit anything."
 
-The page ID is an example; use an existing ID in your wiki. Confirm core_whoAmI reports the expected account, group mcp, isadmin=false and ismanager=false. Test denied access to a page forbidden by ACL. Write tools must not be available in wiki:read mode. Test the connection again after the short-lived token expires (15 minutes) to verify renewal. CI alone does not establish compatibility with your ChatGPT account.
+The page ID is an example; use an existing ID in your wiki. Confirm core_whoAmI reports the expected account, group mcp, isadmin=false and ismanager=false. Test denied access to a page forbidden by ACL. Discovery describes server configuration; missing token grants deny calls before effects and may trigger new OAuth consent. Test the connection again after the short-lived token expires (15 minutes) to verify renewal. CI alone does not establish compatibility with your ChatGPT account.
 
 ## 5. Writes (only after security review)
 
@@ -80,3 +80,7 @@ If `invalid_origin` occurs while opening the authorization page, upgrade to at l
 For `access_denied` after clicking Authorize in v0.2.7, report only the displayed diagnostic code (e.g. `consent_not_found`, `csrf_missing`, `request_changed`, `consent_expired`, `session_save_failed`). Do not share authorization URLs, codes, cookies or secrets. Sign in as the MCP account in the same browser and start a fresh authorization; pre-upgrade forms cannot be used. Consent lasts ten minutes; the authorization code still lasts three minutes.
 
 If clicking Authorize initially appears to do nothing and a second click returns `consent_not_found`, the browser may have blocked the callback redirect. Since v0.2.8, the consent CSP allows the registered callback origin. Start a fresh attempt. If it persists, check the browser console for CSP violations and POST status without sharing URLs containing code or state. A reverse proxy may add another CSP; do not disable CSP globally.
+
+## 6. Attachments and scopes
+
+Check core_getAccessStatus: granted_scopes are actual token grants, configured_scopes are server settings. wiki:read is the base scope, wiki:write writes pages, wiki:media:read reads attachments, and wiki:media:write allows attachment mutations subject to checks. Test a small upload, SHA-256 digest and denied destination. Actual fileParams/picker export depend on the client; test with a real attachment. [Attachment management](MEDIA.md).

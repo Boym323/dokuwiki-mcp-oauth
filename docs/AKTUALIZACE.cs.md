@@ -41,3 +41,7 @@ Pokud obnova v administraci nefunguje:
 - V případě nejistoty nechte provoz odstavený a obnovte ověřenou zálohu kódu. Neobnovujte bez posouzení starou databázi tokenů, protože by se mohly obnovit již odvolané tokeny.
 
 Aktualizátor nepřepisuje serverová pravidla NPM/Web Station. Ochrana datového adresáře a přístup ke GitHubu přes platné TLS zůstávají podmínkou. Nepovolujte PHP-FPM zápis do veřejných adresářů mimo potřebné cesty.
+
+## Přechod v0.5.4 → v0.5.5
+
+Po instalaci restartujte PHP workery a ověřte verzi a core_getAccessStatus. Zkontrolujte novou navigaci a MIME diagnostiku. Na DSM s blokovanou automatickou úpravou použijte [ruční náhled](MEDIA.cs.md). Rollback kódu nevrací MIME mapování ani tokenový stav; konfiguraci obnovujte odděleně z ověřené zálohy. Limity se nemění.
