@@ -70,3 +70,7 @@ Wiki-wide write mode: enable restricted writes and enter `*` alone in the page a
 ### Optional ACL-only attachment destinations (from v0.5.2)
 
 Enable **Allow attachment writes according to DokuWiki ACL (no ID list required)** in the administrator form, confirm token revocation, then reauthorize. Disabled by default; exact IDs remain the fallback when unchecked. Native per-operation ACL, guard, supported canonical IDs and formats, hashes, revisions and reference checks remain mandatory. Before downgrading to 0.5.1 turn this mode off and configure exact IDs or disable imports. Check `media_write_acl_all` in access status.
+
+### Technical attachments (unreleased)
+
+Expanded validated catalog and MIME diagnostics; see [example local MIME configuration](docs/mime.technical.conf). Merge only needed mappings into DokuWiki's conf/mime.local.conf; all new types require forced download. Store sensitive configuration and backups in protected namespaces only. Text UTF-8 checks, structured JSON/XML checks, bounded Office/3MF ZIP metadata checks and binary signatures do not constitute malware scanning or restore verification. RouterOS backup headers are based on the community format documentation at https://github.com/BigNerd95/RouterOS-Backup-Tools#header-structure; encrypted content is never decrypted. Before rollback to 0.5.2 remove new IDs from the exact list, not the files. New formats are limited to 8 MiB.

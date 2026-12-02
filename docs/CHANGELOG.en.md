@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Expanded technical attachment catalog for configuration, exports, logs, macro-free office documents, 3D models, archives, SQLite databases, packet captures and known RouterOS backup headers. New MIME readiness diagnostics in admin and core_getAccessStatus; local MIME configuration remains an independent requirement. New types are download-only, never executed or extracted; structured types and binary signatures are checked, not malware-scanned or verified restorable. Compound tar.gz/tar.bz2/tar.xz supported. Development only, no production verification yet.
+
 ## v0.5.2 – 2026-12-02
 
 - Optional attachment writes governed by native ACL without an ID list (`media_write_acl_all=true`), disabled by default. Explicit administrator activation revokes tokens and changes the epoch; exact IDs remain an optional mode. Format, ACL, guard, revision, integrity and reference checks remain. Before rollback to 0.5.1 disable this mode and configure exact IDs or disable imports. Production verification pending.

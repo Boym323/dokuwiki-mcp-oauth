@@ -15,7 +15,7 @@ final class MediaFormats {
         'odg'=>['application/vnd.oasis.opendocument.graphics','content.xml'],
         '3mf'=>['model/3mf','3D/3dmodel.model'],
     ];
-    private const BINARY=['tar','gz','tgz','bz2','xz','7z','rar','sqlite','sqlite3','db','pcap','pcapng'];
+    private const BINARY=['tar','gz','tgz','bz2','xz','7z','rar','sqlite','sqlite3','db','pcap','pcapng','backup'];
     public static function extensions(): array {
         return array_merge(['png','jpg','jpeg','gif','webp','pdf','zip','stl'],self::TEXT,array_keys(self::OFFICE),self::BINARY);
     }
@@ -31,6 +31,7 @@ final class MediaFormats {
         if(in_array($ext,self::TEXT,true)) return in_array($mime,['text/plain','text/csv','text/tab-separated-values','text/markdown','text/x-log','text/x-yaml','text/yaml','application/yaml','application/x-yaml','application/toml','application/json','application/x-ndjson','application/sql','application/xml','text/xml','message/rfc822','text/calendar','model/obj','model/step','application/step','application/octet-stream'],true);
         if(isset(self::OFFICE[$ext])) return $mime===self::OFFICE[$ext][0]||($ext==='3mf'&&in_array($mime,['application/vnd.ms-package.3dmanufacturing-3dmodel+xml','application/zip','application/octet-stream'],true));
         $map=[
+            'backup'=>['application/octet-stream'],
             'zip'=>['application/zip'],'stl'=>['model/stl','application/sla','application/octet-stream'],
             'tar'=>['application/x-tar','application/x-gtar','application/octet-stream'],
             'gz'=>['application/gzip','application/x-gzip','application/octet-stream'],
@@ -126,6 +127,17 @@ final class MediaFormats {
             }
         } finally {if($opened)$zip->close();@unlink($path);}
     }
+    private static function routerBackup(string $bytes): bool {
+        if(strlen($bytes)<9) return false;
+        $h=unpack('Vmagic/Vsize',substr($bytes,0,8));
+        if(!$h||$h['size']!==strlen($bytes)) return false;
+        return match($h['magic']) {
+            0xB1A1AC88=>strlen($bytes)>8,
+            0x7291A8EF=>strlen($bytes)>44,
+            0x7391A8EF=>strlen($bytes)>76,
+            default=>false
+        };
+    }
     public static function validate(string $ext,string $mime,bool $download,string $bytes,string $state): void {
         if(!self::nativeMimeAllowed($ext,$mime,$download)||!class_exists(\finfo::class)) self::deny();
         $actual=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
@@ -135,6 +147,8 @@ final class MediaFormats {
             self::office($ext,$bytes,$state);return;
         }
         $ok=match($ext) {
+            // RouterOS known binary headers; encrypted bodies remain opaque.
+            'backup'=>self::routerBackup($bytes),
             'tar'=>strlen($bytes)>=1024&&strlen($bytes)%512===0&&in_array($actual,['application/x-tar','application/x-gtar'],true),
             'gz','tgz'=>strlen($bytes)>=18&&str_starts_with($bytes,"\x1f\x8b\x08")&&in_array($actual,['application/gzip','application/x-gzip'],true),
             'bz2'=>strlen($bytes)>=14&&preg_match('/^BZh[1-9]/D',$bytes)&&$actual==='application/x-bzip2',
