@@ -29,4 +29,26 @@ if(FileImport::originHost('https://unconfigured.example.com/path?token=secret')!
 foreach(['127.0.0.1','10.0.0.1','172.16.0.1','192.168.1.1','169.254.169.254','100.64.0.1','0.0.0.0','224.0.0.1','240.0.0.1','192.0.2.1','::1'] as $ip)
     if(FileImport::publicIPv4($ip)) throw new RuntimeException('nonpublic IP accepted: '.$ip);
 if(!FileImport::publicIPv4('8.8.8.8')) throw new RuntimeException('public IPv4 denied');
+foreach([
+    ['https://unconfigured.example.com/path',true],
+    ['http://unconfigured.example.com/path',false],
+    ['https://127.0.0.1/path',false],
+    ['https://[::1]/path',false],
+    ['https://user@unconfigured.example.com/path',false],
+    ['https://unconfigured.example.com:443/path',false],
+    ['https://unconfigured.example.com/path#fragment',false],
+] as [$url,$expected]) {
+    try {FileImport::host($url,[],true);$ok=true;}
+    catch(MediaMutationException) {$ok=false;}
+    if($ok!==$expected) throw new RuntimeException('public HTTPS URL policy mismatch');
+}
+if(FileImport::enabled([])||FileImport::enabled(['media_file_public_https'=>'true'])||
+    !FileImport::enabled(['media_file_public_https'=>true])||
+    !FileImport::enabled(['media_file_hosts'=>$hosts])||
+    FileImport::hostAllowed('unconfigured.example.com',['media_file_hosts'=>$hosts])||
+    !FileImport::hostAllowed('unconfigured.example.com',['media_file_public_https'=>true]))
+    throw new RuntimeException('origin mode mismatch');
+foreach(['192.0.0.1','192.88.99.1','198.18.0.1','198.19.255.255','198.51.100.1','203.0.113.1'] as $ip)
+    if(FileImport::publicIPv4($ip)) throw new RuntimeException('special-purpose IPv4 accepted');
 echo "PASS strict attachment URL and IP policy\n";
+echo "PASS public HTTPS is explicit; exact mode and special IP denials preserved\n";

@@ -8,6 +8,13 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.4 – 2026-12-02
+
+### Optional public HTTPS imports
+- Administrators may explicitly select all public HTTPS hosts instead of exact hosts. Existing configurations and default remain exact; empty exact list disables imports.
+- Media scope, exact destinations, ACL, guard, revisions, MIME, SHA-256 and limits remain enforced. All IPv4 DNS answers checked, pinned IP, TLS, no proxy or redirects; explicit additional special-purpose IPv4 exclusions. Public mode increases authorized misuse risk and requires independent egress protection; switching revokes tokens and changes OAuth/intent binding.
+- Admin, reauthorization, TLS import without host list, private address/redirect/size rejection tests; pinned v0.4.3 exact-mode upgrade and rollback. Preview release.
+
 ## v0.4.3 – 2026-12-02
 
 ### Real attachment handoff fix

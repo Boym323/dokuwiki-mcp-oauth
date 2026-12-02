@@ -8,6 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.4 – 2026-12-02
+
+### Volitelný veřejný HTTPS import
+- Administrátor může výslovně vybrat import ze všech veřejných HTTPS hostitelů místo přesného seznamu. Výchozí režim i dosavadní konfigurace zůstávají přesné; prázdný seznam v přesném režimu vypíná import.
+- Oprávnění wiki:media:write, přesná ID, ACL, guard, revize, MIME, SHA-256 a limity zachovány. Kontrola všech IPv4 DNS odpovědí, připnutí IP, TLS, zákaz proxy a přesměrování zachovány, doplněny výslovné zákazy zvláštních IPv4 rozsahů. Veřejný režim zvyšuje riziko autorizovaného zneužití, vyžaduje samostatnou egress ochranu; změna odvolává tokeny a mění vazbu OAuth/intentů.
+- Testy administrace, nové autorizace, TLS importu bez seznamu, privátní adresy, přesměrování a limitu; migrace z publikované v0.4.3 v přesném režimu a rollback. Předběžné vydání.
+
 ## v0.4.3 – 2026-12-02
 
 ### Oprava skutečného předávání příloh
