@@ -157,3 +157,12 @@ $lang['error_media_activate'] = 'Media guard activation failed.';
 $lang['error_media_confirm'] = 'Confirm media guard preparation.';
 $lang['error_media_restart'] = 'Confirm full drain and PHP restart.';
 $lang['error_media_finish_first'] = 'Finish pending media guard activation before updating or rolling back.';
+
+$lang['error_media_permissions'] = 'Cannot secure file with mode 0600. Check inherited ACLs and PHP access to conf; guard not activated.';
+$lang['media_diag_lock'] = 'Lock file';
+$lang['media_diag_pending'] = 'Preparation marker';
+$lang['media_diag_absent'] = 'absent';
+$lang['media_diag_detail'] = 'mode %s; regular file: %s; single link: %s; empty: %s; writable: %s; PHP owner: %s';
+$lang['media_diag_yes'] = 'yes';
+$lang['media_diag_no'] = 'no';
+$lang['media_diag_unknown'] = 'unverified';

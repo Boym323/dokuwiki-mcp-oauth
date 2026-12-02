@@ -17,12 +17,53 @@ final class MediaGuard {
         return file_exists($path)||is_link($path);
     }
     public static function pending(): bool {return self::exists(self::pendingPath());}
-    private static function privateFile(string $path): bool {
+    private static function inspect(string $path): array {
         clearstatcache(true,$path);
         $s=@lstat($path);
-        return is_array($s)&&($s['mode']&0170000)===0100000&&($s['mode']&0777)===0600&&
-            $s['nlink']===1&&is_writable($path)&&
-            (!function_exists('posix_geteuid')||$s['uid']===posix_geteuid());
+        if(!is_array($s)) return ['present'=>false];
+        return ['present'=>true,'regular'=>($s['mode']&0170000)===0100000,
+            'mode'=>sprintf('%04o',$s['mode']&07777),'single_link'=>$s['nlink']===1,
+            'empty'=>$s['size']===0,'writable'=>is_writable($path),
+            'owner'=>function_exists('posix_geteuid')?$s['uid']===posix_geteuid():null];
+    }
+    public static function diagnostics(): array {
+        return ['lock'=>self::inspect(self::path()),'pending'=>self::inspect(self::pendingPath())];
+    }
+    private static function privateFile(string $path): bool {
+        $s=self::inspect($path);
+        return $s['present']&&$s['regular']&&$s['mode']==='0600'&&$s['single_link']&&$s['writable']&&$s['owner']!==false;
+    }
+    // A stranded, empty preparation marker can be tightened only when no
+    // lock exists and the effective PHP owner can actually be verified.
+    // Never repair or replace an existing coordination lock online.
+    public static function canRepairMarker(): bool {
+        if(self::exists(self::path())) return false;
+        $s=self::inspect(self::pendingPath());
+        return $s['present']&&$s['regular']&&$s['single_link']&&$s['empty']&&
+            $s['owner']===true&&$s['mode']!=='0600';
+    }
+    private static function matchesOpenFile(string $path,$f): bool {
+        clearstatcache(true,$path);
+        $a=@lstat($path);$b=fstat($f);
+        return is_array($a)&&is_array($b)&&($a['mode']&0170000)===0100000&&
+            $a['nlink']===1&&$b['nlink']===1&&$a['dev']===$b['dev']&&$a['ino']===$b['ino'];
+    }
+    private static function setPrivateMode(string $path,$f): void {
+        // conf must be a trusted local directory; verify identity around chmod.
+        if(!self::matchesOpenFile($path,$f)||!@chmod($path,0600)||
+            !self::matchesOpenFile($path,$f)||!self::privateFile($path))
+            throw new \RuntimeException('Cannot secure media guard file.');
+    }
+    private static function repairMarker(): void {
+        if(!self::canRepairMarker()) throw new \RuntimeException('Invalid media guard file.');
+        $path=self::pendingPath();
+        $f=@fopen($path,'r+b');
+        if(!$f) throw new \RuntimeException('Cannot secure media guard file.');
+        try {
+            if(!self::canRepairMarker()||!self::matchesOpenFile($path,$f))
+                throw new \RuntimeException('Invalid media guard file.');
+            self::setPrivateMode($path,$f);
+        } finally {fclose($f);}
     }
     public static function available(): bool {return !self::pending()&&self::privateFile(self::path());}
     public static function status(): string {
@@ -35,17 +76,21 @@ final class MediaGuard {
         return self::available()?'ready':'invalid';
     }
     private static function createPrivate(string $path): void {
-        // Exclusive creation, no replacement, no chmod of existing paths.
+        // Exclusive creation; explicit chmod only of this new inode.
         $old=umask(0077);
         try {$f=@fopen($path,'x+b');} finally {umask($old);}
         if(!$f) throw new \RuntimeException('Cannot create media guard file.');
-        fclose($f);
-        if(!self::privateFile($path)) throw new \RuntimeException('Invalid media guard file.');
+        // Inherited directory ACLs may override umask. Explicitly tighten
+        // permissions on this newly created inode, never an existing lock.
+        try {self::setPrivateMode($path,$f);} finally {fclose($f);}
     }
     public static function prepare(array $c): void {
         if(!empty($c['media_write_ids'])) throw new \RuntimeException('Disable media writes before preparing guard.');
         $status=self::status();
         if($status==='ready'||$status==='pending') return;
+        if($status==='invalid'&&self::canRepairMarker()) {
+            self::repairMarker();$status=self::status();
+        }
         if(!in_array($status,['missing','incomplete'],true)) throw new \RuntimeException('Invalid media guard file.');
         // Marker first: a crash can leave an incomplete preparation, never a
         // new ready guard. Ordinary requests start coordinating as soon as the

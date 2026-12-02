@@ -28,12 +28,57 @@ try {
     guardDenied(fn()=>MediaGuard::prepare([]),'symlink guard rejected');
     guardCheck(file_get_contents($target)==='unchanged'&&is_link(MediaGuard::path()),'invalid lock never replaced');
     unlink(MediaGuard::path());
+    // A pre-existing coordination lock is never repaired online.
+    touch(MediaGuard::path());chmod(MediaGuard::path(),0660);
+    $oldInode=fileinode(MediaGuard::path());
+    guardDenied(fn()=>MediaGuard::prepare([]),'invalid existing lock is not repaired');
+    clearstatcache(true,MediaGuard::path());
+    guardCheck(fileinode(MediaGuard::path())===$oldInode&&(fileperms(MediaGuard::path())&0777)===0660,'existing lock unchanged');
+    unlink(MediaGuard::path());
+    // Simulate inherited permissive ACL mode on a stranded empty marker.
+    touch(MediaGuard::pendingPath());chmod(MediaGuard::pendingPath(),0660);
+    $d=MediaGuard::diagnostics();
+    guardCheck($d['lock']['present']===false&&$d['pending']['mode']==='0660'&&$d['pending']['regular']&&$d['pending']['empty'],'diagnostic distinguishes missing lock and mode mismatch');
+    if(function_exists('posix_geteuid')) {
+        guardCheck(MediaGuard::canRepairMarker(),'owned empty marker is repairable');
+        file_put_contents(MediaGuard::pendingPath(),'not empty');
+        guardDenied(fn()=>MediaGuard::prepare([]),'nonempty marker never repaired');
+        file_put_contents(MediaGuard::pendingPath(),'');
+        $alias=$dir.'/marker-alias';link(MediaGuard::pendingPath(),$alias);
+        guardDenied(fn()=>MediaGuard::prepare([]),'multiply linked marker never repaired');
+        unlink($alias);
+        MediaGuard::prepare([]);
+        guardCheck(MediaGuard::status()==='pending'&&!MediaGuard::available(),'owned marker mode repaired without enabling writes');
+        // Disposable CLI fixture only, no requests yet.
+        unlink(MediaGuard::path());
+    } else {
+        guardDenied(fn()=>MediaGuard::prepare([]),'unknown ownership prevents repair');
+    }
+    unlink(MediaGuard::pendingPath());
     // Simulate interruption after marker creation; no new native request has started.
     $old=umask(0077);
     try {touch(MediaGuard::pendingPath());} finally {umask($old);}
     guardCheck(MediaGuard::status()==='incomplete'&&!MediaGuard::available(),'interrupted preparation fails closed');
+    if(getenv('MCP_GUARD_ACL_TEST')==='1') {
+        // Linux default ACL can override umask during open(O_CREAT).
+        exec('setfacl -d -m u::rwx,g::rwx,o::--- '.escapeshellarg($dir),$output,$rc);
+        guardCheck($rc===0,'default ACL fixture installed');
+        $probe=$dir.'/umask-probe';
+        $old=umask(0077);
+        try {$test=fopen($probe,'x+b');fclose($test);} finally {umask($old);}
+        guardCheck((fileperms($probe)&0777)!==0600,'inherited ACL reproduces umask-only mode mismatch');
+        unlink($probe);
+    }
     MediaGuard::prepare([]);
     guardCheck(MediaGuard::status()==='pending'&&!MediaGuard::available(),'interrupted preparation resumes');
+    if(getenv('MCP_GUARD_ACL_TEST')==='1') {
+        guardCheck(MediaGuard::diagnostics()['lock']['mode']==='0600','explicit chmod secures fresh lock despite default ACL');
+        // A new marker must be secured as well.
+        unlink(MediaGuard::path());unlink(MediaGuard::pendingPath());
+        MediaGuard::prepare([]);
+        $d=MediaGuard::diagnostics();
+        guardCheck($d['lock']['mode']==='0600'&&$d['pending']['mode']==='0600'&&!MediaGuard::available(),'both newly created files secured with default ACL');
+    }
     $inode=fileinode(MediaGuard::path());
     MediaGuard::prepare([]);
     guardCheck(fileinode(MediaGuard::path())===$inode,'retry retains stable lock inode');

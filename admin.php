@@ -91,6 +91,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
             'Invalid attachment origin mode.'=>'error_media_mode',
             'Disable media writes before preparing guard.'=>'error_media_disable_first',
             'Cannot create media guard file.'=>'error_media_create',
+            'Cannot secure media guard file.'=>'error_media_permissions',
             'Invalid media guard file.'=>'error_media_guard_invalid',
             'Media guard preparation required.'=>'error_media_prepare_first',
             'Media guard activation busy.'=>'error_media_busy',
@@ -292,7 +293,25 @@ class admin_plugin_mcpoauth extends AdminPlugin
             'ready'=>'media_guard_ready','pending'=>'media_guard_pending','incomplete'=>'media_guard_incomplete',
             'invalid'=>'error_media_guard_invalid',default=>'media_guard_missing',
         }).'</p>';
-        if(in_array($guardStatus,['missing','incomplete'],true)) {
+        // Only fixed metadata, never full paths, file contents or credentials.
+        if($guardStatus==='invalid'||$guardStatus==='incomplete') {
+            echo '<ul>';
+            foreach(MediaGuard::diagnostics() as $name=>$d) {
+                $label=$this->t($name==='lock'?'media_diag_lock':'media_diag_pending');
+                if(!$d['present']) $detail=$this->t('media_diag_absent');
+                else {
+                    $detail=sprintf($this->t('media_diag_detail'),$d['mode'],
+                        $this->t($d['regular']?'media_diag_yes':'media_diag_no'),
+                        $this->t($d['single_link']?'media_diag_yes':'media_diag_no'),
+                        $this->t($d['empty']?'media_diag_yes':'media_diag_no'),
+                        $this->t($d['writable']?'media_diag_yes':'media_diag_no'),
+                        $this->t($d['owner']===null?'media_diag_unknown':($d['owner']?'media_diag_yes':'media_diag_no')));
+                }
+                echo '<li>'.self::esc($label.': '.$detail).'</li>';
+            }
+            echo '</ul>';
+        }
+        if(in_array($guardStatus,['missing','incomplete'],true)||MediaGuard::canRepairMarker()) {
             $this->formStart();
             echo '<p><label><input type="checkbox" name="media_prepare_confirm" value="yes" required> '.$this->e('media_prepare_confirm').'</label></p>';
             $this->button('media_prepare',$this->t('media_prepare'));echo '</form>';
