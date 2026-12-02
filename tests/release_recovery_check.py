@@ -30,12 +30,12 @@ def release_needed(status, payload, tag):
 
 
 class RecoveryTests(unittest.TestCase):
-    tag = "v0.5.0"
+    tag = "v0.5.1"
 
     def published(self):
         return {"tag_name": self.tag, "draft": False, "prerelease": False,
                 "assets": [{"name": n, "state": "uploaded", "size": 1}
-                           for n in ("mcpoauth-v0.5.0.zip", "mcpoauth-v0.5.0.zip.sha256")]}
+                           for n in ("mcpoauth-v0.5.1.zip", "mcpoauth-v0.5.1.zip.sha256")]}
 
     def test_missing(self):
         self.assertTrue(release_needed(404, {"message": "Not Found"}, self.tag))
@@ -54,7 +54,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_wrong_tag(self):
         with self.assertRaises(ValueError):
-            release_needed(200, self.published(), "v0.5.1")
+            release_needed(200, self.published(), "v0.5.2")
 
     def test_unstable(self):
         for field in ("draft", "prerelease"):
