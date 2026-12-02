@@ -8,6 +8,13 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.4.1 – 2026-12-02
+
+### Preview attachment transport fix
+- Unresolved fileParams diagnostic: a bare file ID reports status without fetching, not a URL or permission to write. Direct import still requires the complete object.
+- Alternative component for choosing from ChatGPT Library or local disk uses authorized window.openai APIs and private tools without automatic fileParams conversion. Explicit destination and operation confirmation; existing allowlist, OAuth, guard, MIME and SHA-256 remain enforced. Real-client transfer and component remain unverified.
+- Restricted static MCP resource, no arbitrary paths, external scripts or component network access. Diagnostic, ACL and alias import tests; publish only as pre-release after successful CI.
+
 ## v0.4.0 – 2026-12-01
 
 ### Preview (controlled deployment validation)

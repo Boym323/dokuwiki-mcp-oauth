@@ -34,7 +34,7 @@ final class MediaMutation {
             $args['sha256']=hash('sha256',$bytes);
             $args['base64']=base64_encode($bytes);
             unset($bytes);
-            $name=$name==='core_uploadMediaFile'?'core_uploadMedia':'core_replaceMedia';
+            $name=in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'core_uploadMedia':'core_replaceMedia';
         }
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);

@@ -96,7 +96,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v040-preview:
+  release-v041-preview:
     # Publish only from the original repository's main branch after full validation.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth'
     needs: verify
@@ -104,7 +104,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.4.0
+      group: mcpoauth-v0.4.1
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -119,12 +119,12 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.0"
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.1"
           gh release view v0.3.1 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.4.0 >/dev/null 2>&1; then
-            echo "v0.4.0 already exists; refusing to replace published assets."
+          if gh release view v0.4.1 >/dev/null 2>&1; then
+            echo "v0.4.1 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.4.0.zip
-          sha256sum mcpoauth-v0.4.0.zip > mcpoauth-v0.4.0.zip.sha256
-          gh release create v0.4.0 mcpoauth-v0.4.0.zip mcpoauth-v0.4.0.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.0 — Media management preview" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.4.1.zip
+          sha256sum mcpoauth-v0.4.1.zip > mcpoauth-v0.4.1.zip.sha256
+          gh release create v0.4.1 mcpoauth-v0.4.1.zip mcpoauth-v0.4.1.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.1 — Attachment picker preview" --notes-file release-notes.md
