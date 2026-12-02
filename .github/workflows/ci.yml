@@ -75,6 +75,7 @@ jobs:
         run: |
           php tests/tool_policy.php
           php tests/file_import.php
+          php tests/media_guard.php
       - name: OAuth library integration tests
         run: php tests/oauth_flow.php
       - name: Updater archive and release policy tests
