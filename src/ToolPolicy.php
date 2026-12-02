@@ -97,14 +97,16 @@ final class ToolPolicy
             || !is_string($request->method ?? null) || self::allowedTools($scopes) === []) {
             throw new DomainException('MCP request denied');
         }
+        // Only a fixed, static UI bundle is a resource on this server.
+        // Authenticated base-scope clients need its descriptors during tool
+        // discovery, before they can request any media scope. All media data
+        // operations remain protected by their own tool-level scopes.
         if ($request->method==='resources/list') {
-            if(!in_array('wiki:media:read',$scopes,true)) throw new DomainException('Resource denied');
             if(isset($request->params)&&(!$request->params instanceof stdClass||get_object_vars($request->params)!==[]))
                 throw new DomainException('Invalid resource list');
             return;
         }
         if ($request->method==='resources/read') {
-            if(!in_array('wiki:media:read',$scopes,true)) throw new DomainException('Resource denied');
             if(!($request->params??null) instanceof stdClass||array_keys(get_object_vars($request->params))!==['uri']||
                 ($request->params->uri??null)!==self::PICKER_URI) throw new DomainException('Resource denied');
             return;

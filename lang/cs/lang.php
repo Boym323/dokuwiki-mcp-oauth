@@ -166,3 +166,14 @@ $lang['media_diag_detail'] = 'režim %s; běžný soubor: %s; jediný odkaz: %s;
 $lang['media_diag_yes'] = 'ano';
 $lang['media_diag_no'] = 'ne';
 $lang['media_diag_unknown'] = 'neověřeno';
+
+$lang['update_tag_label'] = 'Konkrétní novější verze (např. 0.4.8, bez v)';
+$lang['update_check_tag'] = 'Ověřit konkrétní verzi';
+$lang['update_source_tag'] = 'Zdroj: přímý detail tagu GitHub.';
+$lang['update_source_list'] = 'Zdroj: seznam vydání GitHub.';
+$lang['update_tag_invalid'] = 'Zadejte platnou verzi ve formátu 0.4.8 bez dalších znaků.';
+$lang['update_tag_missing'] = 'Požadované vydání nebylo nalezeno (GitHub HTTP 404).';
+$lang['update_release_invalid'] = 'Detail vydání neodpovídá tagu, je neveřejný nebo chybí vhodný ZIP a kontrolní součet. Nic nebylo nainstalováno.';
+$lang['update_api_denied'] = 'GitHub odmítl API požadavek (HTTP 403 nebo 429). Ověřte limit API a přístup.';
+$lang['update_api_unavailable'] = 'GitHub API dočasně neodpovídá (HTTP 5xx).';
+$lang['update_api_response'] = 'GitHub API vrátilo neplatný formát odpovědi.';

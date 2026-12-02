@@ -127,10 +127,11 @@ class admin_plugin_mcpoauth extends AdminPlugin
         }
         try {
             $action=self::field('mcpoauth_action');
-            $updateAction=in_array($action,['update_check','update_apply','update_rollback'],true);
+            $updateAction=in_array($action,['update_check','update_check_tag','update_apply','update_rollback'],true);
             UpdateLock::acquire(in_array($action,['update_apply','update_rollback','media_prepare','media_activate'],true),$updateAction);
-            if($action==='update_check') {
-                $this->updateInfo=Updater::check();
+            if(in_array($action,['update_check','update_check_tag'],true)) {
+                $requested=$action==='update_check_tag'?self::field('update_tag'):null;
+                $this->updateInfo=Updater::check($requested);
                 $this->updateChecked=true;
                 $this->message=$this->t('update_checked');
             } elseif(in_array($action,['update_apply','update_rollback'],true)) {
@@ -140,7 +141,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 if(MediaGuard::pending()) throw new RuntimeException('Finish media guard activation before updating or rolling back.');
                 if($action==='update_apply') {
                     if(UpdateLock::pending()) throw new UpdateException('update_recovery');
-                    Updater::install($cfg,self::field('update_version'));
+                    Updater::install($cfg,self::field('update_version'),self::field('update_fingerprint'));
                     $this->message=$this->t('update_installed');
                 } else {
                     Updater::rollback($cfg);
@@ -213,16 +214,22 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->formStart();
         $this->button('update_check',$this->t('update_check'));
         echo '</form>';
+        $this->formStart();
+        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.4.8" required></label></p>';
+        $this->button('update_check_tag',$this->t('update_check_tag'));
+        echo '</form>';
         if($this->updateChecked) {
             $r=$this->updateInfo;
             if($r===null) echo '<p>'.$this->e('update_no_release').'</p>';
             else {
                 echo '<p>'.$this->e('update_available').': <code>'.self::esc($r['version']).'</code>'.($r['preview']?' ('.$this->e('update_preview').')':'').'</p>';
+                echo '<p>'.$this->e($r['source']==='tag'?'update_source_tag':'update_source_list').'</p>';
                 if($r['notes']!=='') echo '<pre style="white-space:pre-wrap">'.self::esc($r['notes']).'</pre>';
                 if(version_compare($r['version'],$current,'>')) {
                     if($cfg!==null&&class_exists(\ZipArchive::class)&&!UpdateLock::pending()) {
                         $this->formStart();
                         echo '<input type="hidden" name="update_version" value="'.self::esc($r['version']).'">';
+                        echo '<input type="hidden" name="update_fingerprint" value="'.self::esc(Updater::fingerprint($r)).'">';
                         echo '<p><label><input type="checkbox" name="update_confirm" value="yes" required> '.$this->e('update_confirm').'</label></p>';
                         $this->button('update_apply',$this->t('update_apply'));echo '</form>';
                     }

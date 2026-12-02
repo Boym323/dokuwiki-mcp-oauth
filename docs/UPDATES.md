@@ -1,4 +1,4 @@
-# In-wiki updates (v0.2.3)
+# In-wiki updates
 
 [Čeština](AKTUALIZACE.cs.md) | **English**
 
@@ -11,12 +11,16 @@ First install v0.2.3 or newer through the standard Extension Manager using a ver
 ## Check and install
 
 1. In Administration → MCP OAuth, open Plugin updates and click Check for updates.
-2. The installed version and highest eligible version from the latest 30 releases of Boym323/dokuwiki-mcp-oauth are displayed. Prereleases are included and labelled; drafts are excluded. Versions are compared semantically, not by date.
+2. The installed version and highest eligible discovered version from the latest 30 releases of Boym323/dokuwiki-mcp-oauth are displayed. From v0.4.8, discovery also checks at most one next patch tag based on the higher of the installed and listed versions. Prereleases are included and labelled; drafts are excluded. Versions are compared semantically. If the desired release is absent from the list (e.g. a new minor release or multiple missing patches), enter its exact higher version number without the v prefix and click Check specific version. This calls only the fixed project's releases/tags/v{version} endpoint. The discovery source is displayed. A tag-detail HTTP 404 means not found; API denial, transport failure and invalid release metadata are errors, not proof that no update exists.
 3. Review the changes, make a complete consistent wiki backup and stop active MCP requests. Confirm the installation. Unattended updates are not performed.
-4. The plugin rechecks the selected release, downloads only its specific release ZIP and corresponding SHA-256 file, validates size, hash, archive structure and version. If GitHub provides an asset digest, it also verifies that digest. It backs up code and uses the native DokuWiki installer.
-5. Reload the admin page and verify OAuth metadata, reads, token renewal and restricted writes if enabled. OAuth configuration, keys, database and wiki data are not part of the update.
+4. The plugin rechecks the exact selected tag and confirmed metadata. The higher selected version need not be highest in the list. Changed metadata requires new confirmation. It downloads only the specific release ZIP and corresponding SHA-256 file, validates size, hash, archive structure and version. If GitHub provides an asset digest, it also verifies that digest. It backs up code and uses the native DokuWiki installer.
+5. Drain and restart all PHP workers serving the wiki after the update. Reload the admin page and verify OAuth metadata, reads, token renewal and restricted writes if enabled. OAuth configuration, keys, database and wiki data are not part of the update.
 
 SHA-256 from the same GitHub release protects against corruption and mismatched files; it is not an independent digital signature. You trust the project maintainer and GitHub. Test preview releases on an isolated copy first.
+
+## Older updater cannot find the new release
+
+This fix is included in v0.4.8 and later; it cannot change the already installed v0.4.6/v0.4.7 updater. Recheck the release list. If it remains stale while the exact release tag is available, a system administrator may use a one-time verified ZIP and the existing transactional Updater::applyPackage method in CLI as the actual PHP service account. First verify canonical paths, PHP 8.4 and extensions, a complete backup, all PHP workers and MCP traffic drained, protected storage, absence of both pending markers, and the pinned published ZIP SHA-256. Acquire the exclusive UpdateLock; do not overwrite live files or run the updater as root. If configuration or storage checks fail, do not bypass them. Upgrades from published v0.4.6/v0.4.7 packages are covered by integration tests. Adapt operational commands to the hosting environment and verified paths.
 
 ## Recovery
 

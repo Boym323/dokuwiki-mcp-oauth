@@ -1,4 +1,4 @@
-# Aktualizace přímo z DokuWiki (v0.2.3)
+# Aktualizace přímo z DokuWiki
 
 **Čeština** | [English](UPDATES.md)
 
@@ -11,12 +11,16 @@ Verzi v0.2.3 nebo novější nejprve nainstalujte standardním Správcem rozší
 ## Kontrola a instalace
 
 1. V Administrace → MCP OAuth otevřete Aktualizace pluginu a stiskněte Zkontrolovat aktualizace.
-2. Zobrazí se nainstalovaná a nejvyšší vhodná verze z posledních 30 vydání projektu Boym323/dokuwiki-mcp-oauth. Předběžná vydání jsou zahrnuta a označena, koncepty se ignorují. Verze se porovnávají semanticky, nikoli podle data.
+2. Zobrazí se nainstalovaná a nejvyšší vhodná nalezená verze z posledních 30 vydání projektu Boym323/dokuwiki-mcp-oauth. Od v0.4.8 se navíc přímo zkontroluje nejvýše jeden následující patch tag od vyšší z nainstalované a nalezené verze. Předběžná vydání jsou zahrnuta a označena, koncepty se ignorují. Verze se porovnávají semanticky. Pokud seznam neobsahuje požadovanou verzi (např. nová minor verze nebo více chybějících patchů), zadejte přesné číslo vyšší verze bez prefixu v a stiskněte Ověřit konkrétní verzi. Tato kontrola používá pouze pevný endpoint releases/tags/v{verze} daného projektu. Zdroj výsledku se zobrazí. 404 detailu znamená, že tag nebyl nalezen; odmítnutí API, síťová chyba a neplatná metadata jsou chyby, nikoli důkaz, že žádná aktualizace neexistuje.
 3. Pročtěte změny, vytvořte úplnou konzistentní zálohu wiki a zastavte aktivní MCP požadavky. Potvrďte instalaci. Aktualizátor neprovádí automatické aktualizace bez potvrzení.
-4. Plugin opět ověří vybranou verzi, stáhne pouze konkrétní release ZIP a odpovídající SHA-256, ověří velikost, hash, strukturu a verzi archivu. Pokud GitHub poskytuje digest assetu, ověří i jeho shodu. Poté vytvoří zálohu kódu a použije nativní instalátor DokuWiki.
-5. Obnovte administrační stránku a ověřte OAuth metadata, čtení, obnovu tokenu a případný omezený zápis. Konfigurace, klíče, databáze OAuth a data wiki nejsou součástí aktualizace.
+4. Plugin opět ověří přesný vybraný tag a potvrzená metadata. Není nutné, aby vybraná vyšší verze byla nejvyšší v seznamu. Při změně metadat je nutné nové potvrzení. Stáhne pouze konkrétní release ZIP a odpovídající SHA-256, ověří velikost, hash, strukturu a verzi archivu. Pokud GitHub poskytuje digest assetu, ověří i jeho shodu. Poté vytvoří zálohu kódu a použije nativní instalátor DokuWiki.
+5. Po aktualizaci ukončete a znovu spusťte všechny PHP workery obsluhující wiki. Obnovte administrační stránku a ověřte OAuth metadata, čtení, obnovu tokenu a případný omezený zápis. Konfigurace, klíče, databáze OAuth a data wiki nejsou součástí aktualizace.
 
 SHA-256 ze stejného GitHub vydání chrání před poškozením a záměnou souboru, není to nezávislý digitální podpis. Důvěřujete správci projektu a GitHubu. Preview vydání instalujte nejprve na izolované kopii.
+
+## Pokud starší aktualizátor novou verzi nenajde
+
+Tato oprava je součástí v0.4.8 a novějších; nemění již nainstalovaný kód v0.4.6/v0.4.7. Znovu zkontrolujte seznam vydání. Je-li stále zastaralý a přesný tag dostupný, správce může jednorázově použít ověřený ZIP a stávající transakční metodu Updater::applyPackage v CLI pod skutečným účtem PHP. Předem ověřte kanonické cesty, PHP 8.4 a rozšíření, úplnou zálohu, odstavení všech workerů a MCP provozu, funkční chráněné úložiště, nepřítomnost obou pending markerů a připnutý SHA-256 zveřejněného balíčku. Použijte exkluzivní UpdateLock; nepřepisujte soubory živé wiki ani nespouštějte updater jako root. Pokud kontrola konfigurace nebo úložiště selže, neobcházejte ji. Přechod z vydaných balíčků 0.4.6/0.4.7 je součástí integračních testů. Konkrétní provozní příkazy se musí přizpůsobit hostingu a ověřeným cestám.
 
 ## Obnova
 

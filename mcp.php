@@ -81,7 +81,10 @@ try {
     $mutationConfigured=$binarySupported&&MediaMutation::enabled($c);
     $mutationSupported=$mutationConfigured&&in_array('wiki:media:write',$scopes,true);
     if(in_array($method,['resources/list','resources/read'],true)) {
-        if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Resource unavailable']]);
+        if(!$binarySupported) {
+            if($method==='resources/list') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>[]]]);
+            json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Resource unavailable']]);
+        }
         $resource=['uri'=>ToolPolicy::PICKER_URI,'name'=>'DokuWiki attachment picker','mimeType'=>'text/html;profile=mcp-app'];
         if($method==='resources/list') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>[$resource]]]);
         $html=file_get_contents(__DIR__.'/src/media-picker.html');
