@@ -50,3 +50,8 @@ V původní čtecí iteraci byly všechny mediální mutace zakázané; experime
 
 ## Povinná provozní podmínka aktualizace
 - CI 46751567935 a 46751938922: publikovaný ZIP v0.3.0, odmítnutí přímé instalace, instalace bridge a kandidáta prošly; v druhém běhu prošel i rollback na úrovni souborů, konfigurace a OAuth. Bez restartu PHP se discovery neshodovalo deterministicky s instalovanou verzí. Příčina cache/workers je hypotéza; nelze považovat za hot reload. Po každé aktualizaci nebo rollbacku povinně odstavit/drainovat provoz, restartovat všechny PHP workery/pooly (včetně případného OPcache), ověřit verzi, whoAmI, seznam nástrojů a přístup ke stránce. Teprve potom obnovit provoz. Nový test ověřuje runtime po restartu; výsledek zatím neověřen. Best-effort opcache_invalidate v novém updateru nenahrazuje restart.
+
+## Ověření kandidáta a stav vydání (2. 12. 2026)
+- CI 46752453532, commit b4ea36ad97ca6a66062f49932acb7b063c02907d, skončilo success, 276 hlášení PASS. Ověřen reálný TLS přenos v izolované fixture (větší PNG), upload/replace/digest/delete/restore, ACL, blokace redirectu, souběh a ochrana referencí. Skutečný origin přílohy ChatGPT a Synology stále neověřeny.
+- Ověřena migrace ze skutečného publikovaného ZIP v0.3.0 na bridge v0.3.1 a kandidát v0.4.0, rollback v0.4.0 → v0.3.1; existující OAuth token funguje, runtime discovery odpovídá po restartu PHP. CI 46752453532 je důkaz izolovaného testu, nikoli produkčního nasazení.
+- PR #14 sloučen do main bf453a2cefe4eb750caf5ea34ec16fafdec10742; jeho workflow publikuje v0.3.1 až po úspěšném CI. V době zápisu publikace nepotvrzena. Kandidát v0.4.0 není vydán, zůstává defaultně bez zápisových oprávnění. Zachován bridge test whitelistu a historie obou jazykových changelogů. Nové CI ověří integraci větví.

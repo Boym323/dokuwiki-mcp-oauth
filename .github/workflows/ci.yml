@@ -27,7 +27,8 @@ jobs:
           python3 tests/check_changelog.py build/release-notes.md
       - name: Retrieve pinned migration bridge source
         run: |
-          git fetch --no-tags origin refs/heads/feat/updater-media-bridge
+          # The pinned bridge is now an ancestor of main; do not depend on a feature branch.
+          git cat-file -e 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc^{commit} || git fetch --no-tags origin 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc
           git cat-file -e 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc^{commit}
           git cat-file -e abd6f4027b4713a92c29c14528254b4435e18ded^{commit}
       - name: Retrieve published v0.3.0 migration baseline

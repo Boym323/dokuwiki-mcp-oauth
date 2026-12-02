@@ -61,6 +61,11 @@ try {
     denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','path traversal rejected');
     $sha=$make(['src/plugin.info.txt'=>"base other\n"]);
     denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','nested extension rejected');
+    $sha=$make(['action.php'=>'future native action','remote.php'=>'future native API']);
+    $media=Updater::inspect($path,'0.2.4',$sha);
+    check(isset($media['action.php'],$media['remote.php']),'future exact native root files accepted');
+    $sha=$make(['unknown.php'=>'bad']);
+    denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','other root files still denied');
     $sha=$make(['local.php'=>'private']);
     denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','unapproved root file rejected');
     $sha=$make(['src/UPDATER.PHP'=>'bad']);
