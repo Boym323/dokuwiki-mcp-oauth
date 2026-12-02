@@ -42,14 +42,14 @@ final class MimeConfig {
         $dir=rtrim(DOKU_CONF,'/');
         if(!is_dir($dir)||is_link($dir)||!is_readable($dir)) self::fail('mime_unsafe_file');
     }
-    private static function snapshot(string $path,bool $optional): array {
+    private static function snapshot(string $path,bool $optional,bool $readOnly=false): array {
         clearstatcache(true,$path);
         $stat=@lstat($path);
         if($stat===false) {
             if(!$optional||file_exists($path)||is_link($path)) self::fail('mime_unsafe_file');
             return ['exists'=>false,'bytes'=>'','mode'=>0600,'uid'=>null,'gid'=>null,'dev'=>null,'ino'=>null];
         }
-        if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||$stat['size']>self::MAX||($stat['mode']&07022)!==0)
+        if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||$stat['size']>self::MAX||($stat['mode']&($readOnly?07002:07022))!==0)
             self::fail('mime_unsafe_file');
         $f=@fopen($path,'rb');
         if(!$f) self::fail('mime_unsafe_file');
@@ -109,7 +109,14 @@ final class MimeConfig {
      * are read through the native parser; administrator applies offline. */
     public static function manualPlan(array $selected,bool $all=false): array {
         self::cascade();
-        $rows=self::report();
+        $base=self::snapshot(DOKU_CONF.'mime.conf',false,true);
+        $local=self::snapshot(self::path(),true,true);
+        $effective=self::effective($base,$local);
+        $rows=[];
+        foreach(self::mappings() as $ext=>$mime) {
+            $old=$effective[$ext]??'';
+            $rows[$ext]=['current'=>$old,'proposed'=>$mime,'ready'=>self::allowed($ext,$old)];
+        }
         $missing=array_keys(array_filter($rows,fn($row)=>!$row['ready']));
         if($all) $selected=$missing;
         if(!$selected||count($selected)>count($rows)||!array_is_list($selected)) self::fail('mime_select');

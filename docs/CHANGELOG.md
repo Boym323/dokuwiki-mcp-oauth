@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Responzivní administrace s přehledovými kartami, navigací sekcí, kategoriemi a filtrem MIME. Konkrétní diagnostika souboru, režimu, UID/GID a důvodu blokace. Ruční náhled pro DSM a jiné ACL prostředí bez změny oprávnění; automatická výměna zachovávající rozšířená DSM ACL zatím neověřena, ochrana automatického zápisu nezměněna. Limity nezměněny.
+
 ## v0.5.4 – 2026-12-02
 
 - Správa nativního MIME: tabulka katalogu, výběr nepřipravených typů nebo všech chybějících, náhled konkrétních změn, explicitní potvrzení, soukromá záloha, atomický zápis pouze do standardního mime.local.conf a nezávislé znovunačtení. Zachování nesouvisejících mapování, kontrola zastaralého náhledu, odmítnutí nestandardní cascade a nebezpečných souborů. Bez automatického povolování při aktualizaci a bez změny tokenů. Globální dopad na nativní DokuWiki je v UI uveden.

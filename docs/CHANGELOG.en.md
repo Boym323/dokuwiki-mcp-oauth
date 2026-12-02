@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Responsive administration dashboard, section navigation, MIME groups and filter. File/mode/UID/GID and specific blocking reason diagnostics. Manual preview for DSM and other ACL hosts without permission changes; automatic replacement preserving extended DSM ACLs remains unverified, automatic-write protections unchanged. Limits unchanged.
+
 ## v0.5.4 – 2026-12-02
 
 - Native MIME management: catalog table, select individual or all non-ready formats, exact change preview, explicit confirmation, private backup, atomic write to standard mime.local.conf only and fresh readback. Preserves unrelated mappings, rejects stale previews, nonstandard cascades and unsafe files. No automatic enablement on upgrade or token changes. UI explains the global native DokuWiki effect.

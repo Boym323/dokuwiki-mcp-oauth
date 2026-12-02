@@ -342,7 +342,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->button('update_check',$this->t('update_check'));
         echo '</form>';
         $this->formStart();
-        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.5.4" required></label></p>';
+        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.5.5" required></label></p>';
         $this->button('update_check_tag',$this->t('update_check_tag'));
         echo '</form>';
         if($this->updateChecked) {

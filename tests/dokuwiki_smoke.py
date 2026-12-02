@@ -1260,6 +1260,21 @@ $conf['mediarevisions']=1;
                 denied_mime=mime_post("mime_preview_all")
                 assert b"unsuitable for safe automatic editing" in denied_mime[2] and mime_other.read_bytes()==current_mime
                 mime_local.unlink();mime_other.rename(mime_local)
+                # DSM-like group-writable mode: safe read-only preview, no bypass.
+                mime_local.chmod(0o770)
+                original=mime_local.read_bytes()
+                dsm=status(req(admin_url),200,"group-writable MIME diagnostics")
+                assert b"0770" in dsm[2] and b"Group writable (possible DSM ACL)" in dsm[2]
+                blocked=mime_post("mime_preview_all")
+                assert b"unsuitable for safe automatic editing" in blocked[2]
+                manual=mime_post("mime_manual_all")
+                assert b"Manual preview ready; no file changed." in manual[2]
+                assert b"yaml !text/plain" in manual[2]
+                assert mime_local.read_bytes()==original and mime_local.stat().st_mode&0o777==0o770
+                bad=mime_post("mime_manual",**{"mime_exts[]":"php"})
+                assert b"Select one or more non-ready catalog formats." in bad[2]
+                mime_local.chmod(0o644)
+                print("PASS DSM-like mode diagnostics, manual catalog preview and no permission bypass",flush=True)
                 # Create missing mappings for a completely absent local file.
                 mime_local.unlink()
                 preview=mime_post("mime_preview_all")
