@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.5.0 – 2026-12-02
+
+### Bezpečnost aktualizátoru
+- Po nativní instalaci se kontroluje úplná shoda stromu souborů s manifestem ověřeného ZIP, s jedinou výjimkou kořenového `manager.dat` vytvářeného Správcem rozšíření. Neočekávaný nebo zastaralý soubor způsobí zamítnutí a rollback; není automaticky mazán z předchozí instalace. Přidány unit testy a integrační scénář úspěšného nativního kopírování s neočekávaným souborem. Ověření CI dosud neprovedeno.
+- Přechod z publikované v0.4.8 (připnutý SHA-256), rollback a zachování OAuth dat jsou součástí integračního scénáře. Stabilní vydání smí publikovat pouze úspěšný CI hlavní větve po push nebo výslovném ručním spuštění s volbou publikace; výchozí ruční spuštění pouze testuje. Produkční testy uploadu, replace, restore, konfliktu revize a odmítnutí nepovoleného ID byly provedeny na v0.4.8, nikoli na v0.5.0. Restart PHP po instalaci zůstává povinný.
+
 ## v0.4.8 – 2026-12-02
 
 ### Kompatibilita discovery se staršími OAuth tokeny

@@ -237,6 +237,14 @@ final class Updater
         }
         ksort($files);return $files;
     }
+    /** The native extension manager may write its root manager.dat metadata.
+     * Every other regular file must be part of the verified package, including
+     * files left behind from earlier releases. Never silently accept old code. */
+    private static function verifyInstalled(array $expected,array $actual): void {
+        unset($actual['manager.dat']);
+        ksort($expected);ksort($actual);
+        if($actual!==$expected) throw new UpdateException('update_install');
+    }
     private static function mkdir(string $path): void {
         if(is_link($path)||(!is_dir($path)&&!@mkdir($path,0700))||!is_dir($path)||!is_writable($path)) throw new UpdateException('update_backup');
     }
@@ -358,8 +366,7 @@ final class Updater
                 $native->installFromArchive($archive,'mcpoauth');
                 if(($native->getProcessed()['mcpoauth']??null)!==Installer::STATUS_UPDATED) throw new UpdateException('update_install');
             }
-            $after=self::tree($root);
-            foreach($manifest as $file=>$hash) if(($after[$file]??null)!==$hash) throw new UpdateException('update_install');
+            self::verifyInstalled($manifest,self::tree($root));
             if(self::version($root)!==$version) throw new UpdateException('update_install');
             // Best effort only: the administrator must restart/drain all PHP pools.
             foreach($manifest as $file=>$hash) {
