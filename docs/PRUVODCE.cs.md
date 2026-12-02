@@ -44,3 +44,7 @@ Pokud průvodce selže, přejděte na [diagnostiku](DIAGNOSTIKA.cs.md). Ruční 
 Další verze lze instalovat z administrace: [aktualizace a obnova](AKTUALIZACE.cs.md).
 
 Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny stránky, ke kterým má účet MCP odpovídající ACL. Pro úpravu je nutné ACL Edit, pro vytvoření Create. Mazání zůstává zakázáno. Změna odvolá současné OAuth tokeny.
+
+## Přehled administrace od v0.5.4
+
+Nahoře je skutečné číslo instalované verze (bez pevného označení předběžná), stav konfigurace zápisu stránek, příloh, importu, mediálního zámku a odhad limitů. Přehled není ověření aktuálních tokenů ChatGPT ani skutečné ACL. Nastavení serveru je rozděleno do skupin, uložení odvolává tokeny. Výměna tajného klíče a odvolání tokenů mají samostatná potvrzení a neukládají rozepsané změny. Po instalaci/rollbacku restartujte všechny PHP workery a otevřete administraci znovu; starý formulář se po výměně kódu již nevykresluje.

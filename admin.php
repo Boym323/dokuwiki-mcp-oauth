@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use dokuwiki\Extension\AdminPlugin;
-use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard,MediaMutation};
+use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard,MediaMutation,MimeConfig,MimeConfigException};
 use function DokuWikiMcpOAuth\config;
 
 if(!defined('DOKU_INC')) die();
@@ -15,6 +15,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
     private ?string $newSecret=null;
     private bool $success=false;
     private bool $updateChecked=false;
+    private bool $codeChanged=false;
+    private ?array $mimePlan=null;
+    private ?array $mimeResult=null;
     private ?array $updateInfo=null;
 
     public function getMenuText($language) {return 'MCP OAuth';}
@@ -32,6 +35,10 @@ class admin_plugin_mcpoauth extends AdminPlugin
     private function t(string $key): string {return $this->getLang($key);}
     private function e(string $key): string {return self::esc($this->t($key));}
     private function error(Throwable $e,string $fallback): string {
+        if($e instanceof MimeConfigException) {
+            $localized=$this->t($e->getMessage());
+            return $localized!==''?$localized:$this->t('mime_write_failed');
+        }
         if($e instanceof UpdateException) {
             $localized=$this->t($e->getMessage());
             return $localized!==''?$localized:$this->t('update_failed');
@@ -108,6 +115,8 @@ class admin_plugin_mcpoauth extends AdminPlugin
         require_once __DIR__.'/src/bootstrap.php';
         require_once __DIR__.'/src/OAuth.php';
         require_once __DIR__.'/src/Setup.php';
+        require_once __DIR__.'/src/Upstream.php';
+        require_once __DIR__.'/src/MimeConfig.php';
     }
     private static function field(string $name): string {
         $v=$_POST[$name]??'';
@@ -128,7 +137,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         try {
             $action=self::field('mcpoauth_action');
             $updateAction=in_array($action,['update_check','update_check_tag','update_apply','update_rollback'],true);
-            UpdateLock::acquire(in_array($action,['update_apply','update_rollback','media_prepare','media_activate'],true),$updateAction);
+            UpdateLock::acquire(in_array($action,['update_apply','update_rollback','media_prepare','media_activate','mime_apply'],true),$updateAction);
             if(in_array($action,['update_check','update_check_tag'],true)) {
                 $requested=$action==='update_check_tag'?self::field('update_tag'):null;
                 $this->updateInfo=Updater::check($requested);
@@ -143,9 +152,11 @@ class admin_plugin_mcpoauth extends AdminPlugin
                     if(UpdateLock::pending()) throw new UpdateException('update_recovery');
                     Updater::install($cfg,self::field('update_version'),self::field('update_fingerprint'));
                     $this->message=$this->t('update_installed');
+                    $this->codeChanged=true;
                 } else {
                     Updater::rollback($cfg);
                     $this->message=$this->t('update_rolled_back');
+                    $this->codeChanged=true;
                 }
             } elseif($action==='install') {
                 $this->load();
@@ -166,9 +177,28 @@ class admin_plugin_mcpoauth extends AdminPlugin
                     MediaGuard::activate($cfg);
                     $this->message=$this->t('media_activated');
                 }
+            } elseif(in_array($action,['mime_preview','mime_preview_all','mime_apply'],true)) {
+                $this->load();Setup::checkEnvironment();$cfg=config();
+                $selected=$_POST['mime_exts']??[];
+                if(!is_array($selected)) throw new MimeConfigException('mime_select');
+                if($action==='mime_apply') {
+                    if(self::field('mime_confirm')!=='yes') throw new MimeConfigException('mime_confirm_required');
+                    $this->mimeResult=MimeConfig::apply($cfg,$selected,self::field('mime_fingerprint'));
+                    $this->message=$this->t('mime_saved');
+                } else {
+                    $plan=MimeConfig::plan($selected,$action==='mime_preview_all');
+                    // Keep only the presentation data, not raw configuration bytes.
+                    $this->mimePlan=['changes'=>$plan['changes'],'fingerprint'=>$plan['fingerprint']];
+                    $this->message=$this->t('mime_preview_ready');
+                }
             } elseif(in_array($action,['rotate','revoke','save'],true)) {
                 $this->load();
                 if(self::field('change_confirm')!=='yes') throw new RuntimeException('Confirm token revocation and configuration change.');
+                if($action==='rotate'||$action==='revoke') {
+                    $this->newSecret=Setup::update($action);
+                    $this->message=$this->t($action==='rotate'?'rotate_completed':'revoke_completed');
+                    $this->success=true;return;
+                }
                 $writes=self::field('enable_writes')==='yes';
                 $pages=preg_split('/\R/u',self::field('write_pages'),-1,PREG_SPLIT_NO_EMPTY)?:[];
                 $pages=array_values(array_filter(array_map('trim',$pages),fn($p)=>$p!==''));
@@ -202,8 +232,69 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<button type="submit" class="button" name="mcpoauth_action" value="'.self::esc($action).'">'.self::esc($label).'</button> ';
     }
 
+    private function overview(array $c): void {
+        $pages=!$c['enable_writes']?'state_off':($c['write_pages']===['*']?'state_acl':'state_exact');
+        $media=!MediaMutation::destinationsConfigured($c)?'state_off':(($c['media_write_acl_all']??false)?'state_acl':'state_exact');
+        $guard=MediaGuard::available();
+        $mediaEnabled=$guard&&MediaMutation::destinationsConfigured($c);
+        $source=\DokuWikiMcpOAuth\FileImport::enabled($c);
+        echo '<h2 id="mcpoauth-overview">'.$this->e('overview').'</h2><p>'.$this->e('overview_help').'</p>';
+        echo '<nav aria-label="'. $this->e('sections').'"><ul>';
+        foreach(['updates'=>'update_title','connection'=>'connection','guard'=>'media_setup','config'=>'config','mime'=>'mime_title','tokens'=>'token_actions','diagnostics'=>'diagnostics'] as $id=>$key)
+            echo '<li><a href="#mcpoauth-'.self::esc($id).'">'.$this->e($key).'</a></li>';
+        echo '</ul></nav><table class="inline"><tbody>';
+        $rows=[
+            'page_settings'=>$this->t($pages),
+            'media_settings'=>$this->t($media).($media!=='state_off'&&!$guard?' – '.$this->t('state_blocked'):''),
+            'import_settings'=>$this->t(!$mediaEnabled||!$source?'state_off':(($c['media_file_public_https']??false)?'state_public':'state_hosts')),
+            'media_guard'=>$this->t($guard?'state_ready':'state_blocked'),
+            'limit_import'=>sprintf('%d MiB / %d MiB',(int)(MediaMutation::LEGACY_LIMIT/1048576),(int)(MediaMutation::transferLimit('fixture:file.pdf')/1048576)),
+            'limit_inline'=>'64 KiB',
+            'limit_export'=>sprintf('%d MiB',(int)(\DokuWikiMcpOAuth\Upstream::MEDIA_EXPORT_LIMIT/1048576)),
+        ];
+        foreach($rows as $key=>$value) echo '<tr><th scope="row">'.$this->e($key).'</th><td>'.self::esc($value).'</td></tr>';
+        echo '</tbody></table><p>'.$this->e('limit_help').'</p>';
+    }
+    private function mimePanel(): void {
+        echo '<h2 id="mcpoauth-mime">'.$this->e('mime_title').'</h2><p>'.$this->e('mime_scope_warning').'</p>';
+        try {$rows=MimeConfig::report();}
+        catch(Throwable $e) {echo '<p role="alert">'.self::esc($this->error($e,'mime_write_failed')).'</p>';return;}
+        $ready=count(array_filter($rows,fn($row)=>$row['ready']));
+        echo '<p><strong>'.self::esc(sprintf($this->t('mime_count'),$ready,count($rows))).'</strong></p>';
+        if($this->mimeResult!==null) {
+            echo '<p>'.self::esc(sprintf($this->t('mime_backup'),$this->mimeResult['backup'])).'</p><p>'.$this->e('mime_reload').'</p>';
+        }
+        if($this->mimePlan!==null) {
+            echo '<h3>'.$this->e('mime_preview_title').'</h3>';
+            $this->formStart();
+            echo '<table class="inline"><thead><tr><th scope="col">'.$this->e('mime_extension').'</th><th scope="col">'.$this->e('mime_current').'</th><th scope="col">'.$this->e('mime_proposed').'</th></tr></thead><tbody>';
+            foreach($this->mimePlan['changes'] as $ext=>$row) {
+                echo '<tr><th scope="row">'.self::esc($ext).'</th><td><code>'.self::esc($row['current']?:$this->t('mime_unset')).'</code></td><td><code>'.self::esc($row['proposed']).'</code></td></tr>';
+            }
+            echo '</tbody></table>';
+            foreach(array_keys($this->mimePlan['changes']) as $ext)
+                echo '<input type="hidden" name="mime_exts[]" value="'.self::esc($ext).'">';
+            echo '<input type="hidden" name="mime_fingerprint" value="'.self::esc($this->mimePlan['fingerprint']).'">';
+            echo '<p><label><input type="checkbox" name="mime_confirm" value="yes" required> '.$this->e('mime_confirm').'</label></p>';
+            $this->button('mime_apply',$this->t('mime_apply'));echo '</form>';
+        }
+        echo '<details'.($ready<count($rows)?' open':'').'><summary>'.$this->e('media_formats').'</summary>';
+        $this->formStart();
+        echo '<table class="inline"><thead><tr><th scope="col">'.$this->e('mime_extension').'</th><th scope="col">'.$this->e('mime_current').'</th><th scope="col">'.$this->e('mime_proposed').'</th><th scope="col">'.$this->e('mime_status').'</th></tr></thead><tbody>';
+        foreach($rows as $ext=>$row) {
+            echo '<tr><th scope="row"><label>';
+            if(!$row['ready']) echo '<input type="checkbox" name="mime_exts[]" value="'.self::esc($ext).'"> ';
+            echo self::esc($ext).'</label></th><td><code>'.self::esc($row['current']?:$this->t('mime_unset')).'</code></td><td><code>'.self::esc($row['ready']?'—':$row['proposed']).'</code></td><td>'.$this->e($row['ready']?'mime_ready':'mime_missing').'</td></tr>';
+        }
+        echo '</tbody></table>';
+        if($ready<count($rows)) {
+            $this->button('mime_preview',$this->t('mime_preview'));
+            $this->button('mime_preview_all',$this->t('mime_preview_all'));
+        }
+        echo '</form></details><p>'.$this->e('media_formats_help').'</p>';
+    }
     private function updaterPanel(?array $cfg): void {
-        echo '<h2>'.$this->e('update_title').'</h2>';
+        echo '<h2 id="mcpoauth-updates">'.$this->e('update_title').'</h2>';
         echo '<p>'.$this->e('update_help').'</p>';
         try {$current=Updater::version();}
         catch(Throwable) {echo '<p>'.$this->e('update_version_invalid').'</p>';return;}
@@ -215,7 +306,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->button('update_check',$this->t('update_check'));
         echo '</form>';
         $this->formStart();
-        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.4.8" required></label></p>';
+        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.5.4" required></label></p>';
         $this->button('update_check_tag',$this->t('update_check_tag'));
         echo '</form>';
         if($this->updateChecked) {
@@ -224,7 +315,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
             else {
                 echo '<p>'.$this->e('update_available').': <code>'.self::esc($r['version']).'</code>'.($r['preview']?' ('.$this->e('update_preview').')':'').'</p>';
                 echo '<p>'.$this->e($r['source']==='tag'?'update_source_tag':'update_source_list').'</p>';
-                if($r['notes']!=='') echo '<pre style="white-space:pre-wrap">'.self::esc($r['notes']).'</pre>';
+                if($r['notes']!=='') echo '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24em;overflow:auto">'.self::esc($r['notes']).'</pre>';
                 if(version_compare($r['version'],$current,'>')) {
                     if($cfg!==null&&class_exists(\ZipArchive::class)&&!UpdateLock::pending()) {
                         $this->formStart();
@@ -255,7 +346,14 @@ class admin_plugin_mcpoauth extends AdminPlugin
         catch(Throwable $e) {echo '<p>'.$this->e('update_busy').'</p>';return;}
         try {$displayVersion=Updater::version();} catch(Throwable) {$displayVersion='?';}
         echo '<h1><img src="'.self::esc(DOKU_BASE.'lib/plugins/mcpoauth/logo.svg').'" alt="" width="40" height="40" style="vertical-align:middle"> DokuWiki MCP OAuth</h1><p>'.self::esc(sprintf($this->t('release'),$displayVersion)).' · <a href="https://github.com/Boym323/dokuwiki-mcp-oauth">'.$this->e('documentation').'</a></p><p>'.$this->e('intro').'</p>';
-        if($this->message!==null) echo '<p role="status">'.($this->success?'✓ ':'✗ ').self::esc($this->message).'</p>';
+        if($this->message!==null) echo '<p role="'.($this->success?'status':'alert').'">'.($this->success?'✓ ':'✗ ').self::esc($this->message).'</p>';
+        // A successful code replacement may still be executing the old PHP class.
+        // Do not render a mixed-version configuration form or call old methods.
+        if($this->codeChanged) {
+            global $ID;
+            echo '<p><a href="'.self::esc(wl($ID,['do'=>'admin','page'=>'mcpoauth'])).'">'.$this->e('reload_admin').'</a></p>';
+            return;
+        }
         try {$this->load();Setup::checkEnvironment();}
         catch(Throwable $e) {echo '<p>'.self::esc($this->error($e,'environment_failed')).'</p>';$this->updaterPanel(null);return;}
         echo '<p>'.$this->e('environment_ok').'</p>';
@@ -280,9 +378,10 @@ class admin_plugin_mcpoauth extends AdminPlugin
         }
         try {$c=config();}
         catch(Throwable) {echo '<p>'.$this->e('invalid_config').'</p>';$this->updaterPanel(null);return;}
+        $this->overview($c);
         $this->updaterPanel($c);
         if(UpdateLock::pending()) return;
-        echo '<h2>'.$this->e('connection').'</h2><dl>';
+        echo '<h2 id="mcpoauth-connection">'.$this->e('connection').'</h2><dl>';
         foreach(['resource'=>$this->t('resource'),'issuer'=>$this->t('issuer'),'client_id'=>$this->t('client_id'),'redirect_uri'=>$this->t('callback_label'),'user'=>$this->t('wiki_account')] as $key=>$label) {
             echo '<dt>'.self::esc($label).'</dt><dd><code>'.self::esc($c[$key]).'</code></dd>';
         }
@@ -294,7 +393,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
             echo '<p><strong>'.$this->e('new_secret').'</strong></p><p><code id="mcpoauth-new-secret">'.self::esc($this->newSecret).'</code></p>';
         } else echo '<p>'.$this->e('secret_hidden').'</p>';
         echo '<p>'.$this->e('method').'</p>';
-        echo '<h2>'.$this->e('media_setup').'</h2>';
+        echo '<h2 id="mcpoauth-guard">'.$this->e('media_setup').'</h2>';
         $guardStatus=MediaGuard::status();
         echo '<p>'.$this->e('media_guard').' '.$this->e(match($guardStatus) {
             'ready'=>'media_guard_ready','pending'=>'media_guard_pending','incomplete'=>'media_guard_incomplete',
@@ -328,11 +427,13 @@ class admin_plugin_mcpoauth extends AdminPlugin
             echo '<p><label><input type="checkbox" name="media_restart_confirm" value="yes" required> '.$this->e('media_restart_confirm').'</label></p>';
             $this->button('media_activate',$this->t('media_activate'));echo '</form>';
         }
-        echo '<h2>'.$this->e('config').'</h2><p>'.$this->e('config_help').'</p>';
+        echo '<h2 id="mcpoauth-config">'.$this->e('config').'</h2><p>'.$this->e('config_help').'</p>';
         $this->formStart();
         $this->input('callback',$this->t('callback'),$c['redirect_uri'],'url');
+        echo '<fieldset><legend>'.$this->e('page_settings').'</legend>';
         echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
         echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
+        echo '</fieldset><fieldset><legend>'.$this->e('media_settings').'</legend>';
         echo '<p><label><input type="checkbox" name="media_write_acl_all" value="yes"'.(($c['media_write_acl_all']??false)===true?' checked':'').'> '.$this->e('media_acl_all').'</label></p><p>'.$this->e('media_acl_all_help').'</p>';
         echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="8" cols="72">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';
         // Admin-only, read-only overview of the currently saved exact IDs.
@@ -351,16 +452,21 @@ class admin_plugin_mcpoauth extends AdminPlugin
             echo '</ul>';
         }
         echo '</details><p>'.self::esc(sprintf($this->t('media_transfer_limit'),(int)(MediaMutation::transferLimit('fixture:file.pdf')/1048576))).'</p>';
-        $ready=\DokuWikiMcpOAuth\MediaFormats::nativeReady();
-        $catalog=\DokuWikiMcpOAuth\MediaFormats::extensions();
-        echo '<details><summary>'.$this->e('media_formats').'</summary><p>'.$this->e('media_formats_ready').' '.self::esc(implode(', ',$ready)).'</p><p>'.$this->e('media_formats_missing').' '.self::esc(implode(', ',array_diff($catalog,$ready))).'</p><p>'.$this->e('media_formats_help').'</p></details>';
+        echo '</fieldset><fieldset><legend>'.$this->e('import_settings').'</legend>';
         $public=($c['media_file_public_https']??false)===true;
         echo '<p><label>'.$this->e('media_file_mode').' <select name="media_file_mode"><option value="exact"'.(!$public?' selected':'').'>'.$this->e('media_file_exact').'</option><option value="public"'.($public?' selected':'').'>'.$this->e('media_file_public').'</option></select></label></p>';
         echo '<p>'.$this->e('media_file_warning').'</p>';
         echo '<p><label>'.$this->e('media_file_hosts').'<br><textarea name="media_file_hosts" rows="3" cols="55">'.self::esc(implode("\n",$c['media_file_hosts']??[])).'</textarea></label></p>';
-        echo '<p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
-        $this->button('save',$this->t('save'));$this->button('rotate',$this->t('rotate'));$this->button('revoke',$this->t('revoke'));echo '</form>';
-        echo '<h2>'.$this->e('diagnostics').'</h2><p>'.$this->e('storage_ok').'</p>';
+        echo '</fieldset><p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
+        $this->button('save',$this->t('save'));echo '</form>';
+        $this->mimePanel();
+        echo '<h2 id="mcpoauth-tokens">'.$this->e('token_actions').'</h2><p>'.$this->e('token_actions_help').'</p>';
+        foreach(['rotate','revoke'] as $action) {
+            $this->formStart();
+            echo '<p>'.$this->e($action.'_help').'</p><p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
+            $this->button($action,$this->t($action));echo '</form>';
+        }
+        echo '<h2 id="mcpoauth-diagnostics">'.$this->e('diagnostics').'</h2><p>'.$this->e('storage_ok').'</p>';
         try {
             $jwt=\dokuwiki\JWT::validate($c['upstream_token']);
             echo '<p>'.$this->e('native').' '.($jwt->getUser()===$c['user']?$this->e('native_valid'):$this->e('native_mismatch')).'</p>';

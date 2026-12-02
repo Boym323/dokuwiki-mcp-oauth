@@ -44,3 +44,7 @@ If setup fails, see [troubleshooting](TROUBLESHOOTING.md). Manual key generation
 Subsequent versions can be installed from administration: [updates and recovery](UPDATES.md).
 
 Since v0.2.5, enter `*` alone in the writable page list for all pages permitted by the MCP account ACL. Editing requires Edit, creation requires Create. Deletion remains blocked. The change revokes existing OAuth tokens.
+
+## Administration overview from v0.5.4
+
+The installed version label is neutral; local readiness and estimated limits are distinct from the current ChatGPT token and target ACL. Settings are grouped. Saving revokes tokens; rotation and revocation have separate confirmations and never save unsaved settings. After code installation or rollback restart all PHP workers and reopen administration; the stale configuration form is suppressed after code replacement.

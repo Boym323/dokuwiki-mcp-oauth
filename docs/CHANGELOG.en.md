@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.5.4 – 2026-12-02
+
+- Native MIME management: catalog table, select individual or all non-ready formats, exact change preview, explicit confirmation, private backup, atomic write to standard mime.local.conf only and fresh readback. Preserves unrelated mappings, rejects stale previews, nonstandard cascades and unsafe files. No automatic enablement on upgrade or token changes. UI explains the global native DokuWiki effect.
+
+- Administration review: neutral installed-version label, local configuration and limit overview, navigation and separated settings and sensitive token forms; corrected ACL, guard and PHP restart guidance. No stale configuration form after code replacement. Administrator session, CSRF and explicit confirmation protections remain. Production verification pending.
+
 ## v0.5.3 – 2026-12-02
 
 - Expanded technical attachment catalog for configuration, exports, logs, macro-free office documents, 3D models, archives, SQLite databases, packet captures and known RouterOS backup headers. New MIME readiness diagnostics in admin and core_getAccessStatus; local MIME configuration remains an independent requirement. New types are download-only, never executed or extracted; structured types and binary signatures are checked, not malware-scanned or verified restorable. Compound tar.gz/tar.bz2/tar.xz supported. Development only, no production verification yet.
