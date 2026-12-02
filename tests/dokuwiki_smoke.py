@@ -315,6 +315,62 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=browser_tokens["access_token"]))["login"]==USER
                         context.close();browser.close()
                     print("PASS Chromium consent POST follows registered cross-origin callback",flush=True)
+                    # Run the actual static picker in Chromium with a mock host.
+                    # This proves component behavior, not the real ChatGPT bridge.
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True)
+                        page=browser.new_page()
+                        page.goto("about:blank")
+                        page.evaluate("""() => {
+                            window.calls=[];
+                            window.openai={
+                                toolOutput:{writeConfigured:false},
+                                selectFiles:async()=>[{fileId:'file_fixture',fileName:'fixture.png',mimeType:'image/png'}],
+                                uploadFile:async()=>({fileId:'file_local'}),
+                                getFileDownloadUrl:async()=>({downloadUrl:'https://files.example.com/signed?fixture=secret'}),
+                                callTool:async(name,args)=>{
+                                    window.calls.push({name,args});
+                                    const data=name==='core_pickerProbeMediaFile'
+                                      ?{host:'files.example.com',configured:true,fetched:false}
+                                      :{ok:true,id:args.media,revision:123,sha256:'a'.repeat(64)};
+                                    return {content:[{type:'text',text:JSON.stringify(data)}]};
+                                }
+                            };
+                        }""")
+                        page.set_content((ROOT/"src/media-picker.html").read_text())
+                        assert not page.locator("#writes").is_visible()
+                        page.locator("#library").click()
+                        page.wait_for_function("document.getElementById('chosen').textContent==='fixture.png'")
+                        assert page.evaluate("window.calls.length")==0
+                        page.locator("#probe").click()
+                        page.wait_for_function("document.getElementById('status').textContent.includes('files.example.com')")
+                        assert page.evaluate("window.calls[0].name")=="core_pickerProbeMediaFile"
+                        assert "fixture=secret" not in page.locator("body").inner_text()
+                        page.evaluate("window.openai.toolOutput.writeConfigured=true;window.dispatchEvent(new Event('openai:set_globals'))")
+                        assert page.locator("#writes").is_visible()
+                        page.locator("#media").fill("playground:fixture.png")
+                        assert page.locator("#submit").is_disabled()
+                        page.locator("#confirm").check()
+                        page.locator("#submit").click()
+                        page.wait_for_function("document.getElementById('status').textContent.includes('Zápis potvrzen')")
+                        assert page.evaluate("window.calls[1].name")=="core_pickerUploadMediaFile"
+                        assert page.locator("#submit").is_disabled()
+                        page.locator("#local").set_input_files({"name":"local.png","mimeType":"image/png","buffer":b"fixture"})
+                        page.wait_for_function("document.getElementById('chosen').textContent==='local.png'")
+                        assert page.evaluate("window.calls.length")==2
+                        page.locator("#op").select_option("replace")
+                        page.locator("#revision").fill("123")
+                        page.locator("#sha").fill("a"*64)
+                        assert page.locator("#submit").is_disabled()
+                        page.locator("#confirm").check()
+                        page.locator("#submit").click()
+                        page.wait_for_function("window.calls.length===3")
+                        assert page.evaluate("window.calls[2].name")=="core_pickerReplaceMediaFile"
+                        assert page.evaluate("window.calls[2].args.file.file_id")=="file_local"
+                        assert page.evaluate("window.calls[2].args.expected_revision")==123
+                        assert "fixture=secret" not in page.locator("body").inner_text()
+                        browser.close()
+                    print("PASS Chromium picker explicit selection, no automatic writes, consent and private descriptor handoff (mock host)",flush=True)
                 csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',first[2]).group(1).decode()
                 # A second form or reload must not overwrite the first pending consent.
                 second=status(req(url({**q,"ui_locales":"cs-CZ"}),origin="https://chatgpt.com"),200,"cross-origin Czech OAuth navigation")
@@ -442,7 +498,25 @@ $conf['mediarevisions']=1;
                 probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://files.example.com/signed?token=fixture-only"}},token))
                 assert probe=={"host":"files.example.com","configured":True,"fetched":False}
                 rejected(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://127.0.0.1/private"}},token),"origin probe rejects literal IP")
-                print("PASS no-network file origin probe under read scope",flush=True)
+                bare=result(tool("core_probeMediaFile",{"file":"file_fixture"},token))
+                assert bare=={"received":"file_id_only","configured":False,"fetched":False,"next":"open_media_picker"}
+                rejected(tool("core_probeMediaFile",{"file":"https://files.example.com/signed"},token),"bare URL cannot become file import")
+                pick=js(status(rpc(MCP,"tools/call",{"name":"core_openMediaPicker","arguments":{}},token),200,"open picker read only"))["result"]
+                assert pick["structuredContent"]=={"writeConfigured":False}
+                resources=js(status(rpc(MCP,"resources/list",token=token),200,"picker resource list"))["result"]["resources"]
+                assert [r["uri"] for r in resources]==["ui://mcpoauth/media-picker.html"]
+                resource=js(status(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},token),200,"picker resource read"))["result"]["contents"][0]
+                assert "selectFiles" in resource["text"] and "getFileDownloadUrl" in resource["text"] and "core_pickerUploadMediaFile" in resource["text"]
+                assert resource["_meta"]["ui"]["csp"]=={"connectDomains":[],"resourceDomains":[]}
+                assert "error" in js(rpc(MCP,"resources/read",{"uri":"file:///etc/passwd"},token))
+                pickprobe=result(tool("core_pickerProbeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://files.example.com/signed"}},token))
+                assert pickprobe=={"host":"files.example.com","configured":True,"fetched":False}
+                rejected(tool("core_pickerUploadMediaFile",{"media":"mediawrite:sample.png","file":{"file_id":"file_fixture","download_url":"https://files.example.com/signed"}},token),"picker read scope cannot upload")
+                assert "core_pickerUploadMediaFile" in mnames and "core_pickerReplaceMediaFile" in mnames
+                for picker_name in ("core_pickerProbeMediaFile","core_pickerUploadMediaFile","core_pickerReplaceMediaFile"):
+                    descriptor=next(t for t in mtools if t["name"]==picker_name)
+                    assert descriptor["_meta"]["ui"]["visibility"]==["app"] and "openai/fileParams" not in descriptor["_meta"]
+                print("PASS no-network file origin probe and authorized picker fallback",flush=True)
                 for name in ("core_uploadMediaFile","core_replaceMediaFile"):
                     ftool=next(t for t in mtools if t["name"]==name)
                     assert ftool["_meta"]["openai/fileParams"]==["file"]
@@ -467,11 +541,11 @@ $conf['mediarevisions']=1;
                     rejected(tool("core_uploadMediaFile",from_file("/redirect"),mt),"attachment redirect denied")
                     rejected(tool("core_uploadMediaFile",from_file("/oversize"),mt),"oversized HTTPS attachment denied")
                     assert not lf.exists()
-                    large=result(tool("core_uploadMediaFile",from_file("/large.png"),mt))
+                    large=result(tool("core_pickerUploadMediaFile",from_file("/large.png"),mt))
                     assert large["ok"] and large["size"]>65536 and lf.read_bytes()==attachment.first
                     assert large["sha256"]==hashlib.sha256(attachment.first).hexdigest()
                     time.sleep(1.1)
-                    second_large=result(tool("core_replaceMediaFile",{**from_file("/replacement.png"),
+                    second_large=result(tool("core_pickerReplaceMediaFile",{**from_file("/replacement.png"),
                         "expected_revision":large["revision"],"expected_sha256":large["sha256"]},mt))
                     assert lf.read_bytes()==attachment.second and second_large["sha256"]==hashlib.sha256(attachment.second).hexdigest()
                     historical=result(tool("core_getMediaDigest",{"media":lid,"rev":large["revision"]},mt))
@@ -739,7 +813,8 @@ $conf['mediarevisions']=1;
                     raise RuntimeError("Locale fixture startup failed")
                 switch_locale("en", debug=True)
                 debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
-                assert not ({"core_getMedia","core_probeMediaFile"} & {t["name"] for t in debug_tools})
+                assert not ({"core_getMedia","core_probeMediaFile","core_openMediaPicker","core_pickerProbeMediaFile"} & {t["name"] for t in debug_tools})
+                assert "error" in js(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},token))
                 rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
                 assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()
@@ -779,7 +854,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.4.1"),("rollback","0.4.0")]:
+                for action,expected in [("install","0.4.2"),("rollback","0.4.1")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -809,8 +884,12 @@ $conf['mediarevisions']=1;
                     with zipfile.ZipFile(stable_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.3.0"
                         assert z.read("mcpoauth/composer.json")== (ROOT/"composer.json").read_bytes()
+                    preview_zip=Path(os.environ["MCP_PREVIEW_ZIP"]).resolve()
+                    assert hashlib.sha256(preview_zip.read_bytes()).hexdigest()=="6e928fecb05cd4736e73ade1fabfc3bd7775c12db6a54b3f4e0604de4a646df0"
+                    with zipfile.ZipFile(preview_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.4.0"
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
-                    candidate_zip=tmp/"candidate-0.4.0.zip"
+                    candidate_zip=tmp/"candidate-0.4.1.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -835,10 +914,13 @@ $conf['mediarevisions']=1;
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.4.0",candidate_zip),
+                        ("deny","0.3.0","0.4.1",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.4.0",candidate_zip),
-                        ("rollback","0.4.0","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.1",candidate_zip),
+                        ("rollback","0.4.1","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.0",preview_zip),
+                        ("install","0.4.0","0.4.1",candidate_zip),
+                        ("rollback","0.4.1","0.4.0",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -862,13 +944,15 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected=="0.4.0"), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected=="0.4.0")
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1"))
+                        assert ("core_openMediaPicker" in ns)==(expected=="0.4.1")
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
-                        assert (root/"action.php").exists()==(expected=="0.4.0")
-                        assert (root/"remote.php").exists()==(expected=="0.4.0")
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1"))
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.0 to v0.4.1 and rollback with existing token and picker discovery",flush=True)
 
 
 

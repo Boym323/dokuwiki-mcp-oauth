@@ -28,7 +28,7 @@ foreach(['local.php','private.pem','public.pem','oauth.sqlite'] as $name) {
 }
 $pointer=hash_file('sha256',DOKU_CONF.'mcpoauth.path');
 if($action==='install') {
-    fixtureCheck(Updater::version()==='0.4.0','installed version before update');
+    fixtureCheck(Updater::version()==='0.4.1','installed version before update');
     $zip=new ZipArchive();
     if($zip->open($archive,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('Fixture ZIP');
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS));
@@ -37,16 +37,16 @@ if($action==='install') {
         $rel=substr($file->getPathname(),strlen($root)+1);
         if($rel==='manager.dat') continue;
         $body=file_get_contents($file->getPathname());
-        if($rel==='VERSION') $body="0.4.1\n";
-        if($rel==='plugin.info.txt') $body=str_replace('v0.4.0','v0.4.1',$body);
+        if($rel==='VERSION') $body="0.4.2\n";
+        if($rel==='plugin.info.txt') $body=str_replace('v0.4.1','v0.4.2',$body);
         $zip->addFromString('mcpoauth/'.$rel,$body);
     }
     $zip->close();
     $sha=hash_file('sha256',$archive);
     // Simulate an interrupted native copy with a new file and a modified old one.
     try {
-        Updater::applyPackage($cfg,$archive,'0.4.1',$sha,static function()use($root):void {
-            file_put_contents($root.'/VERSION',"0.4.1\n");
+        Updater::applyPackage($cfg,$archive,'0.4.2',$sha,static function()use($root):void {
+            file_put_contents($root.'/VERSION',"0.4.2\n");
             file_put_contents($root.'/src/fault-injection.php','fixture');
             throw new RuntimeException('synthetic installation failure');
         });
@@ -54,17 +54,17 @@ if($action==='install') {
     } catch(UpdateException $e) {
         fixtureCheck($e->getMessage()==='update_restored','failed install automatically restores old code');
     }
-    fixtureCheck(Updater::version()==='0.4.0'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
-    Updater::applyPackage($cfg,$archive,'0.4.1',$sha);
-    fixtureCheck(Updater::version()==='0.4.1'&&Updater::previous($cfg)==='0.4.0'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
+    fixtureCheck(Updater::version()==='0.4.1'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
+    Updater::applyPackage($cfg,$archive,'0.4.2',$sha);
+    fixtureCheck(Updater::version()==='0.4.2'&&Updater::previous($cfg)==='0.4.1'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
     try {
-        Updater::applyPackage($cfg,$archive,'0.4.1',$sha);
+        Updater::applyPackage($cfg,$archive,'0.4.2',$sha);
         throw new RuntimeException('Same version reinstall accepted');
     } catch(UpdateException $e) {fixtureCheck($e->getMessage()==='update_changed','same version update rejected');}
 } elseif($action==='rollback') {
-    fixtureCheck(Updater::version()==='0.4.1','updated version before rollback');
+    fixtureCheck(Updater::version()==='0.4.2','updated version before rollback');
     Updater::rollback($cfg);
-    fixtureCheck(Updater::version()==='0.4.0'&&!UpdateLock::pending(),'manual rollback restores previous version');
+    fixtureCheck(Updater::version()==='0.4.1'&&!UpdateLock::pending(),'manual rollback restores previous version');
 } else exit(2);
 foreach($before as $name=>$hash) fixtureCheck(hash_file('sha256',$cfg['state_dir'].'/'.$name)===$hash,'OAuth state unchanged: '.$name);
 fixtureCheck(hash_file('sha256',DOKU_CONF.'mcpoauth.path')===$pointer,'relative config pointer unchanged');

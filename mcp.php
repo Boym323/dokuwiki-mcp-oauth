@@ -51,7 +51,7 @@ try {
     $upstream->assertIdentity();
     // Do not expose media tools on an upstream version whose media ACL was not inspected.
     $mediaSupported=false;
-    if($method==='tools/list' || ($method==='tools/call' && (ToolPolicy::isMediaRead($rpc->params->name)||ToolPolicy::isMediaWrite($rpc->params->name)))) {
+    if(in_array($method,['tools/list','resources/list','resources/read'],true) || ($method==='tools/call' && (ToolPolicy::isMediaRead($rpc->params->name)||ToolPolicy::isMediaWrite($rpc->params->name)))) {
         try {$mediaSupported=ToolPolicy::supportsMediaRead($upstream->call('core_getWikiVersion'));}
         catch(Throwable) {error_log('mcpoauth: media version check unavailable');}
     }
@@ -59,14 +59,38 @@ try {
     // The configured upstream is this wiki's fixed native MCP endpoint.
     $binarySupported=$mediaSupported&&! \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging();
     $mutationSupported=$binarySupported&&MediaMutation::enabled($c)&&in_array('wiki:media:write',$scopes,true);
+    if(in_array($method,['resources/list','resources/read'],true)) {
+        if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Resource unavailable']]);
+        $resource=['uri'=>ToolPolicy::PICKER_URI,'name'=>'DokuWiki attachment picker','mimeType'=>'text/html;profile=mcp-app'];
+        if($method==='resources/list') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>[$resource]]]);
+        $html=file_get_contents(__DIR__.'/src/media-picker.html');
+        if(!is_string($html)) throw new RuntimeException('Picker resource unavailable');
+        $resource['text']=$html;
+        $resource['_meta']=['ui'=>['prefersBorder'=>true,'csp'=>['connectDomains'=>[],'resourceDomains'=>[]]],
+            'openai/widgetCSP'=>['connect_domains'=>[],'resource_domains'=>[]]];
+        json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['contents'=>[$resource]]]);
+    }
     $forward=['jsonrpc'=>'2.0','id'=>$id,'method'=>$method];
     if($method==='tools/call') {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
-        if($name==='core_probeMediaFile') {
+        if($name==='core_openMediaPicker') {
+            if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment picker unavailable.']],'isError'=>true]]);
+            $ready=$mutationSupported&&!empty($c['media_file_hosts']);
+            $result=['content'=>[['type'=>'text','text'=>'Select a non-sensitive file using the attachment picker. No transfer to the wiki occurs until you explicitly request it.']],
+                'structuredContent'=>['writeConfigured'=>$ready],'isError'=>false];
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if(in_array($name,['core_probeMediaFile','core_pickerProbeMediaFile'],true)) {
             // Diagnostics do not contact any network destination or reveal a signed URL.
             try {
                 if(!$binarySupported) throw new MediaMutationException('media_probe_unavailable');
+                if(is_string($args['file'])) {
+                    // A client that did not resolve fileParams supplies an ID alone.
+                    // Never guess a URL or turn this diagnostic into a network request.
+                    $value=['received'=>'file_id_only','configured'=>false,'fetched'=>false,'next'=>'open_media_picker'];
+                    json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
+                }
                 $host=\DokuWikiMcpOAuth\FileImport::originHost($args['file']->download_url);
                 $value=['host'=>$host,'configured'=>in_array($host,$c['media_file_hosts'],true),'fetched'=>false];
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
@@ -183,6 +207,9 @@ try {
         $forward['params']=$rpc->params;
     }
     $response=$upstream->rpc($forward);
+    if($method==='initialize' && isset($response['result'])) {
+        $response['result']->capabilities=(object)array_replace((array)($response['result']->capabilities??new stdClass()),['resources'=>(object)[]]);
+    }
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
         $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile'],true))));
@@ -228,26 +255,34 @@ try {
                 'download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
                 'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
                 'required'=>['download_url','file_id'],'additionalProperties'=>false];
-            foreach(['core_uploadMediaFile','core_replaceMediaFile'] as $name) {
+            foreach(['core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'] as $name) {
                 $properties=['media'=>(object)['type'=>'string'],'file'=>$file];
-                if($name==='core_replaceMediaFile') {
+                if(in_array($name,['core_replaceMediaFile','core_pickerReplaceMediaFile'],true)) {
                     $properties['expected_revision']=(object)['type'=>'integer','minimum'=>1];
                     $properties['expected_sha256']=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
                 }
-                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB). '.($name==='core_uploadMediaFile'?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
+                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false],
-                    '_meta'=>(object)['openai/fileParams'=>['file']]];
+                    '_meta'=>str_starts_with($name,'core_picker')?(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']:(object)['openai/fileParams'=>['file']]];
             }
         }
+        if($binarySupported&&in_array('core_openMediaPicker',$allowed,true)) {
+            $tools[]=(object)['name'=>'core_openMediaPicker','title'=>'DokuWiki: vybrat přílohu','description'=>'Open an interactive user-controlled attachment picker. Use when automatic fileParams resolution does not work. The picker can diagnose the origin or upload an explicitly selected file if configured.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
+                'outputSchema'=>(object)['type'=>'object','properties'=>(object)['writeConfigured'=>(object)['type'=>'boolean']],'required'=>['writeConfigured'],'additionalProperties'=>false],
+                '_meta'=>(object)['ui'=>(object)['resourceUri'=>ToolPolicy::PICKER_URI],'openai/outputTemplate'=>ToolPolicy::PICKER_URI]];
+        }
         if($binarySupported&&in_array('core_probeMediaFile',$allowed,true)) {
-            $tools[]=(object)['name'=>'core_probeMediaFile','description'=>'Report only the HTTPS hostname of a ChatGPT attachment URL and whether it is configured. Does not fetch, resolve DNS, upload, reveal the URL or change settings.',
+            foreach(['core_probeMediaFile','core_pickerProbeMediaFile'] as $probeName) {
+            $tools[]=(object)['name'=>$probeName,'description'=>'Report only the HTTPS hostname of a ChatGPT attachment URL and whether it is configured. Does not fetch, resolve DNS, upload, reveal the URL or change settings.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)['file'=>(object)['type'=>'object',
                     'properties'=>(object)['download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
                         'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
                     'required'=>['download_url','file_id'],'additionalProperties'=>false]],
                     'required'=>['file'],'additionalProperties'=>false],
-                '_meta'=>(object)['openai/fileParams'=>['file']]];
+                '_meta'=>$probeName==='core_pickerProbeMediaFile'?(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']:(object)['openai/fileParams'=>['file']]];
+            }
         }
         if($mediaSupported) {
             $readDefs=['core_getMediaDownloadLink'=>'Returns a native wiki download URL for a readable media revision. The browser must independently satisfy wiki ACL; no credentials or public access are granted.'];
@@ -267,7 +302,7 @@ try {
             $tool->securitySchemes=$scheme;
             if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
                 $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name),
-                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile'],true),
+                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile','core_pickerReplaceMediaFile'],true),
                     'openWorldHint'=>ToolPolicy::isFileWrite($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)];
             }
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));

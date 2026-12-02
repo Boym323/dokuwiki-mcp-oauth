@@ -8,6 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.1 – 2026-12-02
+
+### Předběžná oprava přenosu příloh
+- Diagnostika nerozpoznaného fileParams: samotné ID souboru je pouze stav bez stažení, nikoliv URL ani oprávnění k zápisu. Přímý import stále vyžaduje plný objekt.
+- Alternativní komponenta pro výběr souboru z knihovny ChatGPT nebo disku využívá autorizované window.openai API a privátní nástroje bez automatického převodu fileParams. Uživatel výslovně potvrdí cílové ID a operaci; zachovány allowlist, OAuth, guard, MIME a SHA-256. Přenos a komponenta v reálném klientu zatím neověřeny.
+- Omezený statický MCP resource; bez libovolných cest, bez externího kódu či síťového přístupu komponenty. Testy diagnostiky, ACL a importu přes aliasy; vydat pouze jako pre-release po zeleném CI.
+
 ## v0.4.0 – 2026-12-01
 
 ### Předběžné vydání (pro řízené provozní ověření)

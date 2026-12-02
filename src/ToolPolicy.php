@@ -15,8 +15,10 @@ final class ToolPolicy
         'core_getPageInfo', 'core_getPageHistory', 'core_getPageLinks',
         'core_getRecentPageChanges',
     ];
-    // Read-only media operations; all media mutations remain denied.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile'];
+    // Picker fallback keeps URL resolution inside a user-authorized ChatGPT component.
+    public const PICKER_URI='ui://mcpoauth/media-picker.html';
+    // Media writes are controlled by an independent scope and exact allowlist.
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile'];
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
@@ -25,9 +27,9 @@ final class ToolPolicy
         return $version === 'Release 2026-07-14c "Mort"';
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
-    private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile'];
+    private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];
     public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true);}
-    public static function isFileWrite(string $name): bool {return in_array($name,['core_uploadMediaFile','core_replaceMediaFile'],true);}
+    public static function isFileWrite(string $name): bool {return in_array($name,['core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'],true);}
     public static function mediaWriteTools(): array {return self::MEDIA_WRITE;}
     private const ARGUMENTS = [
         'core_whoAmI'=>[], 'core_getWikiVersion'=>[], 'core_aclCheck'=>['page'],
@@ -40,6 +42,10 @@ final class ToolPolicy
         'core_getMedia'=>['media','rev'],
         'core_getMediaDigest'=>['media','rev'], 'core_getMediaDownloadLink'=>['media','rev'],
         'core_probeMediaFile'=>['file'],
+        'core_openMediaPicker'=>[],
+        'core_pickerProbeMediaFile'=>['file'],
+        'core_pickerUploadMediaFile'=>['media','file'],
+        'core_pickerReplaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
         'core_uploadMedia'=>['media','base64','sha256'],
         'core_uploadMediaFile'=>['media','file'],
@@ -76,6 +82,16 @@ final class ToolPolicy
             || !is_string($request->method ?? null) || self::allowedTools($scopes) === []) {
             throw new DomainException('MCP request denied');
         }
+        if ($request->method==='resources/list') {
+            if(isset($request->params)&&(!$request->params instanceof stdClass||get_object_vars($request->params)!==[]))
+                throw new DomainException('Invalid resource list');
+            return;
+        }
+        if ($request->method==='resources/read') {
+            if(!($request->params??null) instanceof stdClass||array_keys(get_object_vars($request->params))!==['uri']||
+                ($request->params->uri??null)!==self::PICKER_URI) throw new DomainException('Resource denied');
+            return;
+        }
         if (in_array($request->method, self::LIFECYCLE, true)) {
             return;
         }
@@ -95,12 +111,14 @@ final class ToolPolicy
             $ok=match($key) {
                 'rev','first','depth','timestamp','expected_revision','source_revision','limit','offset'=>is_int($value)&&$value>=0,
                 'hash','author','isminor'=>is_bool($value),
-                'file'=>$value instanceof stdClass,
+                'file'=>$value instanceof stdClass || ($name==='core_probeMediaFile' && is_string($value) && preg_match('/^file_[a-zA-Z0-9_-]{1,250}$/D',$value)===1),
                 default=>is_string($value),
             };
             if(!$ok) throw new DomainException('Invalid tool argument');
         }
-        if(self::isFileWrite($name)||$name==='core_probeMediaFile') {
+        // A bare ID is accepted ONLY as a diagnostic; it cannot resolve or fetch a file.
+        if($name==='core_probeMediaFile' && is_string($arguments->file??null)) return;
+        if(self::isFileWrite($name)||in_array($name,['core_probeMediaFile','core_pickerProbeMediaFile'],true)) {
             $f=$arguments->file??null;
             if(!$f instanceof stdClass||array_diff(array_keys(get_object_vars($f)),['download_url','file_id','mime_type','file_name'])||
                 !is_string($f->download_url??null)||strlen($f->download_url)>8192||
@@ -109,7 +127,7 @@ final class ToolPolicy
             foreach(['mime_type','file_name'] as $k) if(isset($f->$k)&&(!is_string($f->$k)||strlen($f->$k)>512))
                 throw new DomainException('Invalid file metadata');
         }
-        if (self::isMediaRead($name)&&$name!=='core_probeMediaFile') {
+        if (self::isMediaRead($name)&&!in_array($name,['core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile'],true)) {
             // Conservative ASCII IDs for the first iteration; no path traversal,
             // wildcard ACL probes, regex patterns, URL encoding or ambiguous IDs.
             $list = in_array($name,['core_listMedia','core_searchMedia'],true);
@@ -139,7 +157,7 @@ final class ToolPolicy
                 if(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?11184812:87384)||!$hash($arguments->sha256??null))
                     throw new DomainException('Invalid media bytes or SHA-256');
             }
-            if(!in_array($name,['core_uploadMedia','core_uploadMediaFile'],true)) {
+            if(!in_array($name,['core_uploadMedia','core_uploadMediaFile','core_pickerUploadMediaFile'],true)) {
                 $rev=$arguments->expected_revision??null;$expected=$arguments->expected_sha256??null;
                 if(!is_int($rev)||$rev<0||($rev===0?
                     ($name!=='core_restoreMedia'||$expected!==''):!$hash($expected)))
