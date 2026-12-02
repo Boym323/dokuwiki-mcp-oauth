@@ -8,6 +8,9 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+### Bezpečnost aktualizátoru
+- Po nativní instalaci se kontroluje úplná shoda stromu souborů s manifestem ověřeného ZIP, s jedinou výjimkou kořenového `manager.dat` vytvářeného Správcem rozšíření. Neočekávaný nebo zastaralý soubor způsobí zamítnutí a rollback; není automaticky mazán z předchozí instalace. Přidány unit testy a integrační scénář úspěšného nativního kopírování s neočekávaným souborem. Ověření CI dosud neprovedeno.
+
 ## v0.4.8 – 2026-12-02
 
 ### Kompatibilita discovery se staršími OAuth tokeny

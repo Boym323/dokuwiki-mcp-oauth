@@ -55,6 +55,22 @@ if($action==='install') {
         fixtureCheck($e->getMessage()==='update_restored','failed install automatically restores old code');
     }
     fixtureCheck(Updater::version()==='0.4.8'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
+    // A native installer may report success even with a stray executable.
+    // Install the valid package, then inject an unexpected file without
+    // throwing; post-install verification itself must detect and roll back.
+    try {
+        Updater::applyPackage($cfg,$archive,'0.4.9',$sha,static function($package)use($root):void {
+            $native=new \dokuwiki\plugin\extension\Installer(true);
+            $native->installFromArchive($package,'mcpoauth');
+            if(($native->getProcessed()['mcpoauth']??null)!==\dokuwiki\plugin\extension\Installer::STATUS_UPDATED)
+                throw new RuntimeException('Fixture native installation failed');
+            file_put_contents($root.'/src/unexpected-fixture.php','<?php /* synthetic */');
+        });
+        throw new RuntimeException('Unexpected installed file was not detected');
+    } catch(UpdateException $e) {
+        fixtureCheck($e->getMessage()==='update_restored','unexpected installed file triggers rollback');
+    }
+    fixtureCheck(Updater::version()==='0.4.8'&&!file_exists($root.'/src/unexpected-fixture.php')&&!UpdateLock::pending(),'unexpected file removed by verified rollback');
     Updater::applyPackage($cfg,$archive,'0.4.9',$sha);
     fixtureCheck(Updater::version()==='0.4.9'&&Updater::previous($cfg)==='0.4.8'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
     try {
