@@ -200,7 +200,7 @@ $conf['mediarevisions']=1;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediawrite:batch-a.png','mediawrite:batch-b.png','mediawrite:batch-c.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediawrite:batch-a.png','mediawrite:batch-b.png','mediawrite:batch-c.png','mediawrite:batch-d.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -634,7 +634,15 @@ $conf['mediarevisions']=1;
                     partial_data=json.loads(partial["result"]["content"][0]["text"])
                     assert [x["status"] for x in partial_data["items"]]==["unconfirmed","not_attempted"]
                     assert not (wiki/"data/media/mediawrite/batch-c.png").exists()
-                    print("PASS non-atomic batch upload, preflight, ACL scope and stop-on-error",flush=True)
+                    mixed={"media_ids":["mediawrite:batch-c.png",batch_ids[0],"mediawrite:batch-d.png"],"files":[batch_file("/replacement.png"),batch_file("/large.png"),batch_file("/large.png")]}
+                    partial=tool("core_uploadMediaFiles",mixed,mt)
+                    assert partial["result"]["isError"]
+                    partial_data=json.loads(partial["result"]["content"][0]["text"])
+                    assert [x["status"] for x in partial_data["items"]]==["confirmed","unconfirmed","not_attempted"]
+                    assert (wiki/"data/media/mediawrite/batch-c.png").read_bytes()==attachment.second
+                    assert not (wiki/"data/media/mediawrite/batch-d.png").exists()
+                    assert (wiki/"data/media/mediawrite/batch-a.png").read_bytes()==attachment.first
+                    print("PASS non-atomic batch upload, preflight, ACL scope and stop-on-error with retained success",flush=True)
                     lid="mediawrite:large_import.png"
                     lf=wiki/"data/media/mediawrite/large_import.png"
                     def from_file(path,host="files.example.com"):

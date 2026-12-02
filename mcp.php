@@ -172,6 +172,7 @@ try {
                 if($failed) {$items[]=['id'=>$media,'status'=>'not_attempted'];continue;}
                 try {
                     $value=MediaMutation::request($c,$upstream,'core_uploadMediaFile',['media'=>$media,'file'=>$args['files'][$i]]);
+                    if(($value['ok']??false)!==true||($value['id']??null)!==$media||!is_int($value['revision']??null)||$value['revision']<=0||!is_int($value['size']??null)||$value['size']<1||$value['size']>MediaMutation::LIMIT||!is_string($value['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new MediaMutationException('media_operation_unconfirmed');
                     $items[]=['id'=>$media,'status'=>'confirmed','revision'=>$value['revision'],'size'=>$value['size'],'sha256'=>$value['sha256']];
                 } catch(Throwable) {
                     $failed=true;
@@ -311,7 +312,7 @@ try {
         // Descriptors describe administrator-enabled capabilities, not the
         // current token's authorization. Calls still enforce the real token.
         $allowed=ToolPolicy::allowedTools($configuredScopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile','core_inspectMediaFile'],true))));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && !ToolPolicy::isMediaLink($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile','core_inspectMediaFile'],true))));
         $tools[]=(object)['name'=>'core_getAccessStatus',
             'description'=>'Read current OAuth scopes and media readiness flags; no credentials, file IDs, paths, or URLs. Does not change anything.',
             'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
