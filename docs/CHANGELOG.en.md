@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.5.4 – 2026-12-02
+
 - Administration review: neutral installed-version label, local configuration and limit overview, navigation and separated settings and sensitive token forms; corrected ACL, guard and PHP restart guidance. No stale configuration form after code replacement. Administrator session, CSRF and explicit confirmation protections remain. Production verification pending.
 
 ## v0.5.3 – 2026-12-02

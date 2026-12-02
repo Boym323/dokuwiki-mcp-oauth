@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.5.4 – 2026-12-02
+
 - Revize administrace: neutrální označení instalované verze, přehled konfigurace a odhadů limitů, navigace a oddělené formuláře zápisů, importu a citlivých tokenových akcí; opravené texty ACL, mediálního zámku a restartu PHP. Po výměně kódu se nezobrazuje formulář staré třídy. Ochrany admin session, CSRF a explicitního potvrzení zůstávají. Produkční ověření zatím neprovedeno.
 
 ## v0.5.3 – 2026-12-02
