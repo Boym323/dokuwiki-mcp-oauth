@@ -273,7 +273,7 @@ $conf['mediarevisions']=1;
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 verifier=secrets.token_urlsafe(64)
                 challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-                q={"action":"authorize","client_id":CLIENT,"redirect_uri":CALLBACK,"response_type":"code","scope":"wiki:read wiki:write",
+                q={"action":"authorize","client_id":CLIENT,"redirect_uri":CALLBACK,"response_type":"code","scope":"wiki:read wiki:write wiki:media:read",
                    "state":secrets.token_hex(24),"code_challenge":challenge,"code_challenge_method":"S256","resource":MCP}
                 def url(q):return ISSUER+"/oauth.php?"+urllib.parse.urlencode(q)
                 status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected")
@@ -412,7 +412,22 @@ $conf['mediarevisions']=1;
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
                 assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
-                assert not ({"core_saveMedia","core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia","plugin_mcpoauth_executeMediaIntent"} & names)
+                assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & names)
+                assert {"core_uploadMedia","core_uploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=names
+                auth_status=result(tool("core_getAccessStatus",token=token))
+                assert set(auth_status["granted_scopes"])=={"wiki:read","wiki:write","wiki:media:read"}
+                assert set(auth_status["configured_scopes"])=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"}
+                assert auth_status["media_write_configured"] and not auth_status["media_write_authorized"]
+                for name,scope in [("core_getMedia","wiki:media:read"),("core_uploadMediaFile","wiki:media:write"),("core_savePage","wiki:write")]:
+                    d=next(t for t in tools if t["name"]==name)
+                    assert d["securitySchemes"]==d["_meta"]["securitySchemes"]==[{"type":"oauth2","scopes":["wiki:read",scope]}]
+                before_missing=tool("core_uploadMediaFile",{"media":"mediawrite:sample.png","file":{"file_id":"fixture","download_url":"https://files.example.com/signed"}},token)
+                assert before_missing["result"]["isError"]
+                hint=before_missing["result"]["_meta"]["mcp/www_authenticate"][0]
+                assert 'error="insufficient_scope"' in hint and 'error_description=' in hint and 'resource_metadata=' in hint
+                assert set(re.search(r'scope="([^"]+)"',hint).group(1).split())=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"}
+                assert not (wiki/"data/media/mediawrite/sample.png").exists()
+                print("PASS configured discovery without grant, metadata mirror and scope challenge before side effects",flush=True)
                 public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
                 assert public["id"]=="mediaopen:sample.txt"
                 assert public["size"]==len(b"fixture-media-allowed")
@@ -479,8 +494,26 @@ $conf['mediarevisions']=1;
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                 assert login[0] in (200,302,303)
+                # Explicit base-only token: no grandfathered media access. Discovery
+                # is still available and the challenge requests the missing grant.
+                lv=secrets.token_urlsafe(64)
+                lq={**q,"scope":"wiki:read","state":secrets.token_hex(24),
+                    "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(lv.encode()).digest()).decode().rstrip("=")}
+                lc=status(req(url(lq)),200,"base-only OAuth consent")
+                lcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',lc[2]).group(1).decode()
+                lg=status(req(url(lq),{"csrf":lcsrf,"approve":"yes"}),302,"base-only OAuth grant")
+                lcode=urllib.parse.parse_qs(urllib.parse.urlparse(lg[1]["Location"]).query)["code"][0]
+                lt=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                    "client_secret":SECRET,"redirect_uri":CALLBACK,"code":lcode,"code_verifier":lv,"resource":MCP}),200,"base-only access token"))["access_token"]
+                assert result(tool("core_getAccessStatus",token=lt))["granted_scopes"]==["wiki:read"]
+                assert result(tool("core_getPage",{"page":"nodered"},lt))
+                ld=tool("core_getMedia",{"media":"mediaopen:sample.txt"},lt)
+                assert ld["result"]["isError"] and "wiki:media:read" in ld["result"]["_meta"]["mcp/www_authenticate"][0]
+                assert "error" in js(rpc(MCP,"resources/read",{"uri":"ui://mcpoauth/media-picker.html"},lt))
+                assert {"core_getMedia","core_uploadMediaFile"}<={d["name"] for d in js(rpc(MCP,"tools/list",token=lt))["result"]["tools"]}
+                print("PASS base-only legacy-equivalent grant cannot read media or picker resource",flush=True)
                 mv=secrets.token_urlsafe(64)
-                mq={**q,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                mq={**q,"scope":"wiki:read wiki:media:read wiki:media:write","state":secrets.token_hex(24),
                     "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(mv.encode()).digest()).decode().rstrip("=")}
                 mcons=status(req(url(mq)),200,"dedicated media OAuth consent")
                 mcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',mcons[2]).group(1).decode()
@@ -491,7 +524,13 @@ $conf['mediarevisions']=1;
                 mtools=js(status(rpc(MCP,"tools/list",token=mt),200,"media mutation discovery"))["result"]["tools"]
                 mnames={t["name"] for t in mtools}
                 assert {"core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=mnames
-                assert not ({"core_savePage","core_appendPage","core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & mnames)
+                assert {"core_savePage","core_appendPage"}<=mnames
+                assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & mnames)
+                ma=result(tool("core_getAccessStatus",token=mt))
+                assert set(ma["granted_scopes"])=={"wiki:read","wiki:media:read","wiki:media:write"} and ma["file_upload_authorized"]
+                denied_page=tool("core_savePage",{"page":"nodered","text":"must not write","expected_revision":0,"expected_hash":""},mt)
+                assert denied_page["result"]["isError"] and "wiki:write" in denied_page["result"]["_meta"]["mcp/www_authenticate"][0]
+                assert "Original content" in result(tool("core_getPage",{"page":"nodered"},mt))
                 assert {"core_uploadMediaFile","core_replaceMediaFile","core_getMediaDigest","core_getMediaDownloadLink","core_probeMediaFile"}<=mnames
                 probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://unconfigured.example.com/signed?token=fixture-only"}},token))
                 assert probe=={"host":"unconfigured.example.com","configured":False,"fetched":False}
@@ -691,7 +730,7 @@ $conf['mediarevisions']=1;
                                                        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                     ov=secrets.token_urlsafe(64)
-                    oq={**q,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                    oq={**q,"scope":"wiki:read wiki:media:read wiki:media:write","state":secrets.token_hex(24),
                         "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(ov.encode()).digest()).decode().rstrip("=")}
                     oc=status(req(url(oq)),200,"public HTTPS OAuth consent")
                     ocsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',oc[2]).group(1).decode()
@@ -764,7 +803,7 @@ $conf['mediarevisions']=1;
                 status(req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"revoke",
                                       "change_confirm":"yes","sectok":csrf_for(rotated)}),200,"wizard token revocation")
                 final=js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"wizard-created OAuth metadata"))
-                assert final["scopes_supported"]==["wiki:read"],"Wizard did not default to read-only"
+                assert final["scopes_supported"]==["wiki:read","wiki:media:read"],"Wizard did not default to read-only"
                 status(rpc(MCP,"tools/list"),401,"wizard-created MCP denies anonymous access")
 
                 # Portable storage: refuse any public data exposure before writing credentials.
@@ -930,7 +969,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.4.7"),("rollback","0.4.6")]:
+                for action,expected in [("install","0.4.8"),("rollback","0.4.7")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -985,7 +1024,11 @@ $conf['mediarevisions']=1;
                     with zipfile.ZipFile(guard_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.4.5"
                     bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
-                    candidate_zip=tmp/"candidate-0.4.6.zip"
+                    acl_zip=Path(os.environ["MCP_ACL_ZIP"]).resolve()
+                    assert hashlib.sha256(acl_zip.read_bytes()).hexdigest()=="3a7ea0dd44d85adf4eb9c23bebd98d6af56e72c7a9be7373aa015a8e2cad926c"
+                    with zipfile.ZipFile(acl_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.4.6"
+                    candidate_zip=tmp/"candidate-0.4.7.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -1010,29 +1053,32 @@ $conf['mediarevisions']=1;
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.4.6",candidate_zip),
+                        ("deny","0.3.0","0.4.7",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.0",candidate_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.4.1",candidate_zip),
+                        ("install","0.4.1","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.1",candidate_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.2",candidate_zip),
                         ("install","0.4.2","0.4.3",compat_zip),
-                        ("install","0.4.3","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.4.3",candidate_zip),
+                        ("install","0.4.3","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.3",candidate_zip),
                         ("install","0.4.3","0.4.4",public_zip),
-                        ("install","0.4.4","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.4.4",candidate_zip),
+                        ("install","0.4.4","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.4",candidate_zip),
                         ("install","0.4.4","0.4.5",guard_zip),
-                        ("install","0.4.5","0.4.6",candidate_zip),
-                        ("rollback","0.4.6","0.4.5",candidate_zip),
-                        ("install","0.4.5","0.4.6",candidate_zip),
+                        ("install","0.4.5","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.5",candidate_zip),
+                        ("install","0.4.5","0.4.6",acl_zip),
+                        ("install","0.4.6","0.4.7",candidate_zip),
+                        ("rollback","0.4.7","0.4.6",candidate_zip),
+                        ("install","0.4.6","0.4.7",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -1056,21 +1102,22 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6"))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6"))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6"))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
                         assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7"))
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.4.6 and rollback with existing token and picker discovery",flush=True)
-                    print("PASS actual published v0.4.1 to v0.4.6 and rollback with existing token and diagnostic discovery",flush=True)
-                    print("PASS actual published v0.4.2 to v0.4.6 and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.3 to v0.4.6 and rollback with existing token in exact mode",flush=True)
-                    print("PASS actual published v0.4.4 to v0.4.6 and rollback",flush=True)
-                    print("PASS actual published v0.4.5 to v0.4.6 and rollback",flush=True)
+                    print("PASS actual published v0.4.0 to v0.4.7 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.4.7 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.4.7 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.4.7 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.4 to v0.4.7 and rollback",flush=True)
+                    print("PASS actual published v0.4.5 to v0.4.7 and rollback",flush=True)
+                    print("PASS actual published v0.4.6 to v0.4.7 and rollback",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.
@@ -1155,7 +1202,7 @@ $conf['mediarevisions']=1;
                                                        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                     gv=secrets.token_urlsafe(64)
-                    gq={**pq,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                    gq={**pq,"scope":"wiki:read wiki:write wiki:media:read wiki:media:write","state":secrets.token_hex(24),
                         "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(gv.encode()).digest()).decode().rstrip("=")}
                     gc=status(req(url(gq)),200,"prepared guard OAuth consent")
                     gcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',gc[2]).group(1).decode()
@@ -1163,6 +1210,8 @@ $conf['mediarevisions']=1;
                     gcode=urllib.parse.parse_qs(urllib.parse.urlparse(ga[1]["Location"]).query)["code"][0]
                     gt=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
                         "client_secret":ps,"redirect_uri":CALLBACK,"code":gcode,"code_verifier":gv,"resource":MCP}),200,"prepared guard token"))["access_token"]
+                    ga_status=result(tool("core_getAccessStatus",token=gt))
+                    assert set(ga_status["granted_scopes"])=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"} and ga_status["file_upload_authorized"]
                     uploaded=result(tool("core_uploadMedia",upload_args("mediawrite:guard-setup.png",first),gt))
                     assert uploaded["ok"] and (moved/"data/media/mediawrite/guard-setup.png").read_bytes()==first
                     print("PASS web-only staged guard, real restart, exclusive activation and authorized media upload",flush=True)

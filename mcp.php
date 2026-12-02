@@ -96,15 +96,23 @@ try {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
         if($name==='core_getAccessStatus') {
+            $native=[];
+            try {
+                $list=$upstream->rpc(['jsonrpc'=>'2.0','id'=>$id,'method'=>'tools/list']);
+                $native=array_map(static fn($t)=>$t->name??null,$list['result']->tools??[]);
+            } catch(Throwable) {error_log('mcpoauth: native media discovery unavailable');}
+            $intentAvailable=in_array('plugin_mcpoauth_executeMediaIntent',$native,true);
+            $digestAvailable=in_array('plugin_mcpoauth_mediaDigest',$native,true);
             $value=['version'=>trim(file_get_contents(__DIR__.'/VERSION')),
                 'granted_scopes'=>$scopes,'configured_scopes'=>$configuredScopes,
                 'media_version_supported'=>$mediaSupported,'binary_enabled'=>$binarySupported,
                 'guard_ready'=>\DokuWikiMcpOAuth\MediaGuard::available(),
                 'media_destinations_configured'=>!empty($c['media_write_ids']),
                 'file_source_configured'=>\DokuWikiMcpOAuth\FileImport::enabled($c),
-                'media_write_configured'=>$mutationConfigured,
-                'media_write_authorized'=>$mutationSupported,
-                'file_upload_authorized'=>$mutationSupported&&\DokuWikiMcpOAuth\FileImport::enabled($c)];
+                'native_media_intent_available'=>$intentAvailable,'native_media_digest_available'=>$digestAvailable,
+                'media_write_configured'=>$mutationConfigured&&$intentAvailable,
+                'media_write_authorized'=>$mutationSupported&&$intentAvailable,
+                'file_upload_authorized'=>$mutationSupported&&$intentAvailable&&\DokuWikiMcpOAuth\FileImport::enabled($c)];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
         if($name==='core_inspectMediaFile') {

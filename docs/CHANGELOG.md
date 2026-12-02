@@ -8,6 +8,14 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.4.7 – 2026-12-02
+
+### OAuth discovery a nezávislé čtení příloh
+- Nový rozsah wiki:media:read; wiki:read zůstává povinný pro všechny nástroje, čtení příloh již samo nezahrnuje. Staré tokeny zůstávají platné pro dříve výslovně udělené rozsahy, pro čtení příloh musí správce uživatele nově autorizovat; bez automatického rozšíření tokenu.
+- Discovery po základní autentizaci nabízí nástroje podle konfigurace správce, nikoli podle již udělených rozsahů. Každý nástroj deklaruje vlastní securitySchemes i zrcadlo v _meta; chybějící rozsah vrací MCP mcp/www_authenticate s požadavkem na zachování dosavadních oprávnění a doplnění potřebného. Volání bez potřebného oprávnění je odmítnuto před předáním upstreamu nebo stažením souboru. ACL, mediální guard, přesná ID a síťová omezení beze změny.
+- Nový core_getAccessStatus vrací skutečně udělené a povolené scopes, verzi a příznaky připravenosti guardu, nativních metod a importu, bez tajemství, cest a konkrétních ID.
+- Testy všech 16 kombinací rozsahů, OAuth step-up, explicitního souhlasu, nulových vedlejších účinků při odmítnutí, upgradu z vydané v0.4.6 a rollbacku. Předběžná verze; podpora skutečného ChatGPT klienta musí být ověřena.
+
 ## v0.4.6 – 2026-12-02
 
 ### Oprávnění mediálního zámku na hostingu s ACL
