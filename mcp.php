@@ -14,6 +14,7 @@ require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';
 require_once __DIR__.'/src/ToolPolicy.php';
+require_once __DIR__.'/src/FileShape.php';
 require_once __DIR__.'/src/Upstream.php';
 
 try {
@@ -74,6 +75,11 @@ try {
     if($method==='tools/call') {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
+        if($name==='core_inspectMediaFile') {
+            if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment diagnostics unavailable.']],'isError'=>true]]);
+            $value=\DokuWikiMcpOAuth\FileShape::inspect($args['file']);
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
+        }
         if($name==='core_openMediaPicker') {
             if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment picker unavailable.']],'isError'=>true]]);
             $ready=$mutationSupported&&!empty($c['media_file_hosts']);
@@ -212,7 +218,7 @@ try {
     }
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile'],true))));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile','core_inspectMediaFile'],true))));
         if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
             in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
             $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_searchMedia'));
@@ -272,6 +278,16 @@ try {
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
                 'outputSchema'=>(object)['type'=>'object','properties'=>(object)['writeConfigured'=>(object)['type'=>'boolean']],'required'=>['writeConfigured'],'additionalProperties'=>false],
                 '_meta'=>(object)['ui'=>(object)['resourceUri'=>ToolPolicy::PICKER_URI],'openai/outputTemplate'=>ToolPolicy::PICKER_URI]];
+        }
+        if($binarySupported&&in_array('core_inspectMediaFile',$allowed,true)) {
+            $tools[]=(object)['name'=>'core_inspectMediaFile','title'=>'Inspect attachment argument shape',
+                'description'=>'Diagnostic only. Select an actual attachment from the chat. Returns fixed field names, types and validation flags, never values, IDs, URL, file name, contents or unknown keys. Does not fetch, resolve DNS, upload or alter configuration.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)['file'=>(object)['type'=>'object',
+                    'properties'=>(object)['download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
+                        'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
+                    'required'=>['download_url','file_id'],'additionalProperties'=>false]],
+                    'required'=>['file'],'additionalProperties'=>false],
+                '_meta'=>(object)['openai/fileParams'=>['file']]];
         }
         if($binarySupported&&in_array('core_probeMediaFile',$allowed,true)) {
             foreach(['core_probeMediaFile','core_pickerProbeMediaFile'] as $probeName) {
