@@ -181,3 +181,8 @@ $lang['update_release_invalid'] = 'Detail vydání neodpovídá tagu, je neveře
 $lang['update_api_denied'] = 'GitHub odmítl API požadavek (HTTP 403 nebo 429). Ověřte limit API a přístup.';
 $lang['update_api_unavailable'] = 'GitHub API dočasně neodpovídá (HTTP 5xx).';
 $lang['update_api_response'] = 'GitHub API vrátilo neplatný formát odpovědi.';
+
+$lang['media_formats'] = 'Podporované formáty příloh (MIME diagnostika)';
+$lang['media_formats_ready'] = 'Povolené místní MIME konfigurací:';
+$lang['media_formats_missing'] = 'Vyžadují doplnění nebo opravu MIME:';
+$lang['media_formats_help'] = 'Viz docs/MEDIA.cs.md a conf/mime.local.conf. Mimo obrázky a PDF vyžadujeme stažení; ACL a ověření obsahu stále platí. Konfigurace a zálohy mohou obsahovat tajemství. Formáty nejsou antivirově prověřené.';

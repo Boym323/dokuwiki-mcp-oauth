@@ -112,6 +112,8 @@ try {
                 'guard_ready'=>\DokuWikiMcpOAuth\MediaGuard::available(),
                 'media_destinations_configured'=>MediaMutation::destinationsConfigured($c),
                  'media_write_acl_all'=>($c['media_write_acl_all']??false),
+                 'media_format_catalog'=>\DokuWikiMcpOAuth\MediaFormats::extensions(),
+                 'media_formats_native_ready'=>\DokuWikiMcpOAuth\MediaFormats::nativeReady(),
                 'file_source_configured'=>\DokuWikiMcpOAuth\FileImport::enabled($c),
                 'native_media_intent_available'=>$intentAvailable,'native_media_digest_available'=>$digestAvailable,
                 'media_write_configured'=>$mutationConfigured&&$intentAvailable,

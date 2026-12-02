@@ -351,6 +351,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
             echo '</ul>';
         }
         echo '</details><p>'.self::esc(sprintf($this->t('media_transfer_limit'),(int)(MediaMutation::transferLimit('fixture:file.pdf')/1048576))).'</p>';
+        $ready=\DokuWikiMcpOAuth\MediaFormats::nativeReady();
+        $catalog=\DokuWikiMcpOAuth\MediaFormats::extensions();
+        echo '<details><summary>'.$this->e('media_formats').'</summary><p>'.$this->e('media_formats_ready').' '.self::esc(implode(', ',$ready)).'</p><p>'.$this->e('media_formats_missing').' '.self::esc(implode(', ',array_diff($catalog,$ready))).'</p><p>'.$this->e('media_formats_help').'</p></details>';
         $public=($c['media_file_public_https']??false)===true;
         echo '<p><label>'.$this->e('media_file_mode').' <select name="media_file_mode"><option value="exact"'.(!$public?' selected':'').'>'.$this->e('media_file_exact').'</option><option value="public"'.($public?' selected':'').'>'.$this->e('media_file_public').'</option></select></label></p>';
         echo '<p>'.$this->e('media_file_warning').'</p>';

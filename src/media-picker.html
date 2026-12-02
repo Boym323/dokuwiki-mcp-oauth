@@ -88,7 +88,7 @@ $("confirm").addEventListener("change",refresh);
 $("submit").addEventListener("click",()=>run(async()=>{
   if(!$("confirm").checked||$("writes").hidden)return;
   const media=$("media").value;
-  if(!/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/.test(media)){say("Neplatné ID přílohy.");return;}
+  if(!/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/.test(media)){say("Neplatné ID přílohy.");return;}
   const replace=$("op").value==="replace";
   const args={media};
   if(replace){const rev=Number($("revision").value),sha=$("sha").value;
@@ -106,7 +106,7 @@ $("exportConfirm").addEventListener("change",refresh);
 $("exportSubmit").addEventListener("click",()=>run(async()=>{
   if(!$("exportConfirm").checked||!globalThis.crypto?.subtle)return;
   const media=$("exportMedia").value,rev=Number($("exportRev").value);
-  if(!/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/.test(media)||!Number.isSafeInteger(rev)||rev<0){
+  if(!/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/.test(media)||!Number.isSafeInteger(rev)||rev<0){
     say("Neplatné ID nebo revize.");return;
   }
   $("exportConfirm").checked=false;

@@ -31,7 +31,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_RELEASE_TAG: v0.5.2
+          STABLE_RELEASE_TAG: v0.5.3
         run: |
           set -euo pipefail
           test "v$(tr -d '\r\n' < VERSION)" = "$STABLE_RELEASE_TAG"
@@ -53,7 +53,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: curl, pdo_sqlite, openssl, mbstring, zip
+          extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader
           tools: composer:v2
           coverage: none
       - name: Release recovery unit tests
@@ -133,6 +133,11 @@ jobs:
             --output "$RUNNER_TEMP/mcpoauth-v0.5.1.zip"
           echo "a0f4174249c7a6aa3151fecdd3b485fc438de93c807cd065369f8ee054d69693  $RUNNER_TEMP/mcpoauth-v0.5.1.zip" | sha256sum -c -
           echo "MCP_STABLE_051_ZIP=$RUNNER_TEMP/mcpoauth-v0.5.1.zip" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.5.2/mcpoauth-v0.5.2.zip \
+            --output "$RUNNER_TEMP/mcpoauth-v0.5.2.zip"
+          echo "84b78935e09c8b75dfa099955530d98af642555fde9b6dd45cb104308a9d1aeb  $RUNNER_TEMP/mcpoauth-v0.5.2.zip" | sha256sum -c -
+          echo "MCP_STABLE_052_ZIP=$RUNNER_TEMP/mcpoauth-v0.5.2.zip" >> "$GITHUB_ENV"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -144,6 +149,7 @@ jobs:
         run: |
           php tests/tool_policy.php
           php tests/file_import.php
+          php tests/media_formats.php
           command -v setfacl || (sudo apt-get update && sudo apt-get install -y acl)
           MCP_GUARD_ACL_TEST=1 php tests/media_guard.php
       - name: OAuth library integration tests
@@ -192,7 +198,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v052-stable:
+  release-v053-stable:
     # Publish only from the original repository's main branch after full validation.
     if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
     needs: verify
@@ -200,7 +206,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.5.2
+      group: mcpoauth-v0.5.3
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -220,12 +226,12 @@ jobs:
             exit 0
           fi
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.5.2"
-          gh release view v0.5.1 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.5.2 >/dev/null 2>&1; then
-            echo "v0.5.2 already exists; refusing to replace published assets."
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.5.3"
+          gh release view v0.5.2 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
+          if gh release view v0.5.3 >/dev/null 2>&1; then
+            echo "v0.5.3 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.5.2.zip
-          sha256sum mcpoauth-v0.5.2.zip > mcpoauth-v0.5.2.zip.sha256
-          gh release create v0.5.2 mcpoauth-v0.5.2.zip mcpoauth-v0.5.2.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.5.2 — ACL-only attachment destinations" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.5.3.zip
+          sha256sum mcpoauth-v0.5.3.zip > mcpoauth-v0.5.3.zip.sha256
+          gh release create v0.5.3 mcpoauth-v0.5.3.zip mcpoauth-v0.5.3.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.5.3 — Technical attachment formats" --notes-file release-notes.md

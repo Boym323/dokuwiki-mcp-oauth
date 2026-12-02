@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
+require_once __DIR__.'/MediaFormats.php';
 
 final class MediaMutationException extends \RuntimeException {}
 
@@ -29,10 +30,8 @@ final class MediaMutation {
     public static function transferLimit(string $id): int {
         return self::largeFormat($id)&&self::largeMemoryAvailable()?self::LIMIT:self::LEGACY_LIMIT;
     }
-    private const SAFE_EXT=['png','jpg','jpeg','gif','webp','pdf','zip','txt','csv','json','conf','stl'];
     public static function allowedId(string $id): bool {
-        if(strlen($id)>255||str_contains($id,'..')||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) return false;
-        return in_array(pathinfo($id,PATHINFO_EXTENSION),self::SAFE_EXT,true);
+        return MediaFormats::validId($id)&&in_array(pathinfo($id,PATHINFO_EXTENSION),MediaFormats::extensions(),true);
     }
     public static function destinationsConfigured(array $c): bool {
         return ($c['media_write_acl_all']??false)===true || !empty($c['media_write_ids']);
@@ -129,7 +128,7 @@ final class MediaMutation {
         foreach(new \DirectoryIterator($c['state_dir']) as $entry) {
             if(++$seen>512) break;
             if($entry->isLink()||!$entry->isFile()||
-                !preg_match('/^media-(intent-[a-f0-9]{64}\.json|stage-[a-f0-9]{64})$/D',$entry->getFilename())) continue;
+                !preg_match('/^media-(intent-[a-f0-9]{64}\.json|stage-[a-f0-9]{64}|format-[a-f0-9]{64})$/D',$entry->getFilename())) continue;
             if($entry->getMTime()<time()-600) @unlink($entry->getPathname());
         }
         require_once DOKU_INC.'inc/media.php';
@@ -202,7 +201,7 @@ final class MediaMutation {
             self::denied('revision_conflict');
         }
     }
-    private static function validateBytes(string $media,string $bytes): void {
+    private static function validateBytes(string $media,string $bytes,string $state): void {
         if(strlen($bytes)<1||strlen($bytes)>(self::largeFormat($media)?self::LIMIT:self::LEGACY_LIMIT)) self::denied('media_too_large_or_invalid');
         $ext=pathinfo($media,PATHINFO_EXTENSION);
         $types=getMimeTypes();
@@ -225,9 +224,7 @@ final class MediaMutation {
             $ascii=preg_match('//u',$bytes)===1&&preg_match('/^\s*solid\b.*\bendsolid\b[^\r\n]*\s*$/sD',$bytes)===1;
             if(!$download||!in_array($mime,['model/stl','application/sla','application/octet-stream'],true)||(!$binary&&!$ascii)) self::denied('media_mime_denied');
         } else {
-            if(!$download||(!str_starts_with($mime,'text/')&&$mime!=='application/json')||
-                preg_match('//u',$bytes)!==1||preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$bytes)!==0) self::denied('media_mime_denied');
-            if($ext==='json') {try {json_decode($bytes,true,64,JSON_THROW_ON_ERROR);} catch(\Throwable) {self::denied('media_mime_denied');}}
+            MediaFormats::validate($ext,$mime,(bool)$download,$bytes,$state);
         }
     }
     private static function archive(string $id,array $current): void {
@@ -342,7 +339,7 @@ final class MediaMutation {
             if($bytes===false||base64_encode($bytes)!==$args['base64']) self::denied('invalid_media_base64');
         }
         if(!is_string($bytes)||!hash_equals($hash,hash('sha256',$bytes))) self::denied('media_hash_mismatch');
-        self::validateBytes($id,$bytes);
+        self::validateBytes($id,$bytes,$c['state_dir']);
         if($current!==null) self::archive($id,$current);
         $temp=$c['state_dir'].'/media-stage-'.bin2hex(random_bytes(32));
         Storage::writeNew($temp,$bytes);

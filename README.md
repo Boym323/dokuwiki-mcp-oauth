@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.5.2. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.5.3. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -70,3 +70,7 @@ Režim zápisu do celé wiki: povolte omezený zápis a zadejte samotnou `*` do 
 ### Režim příloh bez seznamu ID (od v0.5.2)
 
 Správce může výslovně povolit zápis všech podporovaných příloh podle nativní ACL DokuWiki. Po uložení a potvrzení odvolání tokenů znovu autorizujte ChatGPT. Výchozí režim zůstává vypnutý a přesná ID nadále fungují. Režim neobchází ACL, guard, povolené formáty ani ochrany revizí, integrity a referencí. Před rollbackem do 0.5.1 režim vypněte a nastavte přesná ID nebo vypněte import.
+
+### Technické přílohy (od v0.5.3)
+
+Rozšířený katalog a MIME diagnostika: viz [technické přílohy](docs/MEDIA.cs.md) a [příklad místního MIME](docs/mime.technical.conf). Správce vybírá potřebné formáty v DokuWiki, nové formáty pouze ke stažení. Ukládat citlivé zálohy a konfigurace jen do chráněných namespace. Katalog není antivirová kontrola.
