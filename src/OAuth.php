@@ -57,6 +57,7 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
             $this->cfg['enable_writes'], $this->cfg['write_pages'], hash('sha256',$this->cfg['upstream_token'])];
         // Preserve the v0.3.0 binding only when media policy has never been enabled.
         if(!empty($this->cfg['media_write_epoch'])) $binding[]=['media',$this->cfg['media_write_epoch'],$this->cfg['media_write_ids']??[]];
+        if(($this->cfg['media_write_acl_all']??false)===true) $binding[]=['media_acl_all',true];
         if(!empty($this->cfg['media_file_hosts'])) $binding[]=['file_hosts',$this->cfg['media_file_hosts']];
         if(($this->cfg['media_file_public_https']??false)===true) $binding[]=['public_https',true];
         return hash('sha256',json_encode($binding,JSON_THROW_ON_ERROR));
@@ -95,7 +96,7 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
         if ($userIdentifier!==$this->cfg['user']) return [];
         return array_values(array_filter($scopes,fn($s)=>in_array($s->getIdentifier(),['wiki:read','wiki:media:read'],true) ||
             ($s->getIdentifier()==='wiki:write' && $this->cfg['enable_writes']===true) ||
-            ($s->getIdentifier()==='wiki:media:write' && !empty($this->cfg['media_write_ids']))));
+            ($s->getIdentifier()==='wiki:media:write' && (($this->cfg['media_write_acl_all']??false)===true || !empty($this->cfg['media_write_ids'])))));
     }
     public function getNewToken(E\ClientEntityInterface $clientEntity,array $scopes,?string $userIdentifier=null): E\AccessTokenEntityInterface {
         $a=new Access(); $a->setClient($clientEntity);

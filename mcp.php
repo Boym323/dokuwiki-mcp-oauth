@@ -110,7 +110,8 @@ try {
                 'granted_scopes'=>$scopes,'configured_scopes'=>$configuredScopes,
                 'media_version_supported'=>$mediaSupported,'binary_enabled'=>$binarySupported,
                 'guard_ready'=>\DokuWikiMcpOAuth\MediaGuard::available(),
-                'media_destinations_configured'=>!empty($c['media_write_ids']),
+                'media_destinations_configured'=>MediaMutation::destinationsConfigured($c),
+                 'media_write_acl_all'=>($c['media_write_acl_all']??false),
                 'file_source_configured'=>\DokuWikiMcpOAuth\FileImport::enabled($c),
                 'native_media_intent_available'=>$intentAvailable,'native_media_digest_available'=>$digestAvailable,
                 'media_write_configured'=>$mutationConfigured&&$intentAvailable,
@@ -163,7 +164,7 @@ try {
             try {
                 if(!$mutationSupported||!\DokuWikiMcpOAuth\FileImport::enabled($c)) throw new MediaMutationException('media_write_denied');
                 foreach($args['media_ids'] as $i=>$media) {
-                    if(!MediaMutation::allowedId($media)||cleanID($media)!==$media||!in_array($media,$c['media_write_ids'],true))
+                    if(!MediaMutation::destinationAllowed($c,$media))
                         throw new MediaMutationException('media_write_denied');
                     \DokuWikiMcpOAuth\FileImport::host($args['files'][$i]->download_url,$c['media_file_hosts']??[],($c['media_file_public_https']??false)===true);
                 }
@@ -346,7 +347,7 @@ try {
         }
         if($mutationConfigured && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
-            $media=(object)['type'=>'string','description'=>'Explicitly allowed canonical media ID'];
+            $media=(object)['type'=>'string','description'=>'Canonical media ID permitted by configured policy and ACL'];
             $rev=(object)['type'=>'integer','minimum'=>1,'description'=>'Current revision'];
             $sha=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$','description'=>'SHA-256 of exact bytes'];
             $data=(object)['type'=>'string','maxLength'=>87384,'description'=>'Canonical Base64; original bytes max 64 KiB'];
@@ -362,7 +363,7 @@ try {
                         'expected_sha256'=>(object)['type'=>'string','pattern'=>'^(|[a-f0-9]{64})$']]],
             ];
             foreach($defs as $name=>[$description,$properties]) {
-                $tools[]=(object)['name'=>$name,'description'=>$description.' Requires the dedicated media write scope, exact allowlist, native ACL and request guard.',
+                $tools[]=(object)['name'=>$name,'description'=>$description.' Requires the dedicated media write scope, configured destination policy, native ACL and request guard.',
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false]];
             }
@@ -379,7 +380,7 @@ try {
                     $properties['expected_revision']=(object)['type'=>'integer','minimum'=>1];
                     $properties['expected_sha256']=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
                 }
-                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB, up to 12 MiB for selected binary formats with sufficient PHP memory). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
+                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to a wiki attachment permitted by policy and ACL (max 8 MiB, up to 12 MiB for selected binary formats with sufficient PHP memory). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false],
                     '_meta'=>str_starts_with($name,'core_picker')?(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']:(object)['openai/fileParams'=>['file']]];
@@ -388,7 +389,7 @@ try {
         if($mutationConfigured && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('core_uploadMediaFiles',$allowed,true) && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $tools[]=(object)['name'=>'core_uploadMediaFiles',
-                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of explicitly allowed media IDs in matching order. Max 8 MiB each, up to 12 MiB for selected binary formats with sufficient PHP memory; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
+                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of media IDs permitted by policy and ACL in matching order. Max 8 MiB each, up to 12 MiB for selected binary formats with sufficient PHP memory; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>3],
                     'files'=>(object)['type'=>'array','items'=>$file,'minItems'=>1,'maxItems'=>3]],

@@ -124,7 +124,7 @@ final class Setup
     }
 
     /** Change an existing managed config without replacing keys or native token. */
-    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null): ?string {
+    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null,?bool $mediaAclAll=null): ?string {
         self::checkEnvironment();
         $cfg=config();
         $dir=$cfg['state_dir'];
@@ -158,6 +158,10 @@ final class Setup
                 if($writes&&!$pages) throw new RuntimeException('Write mode requires an explicit page allowlist.');
                 $cfg['enable_writes']=$writes;
                 $cfg['write_pages']=array_values(array_unique($pages));
+                if($mediaAclAll!==null && $mediaAclAll!==($cfg['media_write_acl_all']??false)) {
+                    $cfg['media_write_acl_all']=$mediaAclAll;
+                    $cfg['media_write_epoch']=bin2hex(random_bytes(32));
+                }
                 if($mediaIds!==null) {
                     if(count($mediaIds)>1000) throw new RuntimeException('Invalid media write allowlist.');
                     foreach($mediaIds as $id) {
@@ -165,18 +169,18 @@ final class Setup
                             throw new RuntimeException('Invalid media write allowlist.');
                     }
                     $mediaIds=array_values(array_unique($mediaIds));
-                    if($mediaIds&&!MediaGuard::available()) throw new RuntimeException('Media request guard is not prepared.');
                     if($mediaIds!==($cfg['media_write_ids']??[])) {
                         $cfg['media_write_ids']=$mediaIds;
                         $cfg['media_write_epoch']=bin2hex(random_bytes(32));
                     }
                 }
+                if(MediaMutation::destinationsConfigured($cfg)&&!MediaGuard::available()) throw new RuntimeException('Media request guard is not prepared.');
                 if($fileHosts!==null) {
                     if(count($fileHosts)>10) throw new RuntimeException('Invalid media file host policy.');
                     foreach($fileHosts as $host) if(!is_string($host)||!FileImport::validHost($host))
                         throw new RuntimeException('Invalid media file host policy.');
                     $fileHosts=array_values(array_unique($fileHosts));
-                    if($fileHosts&&empty($cfg['media_write_ids'])) throw new RuntimeException('File imports require media write IDs.');
+                    if($fileHosts&&!MediaMutation::destinationsConfigured($cfg)) throw new RuntimeException('File imports require media write IDs.');
                     if($fileHosts!==($cfg['media_file_hosts']??[])) {
                         $cfg['media_file_hosts']=$fileHosts;
                         $cfg['media_write_epoch']=bin2hex(random_bytes(32));
@@ -186,12 +190,12 @@ final class Setup
                     $cfg['media_file_public_https']=$publicHttps;
                     $cfg['media_write_epoch']=bin2hex(random_bytes(32));
                 }
-                if(($cfg['media_file_public_https']??false) && empty($cfg['media_write_ids'])) {
+                if(($cfg['media_file_public_https']??false) && !MediaMutation::destinationsConfigured($cfg)) {
                     if($publicHttps===true) throw new RuntimeException('File imports require media write IDs.');
                     $cfg['media_file_public_https']=false;
                     $cfg['media_write_epoch']=bin2hex(random_bytes(32));
                 }
-                if(empty($cfg['media_write_ids'])) $cfg['media_file_hosts']=[];
+                if(!MediaMutation::destinationsConfigured($cfg)) $cfg['media_file_hosts']=[];
                 if(FileImport::enabled($cfg)&&!MediaGuard::available()) throw new RuntimeException('Media request guard is not prepared.');
             } else throw new RuntimeException('Unknown setup action.');
             // Permanently revoke old binding before changing configuration. Failure is fail-closed.

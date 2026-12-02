@@ -34,20 +34,28 @@ final class MediaMutation {
         if(strlen($id)>255||str_contains($id,'..')||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) return false;
         return in_array(pathinfo($id,PATHINFO_EXTENSION),self::SAFE_EXT,true);
     }
+    public static function destinationsConfigured(array $c): bool {
+        return ($c['media_write_acl_all']??false)===true || !empty($c['media_write_ids']);
+    }
+    /** Target policy only; actual per-operation ACL is checked under the native exclusive guard. */
+    public static function destinationAllowed(array $c, mixed $id): bool {
+        return is_string($id)&&self::allowedId($id)&&cleanID($id)===$id&&
+            (($c['media_write_acl_all']??false)===true || in_array($id,$c['media_write_ids']??[],true));
+    }
     public static function enabled(array $c): bool {
-        return !empty($c['media_write_ids'])&&MediaGuard::available();
+        return self::destinationsConfigured($c)&&MediaGuard::available();
     }
     private static function denied(string $code): never {throw new MediaMutationException($code);}
     private static function binding(array $c): string {
         return hash('sha256',json_encode([$c['user'],$c['client_id'],$c['resource'],$c['media_write_ids']??[],
-            $c['media_write_epoch']??'',$c['media_file_hosts']??[],$c['media_file_public_https']??false,hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
+            $c['media_write_epoch']??'',($c['media_write_acl_all']??false),$c['media_file_hosts']??[],$c['media_file_public_https']??false,hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
     }
     private static function intentPath(array $c,string $nonce): string {
         if(!preg_match('/^[a-f0-9]{64}$/D',$nonce)) self::denied('invalid_media_intent');
         return $c['state_dir'].'/media-intent-'.$nonce.'.json';
     }
     public static function request(array $c,Upstream $upstream,string $name,array $args): array {
-        if(!self::enabled($c)||!in_array($args['media']??null,$c['media_write_ids'],true)) self::denied('media_write_denied');
+        if(!self::enabled($c)||!self::destinationAllowed($c,$args['media']??null)) self::denied('media_write_denied');
         if(ToolPolicy::isFileWrite($name)) {
             if(!FileImport::enabled($c)) self::denied('file_import_disabled');
             $bytes=FileImport::fetch($c,$args['file'],$args['media']);
@@ -102,7 +110,7 @@ final class MediaMutation {
             'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true);
         if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
         if(isset($args['base64'])&&self::decodedSize($args['base64'])>self::LEGACY_LIMIT&&(!$largeAllowed||!self::largeFormat($args['media']))) self::denied('media_too_large_or_invalid');
-        if(!in_array($args['media'],$c['media_write_ids'],true)) self::denied('media_write_denied');
+        if(!self::destinationAllowed($c,$args['media'])) self::denied('media_write_denied');
         try {MediaGuard::upgrade();}
         catch(\Throwable) {self::denied('media_guard_busy');}
         // Upgrade is not atomic; re-check current policy, native identity and ACL
@@ -300,7 +308,7 @@ final class MediaMutation {
         global $conf,$REV;
         if(!MediaGuard::exclusive()) self::denied('media_guard_busy');
         $id=$args['media'];
-        if(!self::allowedId($id)||cleanID($id)!==$id||!in_array($id,$c['media_write_ids'],true)) self::denied('media_write_denied');
+        if(!self::destinationAllowed($c,$id)) self::denied('media_write_denied');
         $acl=auth_quickaclcheck(mediaAclPath($id));
         if($acl<($name==='core_deleteMedia'?AUTH_DELETE:AUTH_UPLOAD)) self::denied('media_write_acl_denied');
         $target=mediaFN($id);

@@ -134,7 +134,7 @@ try {
     // scalar parameters and the current authorization policy, not their order.
     foreach($q as $value) if(!is_string($value)) json(['error'=>'invalid_request'],400);
     ksort($q,SORT_STRING);
-    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages'],$c['media_write_ids'],$c['media_write_epoch'],$c['media_file_hosts'],$c['media_file_public_https']],JSON_THROW_ON_ERROR));
+    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages'],$c['media_write_ids'],$c['media_write_acl_all'],$c['media_write_epoch'],$c['media_file_hosts'],$c['media_file_public_https']],JSON_THROW_ON_ERROR));
     $pending=$_SESSION['mcpoauth_consents_v027']??[];
     if(!is_array($pending)) $pending=[];
     if($method==='GET'){
