@@ -432,7 +432,7 @@ $conf['mediarevisions']=1;
                 auth_status=result(tool("core_getAccessStatus",token=token))
                 assert set(auth_status["granted_scopes"])=={"wiki:read","wiki:write","wiki:media:read"}
                 assert set(auth_status["configured_scopes"])=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"}
-                assert auth_status["media_write_configured"] and not auth_status["media_write_authorized"]
+                assert auth_status["media_write_configured"] and not auth_status["media_write_authorized"] and not auth_status["media_write_acl_all"]
                 for name,scope in [("core_getMedia","wiki:media:read"),("core_uploadMediaFile","wiki:media:write"),("core_savePage","wiki:write")]:
                     d=next(t for t in tools if t["name"]==name)
                     assert d["securitySchemes"]==d["_meta"]["securitySchemes"]==[{"type":"oauth2","scopes":["wiki:read",scope]}]
@@ -835,6 +835,79 @@ $conf['mediarevisions']=1;
                     assert changed["ok"] and changed["sha256"]==hashlib.sha256(attachment.second).hexdigest() and lf.read_bytes()==attachment.second
                     print("PASS actual public HTTPS opt-in, token revocation, unlisted TLS import and private/redirect/size denials",flush=True)
 
+                    # Explicit ACL-only mode, no exact IDs at all.
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                    aa=status(req(au),200,"ACL-only mode administrator form")
+                    assert b'name="media_write_acl_all"' in aa[2]
+                    ascsrf=re.search(rb'name="sectok" value="([^"]+)"',aa[2]).group(1).decode()
+                    acl_save={**save,"media_write_ids":"","media_write_acl_all":"yes","sectok":ascsrf}
+                    status(req(au,acl_save),200,"administrator enables ACL-only attachment writes")
+                    acfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                    assert acfg["media_write_acl_all"] is True and acfg["media_write_ids"]==[]
+                    assert acfg["media_write_epoch"]!=newcfg["media_write_epoch"]
+                    status(rpc(MCP,"tools/list",token=ot),401,"ACL-only policy revokes old access token")
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                    av=secrets.token_urlsafe(64)
+                    aq={**oq,"state":secrets.token_hex(24),
+                        "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(av.encode()).digest()).decode().rstrip("=")}
+                    ac=status(req(url(aq)),200,"ACL-only OAuth consent")
+                    assert b"no ID list" in ac[2] or b"bez seznamu ID" in ac[2]
+                    acsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',ac[2]).group(1).decode()
+                    ag=status(req(url(aq),{"csrf":acsrf,"approve":"yes"}),302,"ACL-only OAuth grant")
+                    acode=urllib.parse.parse_qs(urllib.parse.urlparse(ag[1]["Location"]).query)["code"][0]
+                    at=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":acode,"code_verifier":av,"resource":MCP}),200,"ACL-only token"))["access_token"]
+                    ast=result(tool("core_getAccessStatus",token=at))
+                    assert ast["media_write_acl_all"] and ast["media_write_authorized"] and ast["file_upload_authorized"]
+                    anames={t["name"] for t in js(status(rpc(MCP,"tools/list",token=at),200,"ACL-only discovery"))["result"]["tools"]}
+                    assert {"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles","core_pickerUploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=anames
+                    aid="mediawrite:acl-only-regression.png"
+                    anew=result(tool("core_uploadMedia",upload_args(aid,first),at))
+                    assert anew["sha256"]==hashlib.sha256(first).hexdigest()
+                    rejected(tool("core_uploadMedia",upload_args(aid,second),at),"ACL-only mode still forbids overwrite")
+                    rejected(tool("core_uploadMedia",upload_args("secret:acl-only-denied.png",first),at),"ACL-only mode still respects forbidden namespace")
+                    assert not (wiki/"data/media/secret/acl-only-denied.png").exists()
+                    time.sleep(1.1)
+                    achanged=result(tool("core_replaceMedia",{**upload_args(aid,second),**expect(anew)},at))
+                    assert achanged["sha256"]==hashlib.sha256(second).hexdigest()
+                    time.sleep(1.1)
+                    arestored=result(tool("core_restoreMedia",{"media":aid,"source_revision":anew["revision"],"source_sha256":anew["sha256"],**expect(achanged)},at))
+                    assert arestored["sha256"]==anew["sha256"]
+                    assert result(tool("core_deleteMedia",{"media":aid,**expect(arestored)},at))["deleted"]
+                    assert not (wiki/"data/media/mediawrite/acl-only-regression.png").exists()
+                    limited_id="mediaupload:acl-only-limited.png"
+                    alim=result(tool("core_uploadMedia",upload_args(limited_id,first),at))
+                    rejected(tool("core_deleteMedia",{"media":limited_id,**expect(alim)},at),"ACL-only mode upload permission does not imply delete")
+                    picker_id="mediawrite:acl-only-picker.png"
+                    apick=result(tool("core_pickerUploadMediaFile",{"media":picker_id,"file":batch_file("/large.png")},at))
+                    assert apick["sha256"]==hashlib.sha256(attachment.first).hexdigest()
+                    abids=["mediawrite:acl-only-batch-a.png","mediawrite:acl-only-batch-b.png"]
+                    abatch=result(tool("core_uploadMediaFiles",{"media_ids":abids,"files":[batch_file("/large.png"),batch_file("/replacement.png")]},at))
+                    assert abatch["complete"] and [x["status"] for x in abatch["items"]]==["confirmed","confirmed"]
+                    rejected(tool("core_uploadMediaFiles",{"media_ids":["secret:acl-only-batch.png"],"files":[batch_file("/large.png")]},at),"ACL-only batch respects forbidden namespace")
+                    assert not (wiki/"data/media/secret/acl-only-batch.png").exists()
+                    print("PASS actual ACL-only admin opt-in, new OAuth grant, upload, replace, restore, delete, batch and picker without exact IDs",flush=True)
+
+                    # Turning it off with an empty list disables writes/import again.
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                    da=status(req(au),200,"ACL-only disable form")
+                    dcsrf=re.search(rb'name="sectok" value="([^"]+)"',da[2]).group(1).decode()
+                    status(req(au,{**save,"media_write_ids":"","media_file_mode":"exact","sectok":dcsrf}),200,"administrator disables ACL-only mode")
+                    dcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                    assert dcfg["media_write_acl_all"] is False and dcfg["media_write_ids"]==[] and not dcfg["media_file_public_https"]
+                    status(rpc(MCP,"tools/list",token=at),401,"disabling ACL-only mode revokes old token")
+                    assert "wiki:media:write" not in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"disabled media scope metadata"))["scopes_supported"]
+                    opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                       urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                    req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                    print("PASS empty disabled policy after ACL-only opt-out",flush=True)
+
                 # Admin wizard: exercise a clean install in the same disposable wiki.
                 (wiki/"conf/mcpoauth.path").unlink()
                 managed=tmp/"managed-state"
@@ -1044,7 +1117,7 @@ $conf['mediarevisions']=1;
                 assert b"Enter a valid version" in invalid_tag[2]
                 old_tag=status(req(admin_url,{**tag_form,"update_tag":"0.4.6"}),200,"older tag denied by admin")
                 assert b"requested version is not newer" in old_tag[2]
-                no_fingerprint=status(req(admin_url,{**tag_form,"mcpoauth_action":"update_apply","update_version":"0.5.2","update_confirm":"yes"}),200,"missing confirmation fingerprint denied")
+                no_fingerprint=status(req(admin_url,{**tag_form,"mcpoauth_action":"update_apply","update_version":"0.5.3","update_confirm":"yes"}),200,"missing confirmation fingerprint denied")
                 assert b"Release selection changed" in no_fingerprint[2]
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 # Reject update actions without explicit confirmation or CSRF,
@@ -1064,7 +1137,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.5.2"),("rollback","0.5.1")]:
+                for action,expected in [("install","0.5.3"),("rollback","0.5.2")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -1135,7 +1208,11 @@ $conf['mediarevisions']=1;
                     assert hashlib.sha256(stable050_zip.read_bytes()).hexdigest()=="42c4f7c3d1a027b48f852e0576763d537cd527a9f4f5e601ca335c4a6d6d0106"
                     with zipfile.ZipFile(stable050_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.5.0"
-                    candidate_zip=tmp/"candidate-0.5.1.zip"
+                    stable051_zip=Path(os.environ["MCP_STABLE_051_ZIP"]).resolve()
+                    assert hashlib.sha256(stable051_zip.read_bytes()).hexdigest()=="a0f4174249c7a6aa3151fecdd3b485fc438de93c807cd065369f8ee054d69693"
+                    with zipfile.ZipFile(stable051_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.5.1"
+                    candidate_zip=tmp/"candidate-0.5.2.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -1161,41 +1238,44 @@ $conf['mediarevisions']=1;
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     legacy_token=None
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.5.1",candidate_zip),
+                        ("deny","0.3.0","0.5.2",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.0",candidate_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.1",candidate_zip),
+                        ("install","0.4.1","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.1",candidate_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.2",candidate_zip),
                         ("install","0.4.2","0.4.3",compat_zip),
-                        ("install","0.4.3","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.3",candidate_zip),
+                        ("install","0.4.3","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.3",candidate_zip),
                         ("install","0.4.3","0.4.4",public_zip),
-                        ("install","0.4.4","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.4",candidate_zip),
+                        ("install","0.4.4","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.4",candidate_zip),
                         ("install","0.4.4","0.4.5",guard_zip),
-                        ("install","0.4.5","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.5",candidate_zip),
+                        ("install","0.4.5","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.5",candidate_zip),
                         ("install","0.4.5","0.4.6",acl_zip),
-                        ("install","0.4.6","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.6",candidate_zip),
+                        ("install","0.4.6","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.6",candidate_zip),
                         ("install","0.4.6","0.4.7",scope_zip),
-                        ("install","0.4.7","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.7",candidate_zip),
+                        ("install","0.4.7","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.7",candidate_zip),
                         ("install","0.4.7","0.4.8",updater_zip),
-                        ("install","0.4.8","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.4.8",candidate_zip),
+                        ("install","0.4.8","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.4.8",candidate_zip),
                         ("install","0.4.8","0.5.0",stable050_zip),
-                        ("install","0.5.0","0.5.1",candidate_zip),
-                        ("rollback","0.5.1","0.5.0",candidate_zip),
-                        ("install","0.5.0","0.5.1",candidate_zip),
+                        ("install","0.5.0","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.5.0",candidate_zip),
+                        ("install","0.5.0","0.5.1",stable051_zip),
+                        ("install","0.5.1","0.5.2",candidate_zip),
+                        ("rollback","0.5.2","0.5.1",candidate_zip),
+                        ("install","0.5.1","0.5.2",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -1219,16 +1299,16 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1"))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1"))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1"))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2"))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2"))
                         assert not ({"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles"} & ns)
-                        assert ("core_pickerExportMedia" in ns)==(expected=="0.5.1")
-                        assert ("core_appendMediaLinks" in ns)==(expected=="0.5.1")
-                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1"))
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1"))
+                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2"))
+                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2"))
+                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2"))
                         if expected=="0.4.6" and mode=="install":
                             # Obtain a real legacy access token from the published v0.4.6,
                             # not a mocked token or one minted with the new implementation.
@@ -1245,34 +1325,35 @@ $conf['mediarevisions']=1;
                             legacy_token=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
                                 "client_secret":ps,"redirect_uri":CALLBACK,"code":lcode,"code_verifier":lv,"resource":MCP}),200,"published legacy token"))["access_token"]
                             assert result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token))["id"]=="mediaopen:sample.txt"
-                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1") and legacy_token is not None:
+                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2") and legacy_token is not None:
                             legacy_status=result(tool("core_getAccessStatus",token=legacy_token))
                             assert set(legacy_status["granted_scopes"])=={"wiki:read","wiki:write"}
                             assert "After migration" in result(tool("core_getPage",{"page":ppage},legacy_token))
                             legacy_denied=tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token)
                             assert legacy_denied["result"]["isError"] and "wiki:media:read" in legacy_denied["result"]["_meta"]["mcp/www_authenticate"][0]
-                            if expected in ("0.4.8","0.5.0","0.5.1"):
+                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2"):
                                 lr=js(status(rpc(MCP,"resources/list",token=legacy_token),200,"legacy token resource discovery after upgrade"))["result"]["resources"]
                                 assert [r["uri"] for r in lr]==["ui://mcpoauth/media-picker.html"]
                                 lc=js(status(rpc(MCP,"resources/read",{"uri":lr[0]["uri"]},legacy_token),200,"legacy token static template after upgrade"))["result"]["contents"][0]
-                                if expected=="0.5.1":
+                                if expected=="0.5.2":
                                     assert lc["text"]==(ROOT/"src/media-picker.html").read_text()
                                 else:
-                                    with zipfile.ZipFile(stable050_zip if expected=="0.5.0" else updater_zip) as z:
+                                    with zipfile.ZipFile(stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
                                         assert lc["text"]==z.read("mcpoauth/src/media-picker.html").decode()
                             print("PASS real v0.4.6 access token survives upgrade without implicit media-read escalation",flush=True)
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.5.1 and rollback with existing token and picker discovery",flush=True)
-                    print("PASS actual published v0.4.1 to v0.5.1 and rollback with existing token and diagnostic discovery",flush=True)
-                    print("PASS actual published v0.4.2 to v0.5.1 and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.3 to v0.5.1 and rollback with existing token in exact mode",flush=True)
-                    print("PASS actual published v0.4.4 to v0.5.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.5 to v0.5.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.6 to v0.5.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.7 to v0.5.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.8 to v0.5.1 and rollback",flush=True)
-                    print("PASS actual published v0.5.0 to v0.5.1 and rollback",flush=True)
+                    print("PASS actual published v0.4.0 to v0.5.2 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.5.2 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.5.2 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.5.2 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.4 to v0.5.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.5 to v0.5.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.6 to v0.5.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.7 to v0.5.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.8 to v0.5.2 and rollback",flush=True)
+                    print("PASS actual published v0.5.0 to v0.5.2 and rollback",flush=True)
+                    print("PASS actual published v0.5.1 to v0.5.2 and rollback with legacy defaults",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.

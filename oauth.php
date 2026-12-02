@@ -176,7 +176,11 @@ try {
             $access.=$cs?' a čtení, vyhledávání a stahování příloh podle ACL':' and reading, searching and downloading attachments subject to ACL';
         }
         if(in_array('wiki:media:write',$scopes,true)) {
-            $access.=$cs?' a nahrávání, náhrady, obnovu a mazání výslovně povolených příloh podle ACL':' and upload, replace, restore and delete explicitly allowed attachments subject to ACL';
+            if(($c['media_write_acl_all']??false)===true) {
+                $access.=$cs?' a nahrávání, náhrady, obnovu a mazání všech podporovaných příloh podle ACL (bez seznamu ID)':' and upload, replace, restore and delete all supported attachments subject to ACL (no ID list)';
+            } else {
+                $access.=$cs?' a nahrávání, náhrady, obnovu a mazání výslovně povolených příloh podle ACL':' and upload, replace, restore and delete explicitly allowed attachments subject to ACL';
+            }
             if($c['media_file_public_https']) $access.=$cs?' včetně importu z libovolného veřejného HTTPS hostitele':' including imports from any public HTTPS host';
         }
         mcpoauthConsentHtml($cs,$cs?'Autorizovat ChatGPT':'Authorize ChatGPT',

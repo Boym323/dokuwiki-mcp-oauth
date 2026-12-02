@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.5.2 – 2026-12-02
+
 - Volitelný režim zápisu příloh podle nativní ACL bez seznamu ID (`media_write_acl_all=true`), výchozí vypnutý. Explicitní aktivace správcem odvolá tokeny a změní epochu; přesná ID zůstávají volitelným režimem. Zachována kontrola formátu, ACL, guardu, revizí, integrity a referencí. Před rollbackem do 0.5.1 režim vypněte a nastavte přesná ID nebo vypněte import. Produkční ověření zatím neprovedeno.
 
 ## v0.5.1 – 2026-12-02

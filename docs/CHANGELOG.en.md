@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.5.2 – 2026-12-02
+
 - Optional attachment writes governed by native ACL without an ID list (`media_write_acl_all=true`), disabled by default. Explicit administrator activation revokes tokens and changes the epoch; exact IDs remain an optional mode. Format, ACL, guard, revision, integrity and reference checks remain. Before rollback to 0.5.1 disable this mode and configure exact IDs or disable imports. Production verification pending.
 
 ## v0.5.1 – 2026-12-02
