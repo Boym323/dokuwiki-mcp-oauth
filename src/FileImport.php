@@ -4,7 +4,7 @@ namespace DokuWikiMcpOAuth;
 
 /** Fetch from the selected HTTPS origin policy; never forward wiki credentials. */
 final class FileImport {
-    public const LIMIT=8388608;
+    public const LIMIT=MediaMutation::LIMIT;
     public static function validHost(string $host): bool {
         return strlen($host)<=253 && preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/D',$host)===1;
     }
@@ -43,7 +43,8 @@ final class FileImport {
             ($a===198&&$b===51&&$c===100)||($a===203&&$b===0&&$c===113)) return false;
         return true;
     }
-    public static function fetch(array $c,\stdClass $file): string {
+    public static function fetch(array $c,\stdClass $file,string $media): string {
+        $limit=MediaMutation::transferLimit($media);
         $url=$file->download_url;
         $host=self::host($url,$c['media_file_hosts']??[],($c['media_file_public_https']??false)===true);
         $ips=@gethostbynamel($host);
@@ -63,8 +64,8 @@ final class FileImport {
                 CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,CURLOPT_NOSIGNAL=>true,
                 CURLOPT_HTTPHEADER=>['Accept-Encoding: identity'],
                 CURLOPT_HEADER=>false,CURLOPT_RETURNTRANSFER=>false,
-                CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$bytes,&$overflow): int {
-                    if(strlen($bytes)+strlen($chunk)>self::LIMIT) {$overflow=true;return 0;}
+                CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$bytes,&$overflow,$limit): int {
+                    if(strlen($bytes)+strlen($chunk)>$limit) {$overflow=true;return 0;}
                     $bytes.=$chunk;return strlen($chunk);
                 },
             ]);

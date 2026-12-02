@@ -52,3 +52,12 @@ foreach(['192.0.0.1','192.88.99.1','198.18.0.1','198.19.255.255','198.51.100.1',
     if(FileImport::publicIPv4($ip)) throw new RuntimeException('special-purpose IPv4 accepted');
 echo "PASS strict attachment URL and IP policy\n";
 echo "PASS public HTTPS is explicit; exact mode and special IP denials preserved\n";
+
+use DokuWikiMcpOAuth\MediaMutation;
+if(MediaMutation::largeMemoryBudget(-1,0)||MediaMutation::largeMemoryBudget(128*1024*1024,0)||
+    MediaMutation::largeMemoryBudget(256*1024*1024,65*1024*1024)||
+    !MediaMutation::largeMemoryBudget(256*1024*1024,32*1024*1024)||
+    !MediaMutation::largeFormat('wiki:test.pdf')||MediaMutation::largeFormat('wiki:test.json')||
+    MediaMutation::transferLimit('wiki:test.json')!==8388608||
+    FileImport::LIMIT!==12582912) throw new RuntimeException('Extended file memory policy mismatch');
+echo "PASS conservative extended file memory budget and format gate\n";

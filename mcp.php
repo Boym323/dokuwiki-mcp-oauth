@@ -115,7 +115,9 @@ try {
                 'native_media_intent_available'=>$intentAvailable,'native_media_digest_available'=>$digestAvailable,
                 'media_write_configured'=>$mutationConfigured&&$intentAvailable,
                 'media_write_authorized'=>$mutationSupported&&$intentAvailable,
-                'file_upload_authorized'=>$mutationSupported&&$intentAvailable&&\DokuWikiMcpOAuth\FileImport::enabled($c)];
+                'file_upload_authorized'=>$mutationSupported&&$intentAvailable&&\DokuWikiMcpOAuth\FileImport::enabled($c),
+                'binary_upload_max_bytes'=>MediaMutation::transferLimit('fixture:file.pdf'),
+                'picker_export_max_bytes'=>Upstream::MEDIA_EXPORT_LIMIT];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
         if($name==='core_inspectMediaFile') {
@@ -260,6 +262,18 @@ try {
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
+        if($name==='core_pickerExportMedia') {
+            try {
+                if(!$binarySupported||!MediaMutation::allowedId($args['media'])) throw new WikiToolException('media_export_denied');
+                $value=$upstream->readMedia($args,Upstream::MEDIA_EXPORT_LIMIT);
+                // Only the user-controlled component receives the bytes.
+                // Never place file content in model-visible text/structuredContent.
+                $result=['content'=>[['type'=>'text','text'=>'Attachment ready for explicit export in the component.']],'_meta'=>['attachment'=>$value],'isError'=>false];
+            } catch(Throwable) {
+                $result=['content'=>[['type'=>'text','text'=>'Attachment export unavailable (ACL, format, size or revision).']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
         if($name==='core_getMedia') {
             try {
                 if(!$binarySupported) throw new WikiToolException('media_debug_logging_enabled');
@@ -312,7 +326,7 @@ try {
         // Descriptors describe administrator-enabled capabilities, not the
         // current token's authorization. Calls still enforce the real token.
         $allowed=ToolPolicy::allowedTools($configuredScopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && !ToolPolicy::isMediaLink($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile','core_inspectMediaFile'],true))));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && !ToolPolicy::isMediaLink($tool->name) && $tool->name!=='core_pickerExportMedia' && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile','core_inspectMediaFile'],true))));
         $tools[]=(object)['name'=>'core_getAccessStatus',
             'description'=>'Read current OAuth scopes and media readiness flags; no credentials, file IDs, paths, or URLs. Does not change anything.',
             'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
@@ -365,7 +379,7 @@ try {
                     $properties['expected_revision']=(object)['type'=>'integer','minimum'=>1];
                     $properties['expected_sha256']=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
                 }
-                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
+                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB, up to 12 MiB for selected binary formats with sufficient PHP memory). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false],
                     '_meta'=>str_starts_with($name,'core_picker')?(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']:(object)['openai/fileParams'=>['file']]];
@@ -374,7 +388,7 @@ try {
         if($mutationConfigured && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('core_uploadMediaFiles',$allowed,true) && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $tools[]=(object)['name'=>'core_uploadMediaFiles',
-                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of explicitly allowed media IDs in matching order. Max 8 MiB each, never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
+                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of explicitly allowed media IDs in matching order. Max 8 MiB each, up to 12 MiB for selected binary formats with sufficient PHP memory; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>3],
                     'files'=>(object)['type'=>'array','items'=>$file,'minItems'=>1,'maxItems'=>3]],
@@ -392,8 +406,16 @@ try {
                     'required'=>['page','media_ids','expected_revision','expected_hash'],'additionalProperties'=>false],
                 'annotations'=>(object)['readOnlyHint'=>false,'destructiveHint'=>false,'openWorldHint'=>false,'idempotentHint'=>false]];
         }
+        if($binarySupported&&in_array('core_pickerExportMedia',$allowed,true)) {
+            $tools[]=(object)['name'=>'core_pickerExportMedia',
+                'description'=>'Read up to 1 MiB of an authorized attachment revision into the private export component; no public URL, no page or media mutation. Only explicit user action in the component may save it to ChatGPT.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                    'media'=>(object)['type'=>'string'],'rev'=>(object)['type'=>'integer','minimum'=>0,'default'=>0]],
+                    'required'=>['media'],'additionalProperties'=>false],
+                '_meta'=>(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']];
+        }
         if($binarySupported&&in_array('core_openMediaPicker',$allowed,true)) {
-            $tools[]=(object)['name'=>'core_openMediaPicker','title'=>'DokuWiki: vybrat přílohu','description'=>'Open an interactive user-controlled attachment picker. Use when automatic fileParams resolution does not work. The picker can diagnose the origin or upload an explicitly selected file if configured.',
+            $tools[]=(object)['name'=>'core_openMediaPicker','title'=>'DokuWiki: vybrat přílohu','description'=>'Open an interactive user-controlled attachment picker. Use when automatic fileParams resolution does not work. The picker can diagnose the origin, upload an explicitly selected file if configured, or export a readable attachment up to 1 MiB to ChatGPT after user confirmation.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
                 'outputSchema'=>(object)['type'=>'object','properties'=>(object)['writeConfigured'=>(object)['type'=>'boolean']],'required'=>['writeConfigured'],'additionalProperties'=>false],
                 '_meta'=>(object)['ui'=>(object)['resourceUri'=>ToolPolicy::PICKER_URI],'openai/outputTemplate'=>ToolPolicy::PICKER_URI]];
@@ -423,7 +445,7 @@ try {
             $readDefs=['core_getMediaDownloadLink'=>'Returns a native wiki download URL for a readable media revision. The browser must independently satisfy wiki ACL; no credentials or public access are granted.'];
             if(\DokuWikiMcpOAuth\MediaGuard::available() && in_array('plugin_mcpoauth_mediaDigest',
                 array_map(static fn($t)=>$t->name??null,$response['result']->tools),true))
-                $readDefs['core_getMediaDigest']='Get SHA-256, revision and size without returning file bytes (max 8 MiB; requires native request guard).';
+                $readDefs['core_getMediaDigest']='Get SHA-256, revision and size without returning file bytes (max 12 MiB; requires native request guard).';
             foreach($readDefs as $name=>$description) if(in_array($name,$allowed,true)) {
                 $tools[]=(object)['name'=>$name,'description'=>$description,
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)[

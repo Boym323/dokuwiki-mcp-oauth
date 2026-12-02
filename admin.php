@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use dokuwiki\Extension\AdminPlugin;
-use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard};
+use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard,MediaMutation};
 use function DokuWikiMcpOAuth\config;
 
 if(!defined('DOKU_INC')) die();
@@ -333,7 +333,23 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->input('callback',$this->t('callback'),$c['redirect_uri'],'url');
         echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
         echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
-        echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="4" cols="55">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';
+        echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="8" cols="72">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';
+        // Admin-only, read-only overview of the currently saved exact IDs.
+        // Never expand namespaces into write permission.
+        $groups=[];
+        foreach($c['media_write_ids']??[] as $media) {
+            $namespace=substr($media,0,strrpos($media,':'));
+            $groups[$namespace][]=$media;
+        }
+        ksort($groups,SORT_STRING);
+        echo '<details id="mcpoauth-media-targets"><summary>'.self::esc(sprintf($this->t('media_ids_summary'),count($c['media_write_ids']??[]),count($groups))).'</summary>';
+        foreach($groups as $namespace=>$ids) {
+            sort($ids,SORT_STRING);
+            echo '<h4>'.self::esc($namespace).'</h4><ul>';
+            foreach($ids as $media) echo '<li><code>'.self::esc($media).'</code></li>';
+            echo '</ul>';
+        }
+        echo '</details><p>'.self::esc(sprintf($this->t('media_transfer_limit'),(int)(MediaMutation::transferLimit('fixture:file.pdf')/1048576))).'</p>';
         $public=($c['media_file_public_https']??false)===true;
         echo '<p><label>'.$this->e('media_file_mode').' <select name="media_file_mode"><option value="exact"'.(!$public?' selected':'').'>'.$this->e('media_file_exact').'</option><option value="public"'.($public?' selected':'').'>'.$this->e('media_file_public').'</option></select></label></p>';
         echo '<p>'.$this->e('media_file_warning').'</p>';

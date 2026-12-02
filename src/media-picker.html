@@ -8,13 +8,19 @@
 <label>Soubor z disku <input id="local" type="file"></label><p id="chosen">Soubor není vybrán.</p>
 <button id="probe" type="button" disabled>Ověřit hostitele</button>
 <fieldset id="writes" hidden><legend>Nahrání / náhrada přílohy</legend>
-<small>Maximálně 8 MiB, pouze povolené ID a formát. Pro náhradu je nutná aktuální revize a SHA-256. Výběr souboru sám o sobě nezapisuje do wiki.</small>
+<small>Maximálně 8 MiB, u vybraných binárních formátů až 12 MiB podle paměti PHP; pouze povolené ID a formát. Pro náhradu je nutná aktuální revize a SHA-256. Výběr souboru sám o sobě nezapisuje do wiki.</small>
 <label>ID cílové přílohy<input id="media" type="text" maxlength="255" placeholder="playground:mcpoauth-test.png"></label>
 <label>Operace<select id="op"><option value="upload">Vytvořit novou přílohu</option><option value="replace">Nahradit existující přílohu</option></select></label>
 <div id="preconditions" hidden><label>Aktuální revize<input id="revision" type="number" min="1" step="1"></label><label>Aktuální SHA-256<input id="sha" type="text" maxlength="64"></label></div>
 <label><input id="confirm" type="checkbox"> Potvrzuji zápis vybraného souboru do zadaného ID.</label>
 <button id="submit" type="button" disabled>Provést zápis</button></fieldset>
-<p id="status" role="status" aria-live="polite">Vyber soubor.</p>
+<fieldset><legend>Export z DokuWiki do ChatGPT</legend>
+<small>Nejvýše 1 MiB. Vyžaduje čitelné ID, dostupnou knihovnu či podporu souborů ChatGPT a kontrolu SHA-256. Pro větší soubory použij nativní odkaz ke stažení.</small>
+<label>ID zdrojové přílohy<input id="exportMedia" type="text" maxlength="255" placeholder="playground:mcpoauth-test.pdf"></label>
+<label>Revize (0 = aktuální)<input id="exportRev" type="number" value="0" min="0" step="1"></label>
+<label><input id="exportConfirm" type="checkbox"> Potvrzuji přenos přílohy z wiki do ChatGPT a požadavek na uložení do knihovny, pokud je dostupná.</label>
+<button id="exportSubmit" type="button" disabled>Exportovat do ChatGPT</button></fieldset>
+<p id="status" role="status" aria-live="polite">Vyber soubor nebo zadej zdroj pro export.</p>
 <script>
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
@@ -29,6 +35,8 @@ function refresh(){
   $("submit").disabled=$("probe").disabled||$("writes").hidden||!$("confirm").checked;
   for(const id of ["media","op","revision","sha","confirm"])$(id).disabled=busy;
   $("preconditions").hidden=$("op").value!=="replace";
+  $("exportSubmit").disabled=busy||!$("exportConfirm").checked||typeof api()?.uploadFile!=="function"||typeof api()?.callTool!=="function"||!globalThis.crypto?.subtle;
+  for(const id of ["exportMedia","exportRev","exportConfirm"])$(id).disabled=busy;
 }
 function choose(f){
   if(typeof f?.fileId!=="string"||!f.fileId)throw Error("No authorized file");
@@ -66,7 +74,7 @@ $("library").addEventListener("click",()=>run(async()=>{
 $("local").addEventListener("change",()=>run(async()=>{
   selected=null;$("chosen").textContent="Soubor není vybrán.";$("confirm").checked=false;
   const f=$("local").files?.[0];if(!f)return;
-  if(f.size<1||f.size>8388608){say("Soubor musí mít 1 B až 8 MiB.");return;}
+  if(f.size<1||f.size>12582912){say("Soubor musí mít 1 B až 12 MiB; server může vyžadovat nižší limit.");return;}
   const r=await api().uploadFile(f);choose({fileId:r?.fileId,fileName:f.name,mimeType:f.type});say("Soubor je připraven v ChatGPT; do wiki nebyl zapsán.");
 }));
 $("probe").addEventListener("click",()=>run(async()=>{
@@ -92,6 +100,33 @@ $("submit").addEventListener("click",()=>run(async()=>{
   const r=parse(await api().callTool(replace?"core_pickerReplaceMediaFile":"core_pickerUploadMediaFile",args));
   if(r.ok!==true||r.id!==media||!Number.isSafeInteger(r.revision)||!(/^[a-f0-9]{64}$/.test(r.sha256)))throw Error("Unconfirmed operation");
   say("Zápis potvrzen.\nID: "+r.id+"\nRevize: "+r.revision+"\nSHA-256: "+r.sha256);
+}));
+for(const id of ["exportMedia","exportRev"])$(id).addEventListener("input",()=>{$("exportConfirm").checked=false;refresh()});
+$("exportConfirm").addEventListener("change",refresh);
+$("exportSubmit").addEventListener("click",()=>run(async()=>{
+  if(!$("exportConfirm").checked||!globalThis.crypto?.subtle)return;
+  const media=$("exportMedia").value,rev=Number($("exportRev").value);
+  if(!/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/.test(media)||!Number.isSafeInteger(rev)||rev<0){
+    say("Neplatné ID nebo revize.");return;
+  }
+  $("exportConfirm").checked=false;
+  const response=await api().callTool("core_pickerExportMedia",{media,rev});
+  const result=response?.result??response;
+  const a=result?._meta?.attachment;
+  if(result?.isError!==false||a?.id!==media||!Number.isSafeInteger(a.revision)||a.revision<1||(rev!==0&&rev!==a.revision)||
+     !Number.isSafeInteger(a.size)||a.size<1||a.size>1048576||a.encoding!=="base64"||
+     typeof a.data!=="string"||a.data.length>1398104||!/^[a-f0-9]{64}$/.test(a.sha256))throw Error("Invalid export");
+  const raw=atob(a.data);
+  if(raw.length!==a.size||btoa(raw)!==a.data)throw Error("Invalid export bytes");
+  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+  if(digest!==a.sha256)throw Error("Export checksum mismatch");
+  const name=media.slice(media.lastIndexOf(":")+1);
+  const types={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",zip:"application/zip",txt:"text/plain",csv:"text/csv",json:"application/json"};
+  const file=new File([bytes],name,{type:types[name.split(".").pop()]||"application/octet-stream"});
+  const uploaded=await api().uploadFile(file,{library:true});
+  if(typeof uploaded?.fileId!=="string"||!uploaded.fileId)throw Error("Unconfirmed export");
+  say("Přenos do ChatGPT potvrzen.\nSoubor: "+name+"\nRevize: "+a.revision+"\nSHA-256: "+digest+"\nUložení do knihovny závisí na podpoře klienta.");
 }));
 window.addEventListener("openai:set_globals",refresh);
 window.addEventListener("load",refresh);

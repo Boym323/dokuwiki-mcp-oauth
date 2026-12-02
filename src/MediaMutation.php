@@ -6,8 +6,25 @@ final class MediaMutationException extends \RuntimeException {}
 
 /** Native, revision-checked mutations with one-time private intents. */
 final class MediaMutation {
-    public const LIMIT=8388608;
-    private const INTENT_LIMIT=11190000;
+    public const LEGACY_LIMIT=8388608;
+    public const LIMIT=12582912;
+    private const LEGACY_INTENT_LIMIT=11190000;
+    private const INTENT_LIMIT=16782000;
+    // The existing private intent still buffers Base64/JSON in two PHP workers.
+    // Permit the modest larger limit only with a finite, conservative memory
+    // budget; this is not a streaming implementation or a host RAM guarantee.
+    public static function largeMemoryBudget(int $limit,int $used): bool {
+        return $limit>0&&$used>=0&&$limit-$used>=192*1024*1024;
+    }
+    public static function largeMemoryAvailable(): bool {
+        return self::largeMemoryBudget(ini_parse_quantity((string)ini_get('memory_limit')),memory_get_usage(true));
+    }
+    public static function largeFormat(string $id): bool {
+        return in_array(pathinfo($id,PATHINFO_EXTENSION),['png','jpg','jpeg','gif','webp','pdf','zip'],true);
+    }
+    public static function transferLimit(string $id): int {
+        return self::largeFormat($id)&&self::largeMemoryAvailable()?self::LIMIT:self::LEGACY_LIMIT;
+    }
     private const SAFE_EXT=['png','jpg','jpeg','gif','webp','pdf','zip','txt','csv','json','conf','stl'];
     public static function allowedId(string $id): bool {
         if(strlen($id)>255||str_contains($id,'..')||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) return false;
@@ -29,7 +46,7 @@ final class MediaMutation {
         if(!self::enabled($c)||!in_array($args['media']??null,$c['media_write_ids'],true)) self::denied('media_write_denied');
         if(ToolPolicy::isFileWrite($name)) {
             if(!FileImport::enabled($c)) self::denied('file_import_disabled');
-            $bytes=FileImport::fetch($c,$args['file']);
+            $bytes=FileImport::fetch($c,$args['file'],$args['media']);
             unset($args['file']);
             $args['sha256']=hash('sha256',$bytes);
             $args['base64']=base64_encode($bytes);
@@ -64,8 +81,12 @@ final class MediaMutation {
             \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging()) self::denied('media_write_denied');
         $path=self::intentPath($c,$nonce);
         if(!is_file($path)||is_link($path)||(fileperms($path)&0077)!==0) self::denied('invalid_media_intent');
-        $raw=@file_get_contents($path,false,null,0,self::INTENT_LIMIT);
-        if(!is_string($raw)||strlen($raw)>=self::INTENT_LIMIT) self::denied('invalid_media_intent');
+        clearstatcache(true,$path);
+        $intentLimit=self::largeMemoryAvailable()?self::INTENT_LIMIT:self::LEGACY_INTENT_LIMIT;
+        $intentSize=@filesize($path);
+        if(!is_int($intentSize)||$intentSize<1||$intentSize>=$intentLimit) self::denied('invalid_media_intent');
+        $raw=@file_get_contents($path,false,null,0,$intentLimit);
+        if(!is_string($raw)||strlen($raw)!==$intentSize||strlen($raw)>=$intentLimit) self::denied('invalid_media_intent');
         $i=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
         if(!is_array($i)||!is_int($i['expires']??null)||$i['expires']<time()||
             !is_string($i['binding']??null)||!hash_equals(self::binding($c),$i['binding'])||
@@ -168,7 +189,7 @@ final class MediaMutation {
         }
     }
     private static function validateBytes(string $media,string $bytes): void {
-        if(strlen($bytes)<1||strlen($bytes)>self::LIMIT) self::denied('media_too_large_or_invalid');
+        if(strlen($bytes)<1||strlen($bytes)>(self::largeFormat($media)?self::LIMIT:self::LEGACY_LIMIT)) self::denied('media_too_large_or_invalid');
         $ext=pathinfo($media,PATHINFO_EXTENSION);
         $types=getMimeTypes();
         if(!array_key_exists($ext,$types)) self::denied('media_extension_denied');
@@ -298,7 +319,8 @@ final class MediaMutation {
             self::safePath($source,$conf['mediaolddir']);
             $old=self::snapshot($source);
             if($old===null||!hash_equals($old['sha256'],$args['source_sha256'])) self::denied('media_source_conflict');
-            $bytes=@file_get_contents($source,false,null,0,self::LIMIT+1);
+            if($old['size']>self::transferLimit($id)) self::denied('media_too_large_or_invalid');
+            $bytes=@file_get_contents($source,false,null,0,self::transferLimit($id)+1);
             $hash=$args['source_sha256'];
         } else {
             $bytes=base64_decode($args['base64'],true);

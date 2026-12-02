@@ -32,6 +32,8 @@ $lang['wiki_account'] = 'Wiki account';
 $lang['authorize'] = 'Authorization URL';
 $lang['token'] = 'Token URL';
 $lang['scopes'] = 'Server-enabled scopes (not current OAuth token)';
+$lang['media_ids_summary'] = 'Saved destinations: %d exact IDs in %d namespaces';
+$lang['media_transfer_limit'] = 'Current memory estimate: up to %d MiB for PDF, ZIP and selected images. Other formats are capped at 8 MiB; the transfer checks memory again. The overview does not change permissions.';
 $lang['media_ids'] = 'Exact writable attachment IDs (one per line; empty = disabled; no wildcard)';
 $lang['media_guard'] = 'Shared media operation guard:';
 $lang['media_guard_ready'] = 'Lock file ready; validate deployment according to documentation.';

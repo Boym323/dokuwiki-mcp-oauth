@@ -18,7 +18,7 @@ final class ToolPolicy
     // Picker fallback keeps URL resolution inside a user-authorized ChatGPT component.
     public const PICKER_URI='ui://mcpoauth/media-picker.html';
     // Media writes are controlled by an independent scope and exact allowlist.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia'];
     // The provider file ID is opaque metadata. It is not used for URL
     // resolution, authorization, destination paths, or native media intents.
     public static function validProviderFileId(mixed $id): bool {
@@ -51,6 +51,7 @@ final class ToolPolicy
         'core_probeMediaFile'=>['file'],
         'core_inspectMediaFile'=>['file'],
         'core_openMediaPicker'=>[],
+        'core_pickerExportMedia'=>['media','rev'],
         'core_pickerProbeMediaFile'=>['file'],
         'core_pickerUploadMediaFile'=>['media','file'],
         'core_pickerReplaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
@@ -204,7 +205,7 @@ final class ToolPolicy
             }
             if(in_array($name,['core_uploadMedia','core_replaceMedia'],true)) {
                 $b=$arguments->base64??null;
-                if(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?11184812:87384)||!$hash($arguments->sha256??null))
+                if(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?16777216:87384)||!$hash($arguments->sha256??null))
                     throw new DomainException('Invalid media bytes or SHA-256');
             }
             if(!in_array($name,['core_uploadMedia','core_uploadMediaFile','core_pickerUploadMediaFile'],true)) {
