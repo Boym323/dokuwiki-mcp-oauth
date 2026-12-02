@@ -23,15 +23,15 @@ Not submitted yet.
 description: Connect DokuWiki to ChatGPT over MCP and OAuth with read access and explicitly restricted writes.
 author     : Boym323
 type       : admin
-lastupdate : 2026-12-01
+lastupdate : 2026-12-02
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
-downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.3.0/mcpoauth-v0.3.0.zip
+downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.5.5/mcpoauth-v0.5.5.zip
 sourcerepo : https://github.com/Boym323/dokuwiki-mcp-oauth
 bugtracker : https://github.com/Boym323/dokuwiki-mcp-oauth/issues
 ----
 
-First stable release based on live-tested v0.2.8. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
+Guide for v0.5.5; verify the published stable release before installation. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
 
 Documentation: [[https://github.com/Boym323/dokuwiki-mcp-oauth|Čeština]] · [[https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/README.en.md|English]]
 ```

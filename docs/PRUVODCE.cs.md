@@ -1,14 +1,14 @@
-# Průvodce nastavením v0.3.0 bez SSH
+# Průvodce nastavením v0.5.5 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
 [Úvod](../README.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-První stabilní vydání založené na produkčně ověřené v0.2.8. Každé nové nasazení nejprve ověřte na testovací kopii wiki a začněte pouze čtením.
+Návod pro aktuální administraci v0.5.5. Každé nové nasazení nejprve ověřte na testovací kopii wiki a začněte pouze čtením.
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.3.0.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.5.5.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -48,3 +48,7 @@ Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny strán
 ## Přehled administrace od v0.5.4
 
 Nahoře je skutečné číslo instalované verze (bez pevného označení předběžná), stav konfigurace zápisu stránek, příloh, importu, mediálního zámku a odhad limitů. Přehled není ověření aktuálních tokenů ChatGPT ani skutečné ACL. Nastavení serveru je rozděleno do skupin, uložení odvolává tokeny. Výměna tajného klíče a odvolání tokenů mají samostatná potvrzení a neukládají rozepsané změny. Po instalaci/rollbacku restartujte všechny PHP workery a otevřete administraci znovu; starý formulář se po výměně kódu již nevykresluje.
+
+## Přílohy a navigace
+
+Vyberte sekci nebo Všechny sekce. Přílohy nastavte odděleně: mediální zámek připravte pouze při vypnutých mediálních zápisech, restartujte všechny PHP workery, aktivujte zámek a povolte přesná ID nebo ACL režim. Uložení konfigurace odvolá tokeny, změna MIME nikoli. V sekci MIME lze filtrovat a vybrat formáty; na DSM může být automatický zápis zablokován. Použijte [ruční náhled a ověřovací postup](MEDIA.cs.md).
