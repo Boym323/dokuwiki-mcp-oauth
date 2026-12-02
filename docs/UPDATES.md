@@ -16,7 +16,7 @@ First install v0.2.3 or newer through the standard Extension Manager using a ver
 4. The plugin rechecks the exact selected tag and confirmed metadata. The higher selected version need not be highest in the list. Changed metadata requires new confirmation. It downloads only the specific release ZIP and corresponding SHA-256 file, validates size, hash, archive structure and version. If GitHub provides an asset digest, it also verifies that digest. It backs up code and uses the native DokuWiki installer.
 5. Drain and restart all PHP workers serving the wiki after the update. Reload the admin page and verify OAuth metadata, reads, token renewal and restricted writes if enabled. OAuth configuration, keys, database and wiki data are not part of the update.
 
-**Upcoming change (Unreleased):** After installation the complete file manifest must match the ZIP except root `manager.dat`. Leftover files outside the package may trigger rollback; before retrying, the administrator must inspect their origin and backup offline. Do not remove them blindly.
+**From v0.5.0:** After installation the complete file manifest must match the ZIP except root `manager.dat`. Leftover files outside the package may trigger rollback; before retrying, the administrator must inspect their origin and backup offline. Do not remove them blindly.
 
 SHA-256 from the same GitHub release protects against corruption and mismatched files; it is not an independent digital signature. You trust the project maintainer and GitHub. Test preview releases on an isolated copy first.
 

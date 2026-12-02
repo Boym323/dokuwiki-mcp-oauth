@@ -16,7 +16,7 @@ Verzi v0.2.3 nebo novější nejprve nainstalujte standardním Správcem rozší
 4. Plugin opět ověří přesný vybraný tag a potvrzená metadata. Není nutné, aby vybraná vyšší verze byla nejvyšší v seznamu. Při změně metadat je nutné nové potvrzení. Stáhne pouze konkrétní release ZIP a odpovídající SHA-256, ověří velikost, hash, strukturu a verzi archivu. Pokud GitHub poskytuje digest assetu, ověří i jeho shodu. Poté vytvoří zálohu kódu a použije nativní instalátor DokuWiki.
 5. Po aktualizaci ukončete a znovu spusťte všechny PHP workery obsluhující wiki. Obnovte administrační stránku a ověřte OAuth metadata, čtení, obnovu tokenu a případný omezený zápis. Konfigurace, klíče, databáze OAuth a data wiki nejsou součástí aktualizace.
 
-**Připravovaná změna (Nevydáno):** Po instalaci bude vyžadována úplná shoda souborů s manifestem ZIP kromě kořenového `manager.dat`. Zbylé soubory mimo balíček mohou vyvolat rollback; správce musí před dalším pokusem mimo provoz zkontrolovat jejich původ a zálohu. Neodstraňujte je naslepo.
+**Od v0.5.0:** Po instalaci je vyžadována úplná shoda souborů s manifestem ZIP kromě kořenového `manager.dat`. Zbylé soubory mimo balíček mohou vyvolat rollback; správce musí před dalším pokusem mimo provoz zkontrolovat jejich původ a zálohu. Neodstraňujte je naslepo.
 
 SHA-256 ze stejného GitHub vydání chrání před poškozením a záměnou souboru, není to nezávislý digitální podpis. Důvěřujete správci projektu a GitHubu. Preview vydání instalujte nejprve na izolované kopii.
 
