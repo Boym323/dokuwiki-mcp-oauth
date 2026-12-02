@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.5.4. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.5.5. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -26,16 +26,17 @@ The administration interface follows the wiki's Czech or English language; other
 
 | Guide | Contents |
 |---|---|
-| [Setup wizard without SSH](docs/SETUP.md) | Recommended v0.3.0 procedure |
+| [Setup wizard without SSH](docs/SETUP.md) | Current setup and administration |
 | [Installation on Synology](docs/INSTALL.md) | Prerequisites, alternative manual setup, reverse proxy, checks and shutdown |
 | [Connect ChatGPT](docs/CHATGPT.md) | OAuth form, authorization, read and write tests |
 | [Portable storage and migration](docs/MIGRATION.md) | Relocate to a new host while retaining the domain |
 | [In-wiki updates](docs/UPDATES.md) | Verified GitHub updates and code recovery |
+| [Attachment management](docs/MEDIA.md) | 53 formats, MIME, ACL, limits, import/export and DSM |
 | [Troubleshooting and operations](docs/TROUBLESHOOTING.md) | Errors, maintenance and issue reporting |
 
-## Attachments from v0.5.1
+## Attachments
 
-- Upload one or a batch of 1–3 real attachments to explicitly allowed IDs; batch uploads never overwrite and are not atomic. After partial failure, re-read destinations before retrying.
+- Upload one or a batch of 1–3 real attachments to destinations allowed by ACL and configured attachment policy; batch uploads never overwrite and are not atomic. After partial failure, re-read destinations before retrying.
 - Append 1–3 links to existing readable attachments after reading the current page revision and MD5. Linking does not alter media ACL; filenames may become visible to page readers.
 - Export a readable attachment into ChatGPT via the picker after explicit consent and SHA-256 verification, max 1 MiB. File library availability depends on the client; larger files use native ACL-aware download links.
 - Import PDF, ZIP and selected images up to 12 MiB only with a finite PHP memory_limit and at least 192 MiB remaining in both PHP processes; otherwise 8 MiB. Other formats remain at 8 MiB, model Base64 at 64 KiB. Not streaming or a host RAM guarantee. After rollback to v0.5.0, attachments above 8 MiB may require native media management.
@@ -53,7 +54,7 @@ The administration interface follows the wiki's Czech or English language; other
 
 ## Verification and deployment gates
 
-The v0.2.8 baseline passed [CI run 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294), including 160 PASS messages, real Chromium, storage migration, token refresh and rollback. On 1 December 2026, live ChatGPT connectivity on Synology running DokuWiki Mort and PHP 8.4 was verified, including create, read, append, update, three historical revisions and rejection of incorrect hashes, stale revisions and blank writes. v0.3.0 retains the v0.2.8 functional code and reruns the full CI before publication.
+The v0.2.8 baseline passed [CI run 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294), including 160 PASS messages, real Chromium, storage migration, token refresh and rollback. On 1 December 2026, live ChatGPT connectivity on Synology running DokuWiki Mort and PHP 8.4 was verified, including create, read, append, update, three historical revisions and rejection of incorrect hashes, stale revisions and blank writes. This historical test does not establish operation of every later version. See GitHub Actions and the changelog for current evidence.
 
 Validate ACL, HTTPS, storage protection and PHP-FPM capacity for each deployment. An independent security audit has not been completed; token refresh, forbidden ACL and migration were tested separately in CI rather than on production hosting. Start with an isolated wiki copy.
 
@@ -78,3 +79,7 @@ Expanded validated catalog and MIME diagnostics; see [example local MIME configu
 ### Local MIME management (v0.5.4)
 
 Administration can preview and explicitly apply individual or all missing catalog mappings. The standard local MIME file is changed atomically after creating a private JSON backup in protected state storage (original existence, permissions/ownership, Base64 bytes and SHA-256, replacement digest). Unrelated mappings remain; replaced active lines are commented. A failed readback attempts restoration if no concurrent change is detected. Custom/protected cascades, unsafe files and unsupported ownership changes require manual editing. This is a global DokuWiki MIME change, not an ACL or token change. Do not concurrently edit MIME outside this plugin. Verify with a new MCP request. No MIME changes on upgrade alone.
+
+### Administration and Synology DSM (v0.5.5)
+
+Dashboard cards, section navigation, format groups and filter. MIME management previews selected missing formats and applies them with a private backup if the safety checks pass (since v0.5.4). v0.5.5 explains the specific blocked file, mode and UID/GID and provides a manual preview. On DSM with inherited ACLs it does not change ownership, permissions or bypass automatic-write checks. See [attachment management](docs/MEDIA.md). Automatic replacement preserving extended DSM ACLs is not verified. Transfer limits and OAuth permissions are unchanged.
