@@ -43,3 +43,7 @@ When URLs, keys, database, configuration and the native token remain unchanged, 
 ## 4. Upgrade and rollback
 
 Upgrading from v0.2.0 to v0.2.1 preserves existing external configuration. Moving an already configured external installation into the data directory is not automatic; retain external storage or perform a new setup after safe shutdown and revocation. Do not overwrite existing keys. v0.2.0 does not support portable configuration; rollback requires a safe pre-upgrade backup or external configuration. Restoring old tokens is not secure revocation.
+
+## Media guard and MIME
+
+During a consistent offline migration preserve conf/mcpoauth-media.lock and any marker, conf/mime.local.conf, conf and data including media history, indexes and private mime-backup-*.json files. Resolve incomplete guard activation and verify the guard after restart. Recheck ACL, ownership and native MIME on the new host. [Attachment management](MEDIA.md).

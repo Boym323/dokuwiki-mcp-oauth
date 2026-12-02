@@ -8,7 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.5.5 – 2026-12-02
+
 - Responzivní administrace s přehledovými kartami, navigací sekcí, kategoriemi a filtrem MIME. Konkrétní diagnostika souboru, režimu, UID/GID a důvodu blokace. Ruční náhled pro DSM a jiné ACL prostředí bez změny oprávnění; automatická výměna zachovávající rozšířená DSM ACL zatím neověřena, ochrana automatického zápisu nezměněna. Limity nezměněny.
+- Sjednocení instalačních a provozních návodů CZ/EN, oddělení historického záznamu příloh, nový anglický návod MIME a automatická kontrola dokumentace.
 
 ## v0.5.4 – 2026-12-02
 

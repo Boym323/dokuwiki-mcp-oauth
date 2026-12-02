@@ -43,3 +43,7 @@ Při zachování URL, klíčů, databáze, konfigurace a nativního tokenu není
 ## 4. Aktualizace a návrat
 
 Při upgradu v0.2.0 → v0.2.1 se existující externí konfigurace zachová. Pokud již máte funkční externí nastavení, přenos do datové složky není automatický; ponechte ho externě nebo použijte novou instalaci po bezpečném odstavení a revokaci. Nepřepisujte stávající klíče. Pro návrat na v0.2.0 je přenositelné nastavení nepodporované; použijte bezpečnou zálohu před upgradem nebo externí konfiguraci. Obnovu starých tokenů nepovažujte za bezpečnou revokaci.
+
+## Mediální zámek a MIME
+
+Při odstavené konzistentní migraci zachovejte conf/mcpoauth-media.lock a případný marker, conf/mime.local.conf, conf a data včetně historie příloh, indexů a privátních mime-backup-*.json. Nepřenášejte neověřenou rozpracovanou aktivaci; dokončete ji podle návodu a ověřte guard po restartu. Na novém hostu znovu zkontrolujte ACL, vlastníky a nativní MIME. [Správa příloh](MEDIA.cs.md).

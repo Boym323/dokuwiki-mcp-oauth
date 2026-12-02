@@ -8,7 +8,10 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.5.5 – 2026-12-02
+
 - Responsive administration dashboard, section navigation, MIME groups and filter. File/mode/UID/GID and specific blocking reason diagnostics. Manual preview for DSM and other ACL hosts without permission changes; automatic replacement preserving extended DSM ACLs remains unverified, automatic-write protections unchanged. Limits unchanged.
+- Aligned Czech/English installation and operations guides, separated media development history, new English MIME guide and automated documentation checks.
 
 ## v0.5.4 – 2026-12-02
 

@@ -41,3 +41,7 @@ If admin recovery fails:
 - If unsure, keep the service offline and restore verified code. Do not restore an old token database without assessing the risk of reviving revoked tokens.
 
 The updater does not alter NPM/Web Station rules. Data-directory protection and valid TLS access to GitHub remain prerequisites. Do not grant PHP-FPM write access to unrelated public directories.
+
+## Upgrade v0.5.4 → v0.5.5
+
+Restart PHP workers, verify installed version and core_getAccessStatus. Check navigation and MIME diagnostics. On DSM with blocked automatic writes use [manual preview](MEDIA.md). Code rollback does not revert MIME mappings or token state; restore configuration separately from verified backup. Limits are unchanged.
