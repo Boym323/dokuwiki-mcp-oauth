@@ -294,6 +294,12 @@ final class Updater
             $after=self::tree($root);
             foreach($manifest as $file=>$hash) if(($after[$file]??null)!==$hash) throw new UpdateException('update_install');
             if(self::version($root)!==$version) throw new UpdateException('update_install');
+            // Best effort only: the administrator must restart/drain all PHP pools.
+            foreach($manifest as $file=>$hash) {
+                if(function_exists('opcache_invalidate')&&str_ends_with($file,'.php'))
+                    @opcache_invalidate($root.'/'.$file,true);
+            }
+            clearstatcache(true);
             UpdateLock::finish();
         } catch(\Throwable $error) {
             try {self::restore($root,$dir,$p);UpdateLock::finish();}

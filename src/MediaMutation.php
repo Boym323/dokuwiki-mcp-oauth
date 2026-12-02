@@ -1,0 +1,337 @@
+<?php
+declare(strict_types=1);
+namespace DokuWikiMcpOAuth;
+
+final class MediaMutationException extends \RuntimeException {}
+
+/** Native, revision-checked mutations with one-time private intents. */
+final class MediaMutation {
+    public const LIMIT=8388608;
+    private const INTENT_LIMIT=11190000;
+    private const SAFE_EXT=['png','jpg','jpeg','gif','webp','pdf','zip','txt','csv','json','conf','stl'];
+    public static function allowedId(string $id): bool {
+        if(strlen($id)>255||str_contains($id,'..')||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+$/D',$id)) return false;
+        return in_array(pathinfo($id,PATHINFO_EXTENSION),self::SAFE_EXT,true);
+    }
+    public static function enabled(array $c): bool {
+        return !empty($c['media_write_ids'])&&MediaGuard::available();
+    }
+    private static function denied(string $code): never {throw new MediaMutationException($code);}
+    private static function binding(array $c): string {
+        return hash('sha256',json_encode([$c['user'],$c['client_id'],$c['resource'],$c['media_write_ids']??[],
+            $c['media_write_epoch']??'',$c['media_file_hosts']??[],hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
+    }
+    private static function intentPath(array $c,string $nonce): string {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$nonce)) self::denied('invalid_media_intent');
+        return $c['state_dir'].'/media-intent-'.$nonce.'.json';
+    }
+    public static function request(array $c,Upstream $upstream,string $name,array $args): array {
+        if(!self::enabled($c)||!in_array($args['media']??null,$c['media_write_ids'],true)) self::denied('media_write_denied');
+        if(ToolPolicy::isFileWrite($name)) {
+            if(empty($c['media_file_hosts'])) self::denied('file_import_disabled');
+            $bytes=FileImport::fetch($c,$args['file']);
+            unset($args['file']);
+            $args['sha256']=hash('sha256',$bytes);
+            $args['base64']=base64_encode($bytes);
+            unset($bytes);
+            $name=$name==='core_uploadMediaFile'?'core_uploadMedia':'core_replaceMedia';
+        }
+        $nonce=bin2hex(random_bytes(32));
+        $path=self::intentPath($c,$nonce);
+        Storage::writeNew($path,json_encode(['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),
+            'expires'=>time()+90],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+        try {
+            $r=$upstream->call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$nonce]);
+            if(!is_array($r)||!is_bool($r['ok']??null)) self::denied('media_operation_unconfirmed');
+            if(!$r['ok']) {
+                $error=$r['error']??'media_operation_unconfirmed';
+                if(!is_string($error)||!preg_match('/^[a-z_]{1,60}$/D',$error)) $error='media_operation_unconfirmed';
+                self::denied($error);
+            }
+            return $r;
+        } finally {
+            // If native processing did not consume it, do not leave a reusable intent.
+            @unlink($path);
+        }
+    }
+    public static function execute(array $c,string $nonce): array {
+        global $INPUT,$USERINFO,$conf;
+        if(!self::enabled($c)||empty($conf['useacl'])||empty($conf['remote'])||
+            $INPUT->server->str('REMOTE_USER')!==$c['user']||
+            !in_array('mcp',(array)($USERINFO['grps']??[]),true)||
+            auth_isadmin()||auth_ismanager()||
+            !ToolPolicy::supportsMediaRead(getVersion())||
+            \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging()) self::denied('media_write_denied');
+        $path=self::intentPath($c,$nonce);
+        if(!is_file($path)||is_link($path)||(fileperms($path)&0077)!==0) self::denied('invalid_media_intent');
+        $raw=@file_get_contents($path,false,null,0,self::INTENT_LIMIT);
+        if(!is_string($raw)||strlen($raw)>=self::INTENT_LIMIT) self::denied('invalid_media_intent');
+        $i=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
+        if(!is_array($i)||!is_int($i['expires']??null)||$i['expires']<time()||
+            !is_string($i['binding']??null)||!hash_equals(self::binding($c),$i['binding'])||
+            !is_string($i['operation']??null)||!ToolPolicy::isMediaWrite($i['operation'])||
+            !is_array($i['arguments']??null)) self::denied('invalid_media_intent');
+        $args=$i['arguments'];$name=$i['operation'];
+        ToolPolicy::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
+            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true);
+        if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
+        if(!in_array($args['media'],$c['media_write_ids'],true)) self::denied('media_write_denied');
+        try {MediaGuard::upgrade();}
+        catch(\Throwable) {self::denied('media_guard_busy');}
+        // Upgrade is not atomic; re-check current policy, native identity and ACL
+        // after acquiring the exclusive guard. Another native request could have
+        // changed them during the shared-to-exclusive conversion.
+        $fresh=config();
+        if(!self::enabled($fresh)||!hash_equals(self::binding($fresh),self::binding($c))) self::denied('media_write_denied');
+        self::refreshNativeIdentity($fresh);
+        $c=$fresh;
+        // Validate and consume intent only after exclusive lock.
+        clearstatcache(true,$path);
+        if(!is_file($path)||is_link($path)||@file_get_contents($path)!==$raw||
+            $i['expires']<time()||!@unlink($path)) self::denied('invalid_media_intent');
+        // Reap only expired crash remnants, while the exclusive guard is held.
+        $seen=0;
+        foreach(new \DirectoryIterator($c['state_dir']) as $entry) {
+            if(++$seen>512) break;
+            if($entry->isLink()||!$entry->isFile()||
+                !preg_match('/^media-(intent-[a-f0-9]{64}\.json|stage-[a-f0-9]{64})$/D',$entry->getFilename())) continue;
+            if($entry->getMTime()<time()-600) @unlink($entry->getPathname());
+        }
+        require_once DOKU_INC.'inc/media.php';
+        return self::apply($c,$name,$args);
+    }
+    private static function refreshNativeIdentity(array $c): void {
+        global $auth,$AUTH_ACL,$USERINFO,$INPUT,$conf;
+        if(empty($conf['useacl'])||!$auth||$INPUT->server->str('REMOTE_USER')!==$c['user'])
+            self::denied('media_identity_changed');
+        try {
+            $jwt=\dokuwiki\JWT::validate($c['upstream_token']);
+            if($jwt->getUser()!==$c['user']) self::denied('media_identity_changed');
+        } catch(\Throwable) {self::denied('media_identity_changed');}
+        $fresh=$auth->getUserData($c['user']);
+        if(!is_array($fresh)||!in_array('mcp',(array)($fresh['grps']??[]),true)||
+            auth_isadmin($c['user'],$fresh['grps'],true)||auth_ismanager($c['user'],$fresh['grps'],false,true))
+            self::denied('media_identity_changed');
+        $USERINFO=$fresh;
+        $AUTH_ACL=auth_loadACL();
+    }
+    private static function safePath(string $file,string $root): void {
+        $root=rtrim($root,'/');
+        if(!is_dir($root)||!str_starts_with($file,$root.'/')) self::denied('unsafe_media_path');
+        $parts=explode('/',substr($file,strlen($root)+1));$p=$root;
+        foreach($parts as $part) {
+            if($part===''||$part==='.'||$part==='..') self::denied('unsafe_media_path');
+            $p.='/'.$part;
+            clearstatcache(true,$p);
+            if(is_link($p)) self::denied('unsafe_media_path');
+        }
+        if(file_exists($file)&&!is_file($file)) self::denied('unsafe_media_path');
+    }
+    private static function snapshot(string $file): ?array {
+        clearstatcache(true,$file);
+        if(!file_exists($file)) return null;
+        if(!is_file($file)||is_link($file)) self::denied('unsafe_media_path');
+        $size=filesize($file);$rev=filemtime($file);
+        if(!is_int($size)||$size<1||$size>self::LIMIT||!is_int($rev)||$rev<=0) self::denied('media_too_large_or_invalid');
+        $hash=hash_file('sha256',$file);
+        if(!is_string($hash)) self::denied('media_read_failed');
+        return ['revision'=>$rev,'size'=>$size,'sha256'=>$hash];
+    }
+    /** Return revision digest without sending file bytes through native MCP. */
+    public static function digest(string $id,int $rev,array $c): array {
+        global $conf;
+        if(!ToolPolicy::supportsMediaRead(getVersion())||!self::allowedId($id)||cleanID($id)!==$id||
+            auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||$rev<0)
+            self::denied('media_read_denied');
+        try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
+        self::refreshNativeIdentity($c);
+        if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ) self::denied('media_read_denied');
+        $file=mediaFN($id);
+        self::safePath($file,$conf['mediadir']);
+        clearstatcache(true,$file);
+        if($rev!==0&&(!is_file($file)||filemtime($file)!==$rev)) {
+            $file=mediaFN($id,$rev);
+            self::safePath($file,$conf['mediaolddir']);
+        }
+        // Native requests normally hold a shared guard. Digest reads require the
+        // exclusive guard to avoid concurrent web uploads during hashing.
+        $value=self::snapshot($file);
+        if($value===null) self::denied('media_missing_or_changed');
+        if($rev!==0) $value['revision']=$rev;
+        return ['ok'=>true,'id'=>$id]+$value;
+    }
+    private static function matchExpected(?array $current,int $revision,string $hash): void {
+        if($revision===0) {
+            if($current!==null||$hash!=='') self::denied('revision_conflict');
+        } elseif($current===null||$current['revision']!==$revision||!hash_equals($current['sha256'],$hash)) {
+            self::denied('revision_conflict');
+        }
+    }
+    private static function validateBytes(string $media,string $bytes): void {
+        if(strlen($bytes)<1||strlen($bytes)>self::LIMIT) self::denied('media_too_large_or_invalid');
+        $ext=pathinfo($media,PATHINFO_EXTENSION);
+        $types=getMimeTypes();
+        if(!array_key_exists($ext,$types)) self::denied('media_extension_denied');
+        [$nativeExt,$mime,$download]=mimetype($media);
+        if($nativeExt!==$ext||!class_exists(\finfo::class)) self::denied('media_mime_denied');
+        $actual=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        $image=['png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','gif'=>'image/gif','webp'=>'image/webp'];
+        if(isset($image[$ext])) {
+            $info=@getimagesizefromstring($bytes);
+            if($mime!==$image[$ext]||$actual!==$image[$ext]||($info['mime']??null)!==$image[$ext]) self::denied('media_mime_denied');
+        } elseif($ext==='pdf') {
+            if($mime!=='application/pdf'||$actual!=='application/pdf'||!str_starts_with($bytes,'%PDF-')) self::denied('media_mime_denied');
+        } elseif($ext==='zip') {
+            if(!$download||$mime!=='application/zip'||!in_array($actual,['application/zip','application/x-zip'],true)) self::denied('media_mime_denied');
+        } elseif($ext==='stl') {
+            // Optional STL, only if locally configured for forced download.
+            $count=strlen($bytes)>=84?unpack('V',substr($bytes,80,4))[1]:-1;
+            $binary=$count>=0&&$count<=(int)((self::LIMIT-84)/50)&&strlen($bytes)===84+50*$count;
+            $ascii=preg_match('//u',$bytes)===1&&preg_match('/^\s*solid\b.*\bendsolid\b[^\r\n]*\s*$/sD',$bytes)===1;
+            if(!$download||!in_array($mime,['model/stl','application/sla','application/octet-stream'],true)||(!$binary&&!$ascii)) self::denied('media_mime_denied');
+        } else {
+            if(!$download||(!str_starts_with($mime,'text/')&&$mime!=='application/json')||
+                preg_match('//u',$bytes)!==1||preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$bytes)!==0) self::denied('media_mime_denied');
+            if($ext==='json') {try {json_decode($bytes,true,64,JSON_THROW_ON_ERROR);} catch(\Throwable) {self::denied('media_mime_denied');}}
+        }
+    }
+    private static function archive(string $id,array $current): void {
+        global $conf;
+        if(empty($conf['mediarevisions'])||$current['revision']>=time()) self::denied('media_revision_unavailable');
+        $old=mediaFN($id,$current['revision']);
+        self::safePath($old,$conf['mediaolddir']);
+        if(!file_exists($old)) media_saveOldRevision($id);
+        self::safePath($old,$conf['mediaolddir']);
+        $copy=self::snapshot($old);
+        if($copy===null||$copy['size']!==$current['size']||!hash_equals($current['sha256'],$copy['sha256'])) self::denied('media_archive_unconfirmed');
+    }
+    private static function inspectInstructions(array $nodes,string $page,string $id): void {
+        foreach($nodes as $node) {
+            if(!is_array($node)) continue;
+            $method=$node[0]??null;
+            // Unknown rendering plugins can synthesize media links at runtime.
+            if($method==='plugin') {
+                // Mort's bundled syntax documentation contains this built-in
+                // information macro. Its renderer lists plugin metadata as
+                // escaped text/external links, never wiki media.
+                if(($node[1][0]??null)==='info'&&($node[1][1]??null)===['syntaxplugins']&&
+                    ($node[1][3]??null)==='~~INFO:syntaxplugins~~') continue;
+                error_log('mcpoauth: media reference scan blocked by unreviewed syntax');
+                self::denied('media_reference_check_incomplete');
+            }
+            if(in_array($method,['html','php','htmlblock','phpblock'],true)) self::denied('media_reference_check_incomplete');
+            $src=null;
+            if(in_array($method,['internalmedia','internalmedialink'],true)) $src=$node[1][0]??null;
+            if(($node['type']??null)==='internalmedia') $src=$node['src']??null;
+            if(is_string($src)) {
+                $resolved=(new \dokuwiki\File\MediaResolver($page))->resolveId(explode('#',$src,2)[0]);
+                if($resolved===$id) self::denied('media_in_use');
+            }
+            self::inspectInstructions($node,$page,$id);
+        }
+    }
+    private static function checkReferences(string $id): void {
+        global $conf,$ID;
+        if(empty($conf['refcheck'])) self::denied('media_reference_check_disabled');
+        if(media_inuse($id)) self::denied('media_in_use');
+        require_once DOKU_INC.'inc/search.php';
+        require_once DOKU_INC.'inc/parserutils.php';
+        // Index may be stale. Scan all current page sources, including hidden/ACL-
+        // denied pages, without returning their names or contents to the caller.
+        $root=realpath($conf['datadir']);
+        if(!$root) self::denied('media_reference_check_incomplete');
+        $count=0;$total=0;$deadline=microtime(true)+10;
+        $basename=strtolower(substr($id,strrpos($id,':')+1));
+        $keep=$ID;
+        try {
+            $it=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
+            foreach($it as $entry) {
+                if(microtime(true)>$deadline||$entry->isLink()) self::denied('media_reference_check_incomplete');
+                if($entry->isDir()) continue;
+                if(!$entry->isFile()) self::denied('media_reference_check_incomplete');
+                if(!str_ends_with($entry->getFilename(),'.txt')) continue;
+                $size=$entry->getSize();
+                if(++$count>5000||$size>1048576||($total+=$size)>33554432) self::denied('media_reference_check_incomplete');
+                $file=$entry->getPathname();
+                $raw=@file_get_contents($file,false,null,0,1048577);
+                if(!is_string($raw)||strlen($raw)!==$size) self::denied('media_reference_check_incomplete');
+                // Also catch ordinary literal links and encoded fetch URLs.
+                $plain=strtolower(html_entity_decode(rawurldecode(rawurldecode($raw)),ENT_QUOTES|ENT_HTML5,'UTF-8'));
+                if(str_contains($plain,$basename)) self::denied('media_in_use');
+                $page=pathID(substr($file,strlen($root)));
+                if(!is_string($page)||$page===''||realpath(wikiFN($page))!==$file) self::denied('media_reference_check_incomplete');
+                $ID=$page;
+                $instructions=p_get_instructions($raw);
+                if(!is_array($instructions)) self::denied('media_reference_check_incomplete');
+                self::inspectInstructions($instructions,$page,$id);
+            }
+        } catch(MediaMutationException $e) {throw $e;}
+        catch(\Throwable $e) {error_log('mcpoauth: media reference scan failed type='.get_class($e));self::denied('media_reference_check_incomplete');}
+        finally {$ID=$keep;}
+    }
+    private static function apply(array $c,string $name,array $args): array {
+        global $conf,$REV;
+        if(!MediaGuard::exclusive()) self::denied('media_guard_busy');
+        $id=$args['media'];
+        if(!self::allowedId($id)||cleanID($id)!==$id||!in_array($id,$c['media_write_ids'],true)) self::denied('media_write_denied');
+        $acl=auth_quickaclcheck(mediaAclPath($id));
+        if($acl<($name==='core_deleteMedia'?AUTH_DELETE:AUTH_UPLOAD)) self::denied('media_write_acl_denied');
+        $target=mediaFN($id);
+        self::safePath($target,$conf['mediadir']);
+        self::safePath(mediaMetaFN($id,'.changes'),$conf['mediametadir']);
+        $current=self::snapshot($target);
+        self::matchExpected($current,$name==='core_uploadMedia'?0:$args['expected_revision'],
+            $name==='core_uploadMedia'?'':$args['expected_sha256']);
+        if($name==='core_deleteMedia') {
+            self::checkReferences($id);
+            self::archive($id,$current);
+            $result=media_delete($id,$acl);
+            clearstatcache(true,$target);
+            if(!($result&DOKU_MEDIA_DELETED)||file_exists($target)||is_link($target)) self::denied('media_operation_unconfirmed');
+            error_log('mcpoauth: media delete confirmed id='.$id);
+            return ['ok'=>true,'id'=>$id,'deleted'=>true,'previous_revision'=>$current['revision'],'sha256'=>$current['sha256']];
+        }
+        $restore=$name==='core_restoreMedia';
+        if($restore) {
+            if(empty($conf['mediarevisions'])) self::denied('media_revision_unavailable');
+            $source=mediaFN($id,$args['source_revision']);
+            self::safePath($source,$conf['mediaolddir']);
+            $old=self::snapshot($source);
+            if($old===null||!hash_equals($old['sha256'],$args['source_sha256'])) self::denied('media_source_conflict');
+            $bytes=@file_get_contents($source,false,null,0,self::LIMIT+1);
+            $hash=$args['source_sha256'];
+        } else {
+            $bytes=base64_decode($args['base64'],true);
+            $hash=$args['sha256'];
+            if($bytes===false||base64_encode($bytes)!==$args['base64']) self::denied('invalid_media_base64');
+        }
+        if(!is_string($bytes)||!hash_equals($hash,hash('sha256',$bytes))) self::denied('media_hash_mismatch');
+        self::validateBytes($id,$bytes);
+        if($current!==null) self::archive($id,$current);
+        $temp=$c['state_dir'].'/media-stage-'.bin2hex(random_bytes(32));
+        Storage::writeNew($temp,$bytes);
+        $keep=$REV;
+        try {
+            if($restore) $REV=$args['source_revision'];
+            else $REV=0;
+            $move=static function(string $from,string $to) use($temp,$target,$current,$hash): bool {
+                if($from!==$temp||$to!==$target||!MediaGuard::exclusive()) return false;
+                if(is_link($from)||!is_file($from)||hash_file('sha256',$from)!==$hash) return false;
+                $a=@stat($from);$b=@stat(dirname($to));
+                if(!$a||!$b||$a['dev']!==$b['dev']) return false; // no cross-device copy fallback
+                clearstatcache(true,$to);
+                if(is_link($to)) return false;
+                if($current===null) return @link($from,$to); // atomic no-clobber
+                $now=self::snapshot($to);
+                if($now!==$current) return false;
+                return @rename($from,$to); // same filesystem and exclusive native request lock
+            };
+            $result=media_save(['name'=>$temp],$id,$current!==null,$acl,$move);
+            $after=self::snapshot($target);
+            if($result!==$id||$after===null||!hash_equals($hash,$after['sha256'])||$after['size']!==strlen($bytes)||
+                ($current!==null&&$after['revision']<=$current['revision'])) self::denied('media_operation_unconfirmed');
+            error_log('mcpoauth: media write confirmed id='.$id.' revision='.$after['revision']);
+            return ['ok'=>true,'id'=>$id]+$after;
+        } finally {$REV=$keep;@unlink($temp);}
+    }
+}

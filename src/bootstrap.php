@@ -4,6 +4,9 @@ namespace DokuWikiMcpOAuth;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 require_once __DIR__.'/Storage.php';
+require_once __DIR__.'/MediaGuard.php';
+require_once __DIR__.'/MediaMutation.php';
+require_once __DIR__.'/FileImport.php';
 
 function emit(ResponseInterface $response): never {
     http_response_code($response->getStatusCode());
@@ -60,6 +63,20 @@ function config(): array {
             if(!is_string($page)||$page===''||str_contains($page,'*')||cleanID($page)!==$page) throw new \RuntimeException('Invalid write page');
         }
     }
+    $c['media_write_ids']=$c['media_write_ids']??[];
+    $c['media_write_epoch']=$c['media_write_epoch']??'';
+    if(!is_array($c['media_write_ids'])||!array_is_list($c['media_write_ids'])||count($c['media_write_ids'])>1000||
+        !is_string($c['media_write_epoch'])||
+        ($c['media_write_epoch']!==''&&!preg_match('/^[a-f0-9]{64}$/D',$c['media_write_epoch']))||
+        ($c['media_write_ids']&&$c['media_write_epoch']==='')) throw new \RuntimeException('Invalid media write configuration');
+    foreach($c['media_write_ids'] as $id) {
+        if(!is_string($id)||!MediaMutation::allowedId($id)||cleanID($id)!==$id) throw new \RuntimeException('Invalid media write ID');
+    }
+    $c['media_file_hosts']=$c['media_file_hosts']??[];
+    if(!is_array($c['media_file_hosts'])||!array_is_list($c['media_file_hosts'])||count($c['media_file_hosts'])>10||
+        ($c['media_file_hosts']&&!$c['media_write_ids'])) throw new \RuntimeException('Invalid media file host policy');
+    foreach($c['media_file_hosts'] as $host) if(!is_string($host)||!FileImport::validHost($host))
+        throw new \RuntimeException('Invalid media file host');
     if($portable) Storage::verify($dir,substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')));
     $c['state_dir']=$dir;
     return $c;
@@ -80,16 +97,22 @@ function checkRequestOrigin(array $c,bool $browserConsent=false): void {
     }
     if($origin!==null && $origin!=='https://'.$host) json(['error'=>'invalid_origin'],403);
 }
+function supportedScopes(array $c): array {
+    $scopes=['wiki:read'];
+    if($c['enable_writes']) $scopes[]='wiki:write';
+    if(!empty($c['media_write_ids'])) $scopes[]='wiki:media:write';
+    return $scopes;
+}
 function metadata(array $c): array {
     return ['issuer'=>$c['issuer'],'authorization_endpoint'=>$c['issuer'].'/oauth.php?action=authorize',
         'token_endpoint'=>$c['issuer'].'/oauth.php?action=token','response_types_supported'=>['code'],
         'grant_types_supported'=>['authorization_code','refresh_token'],
         'token_endpoint_auth_methods_supported'=>['client_secret_basic','client_secret_post'],
-        'code_challenge_methods_supported'=>['S256'],'scopes_supported'=>($c['enable_writes']?['wiki:read','wiki:write']:['wiki:read'])];
+        'code_challenge_methods_supported'=>['S256'],'scopes_supported'=>supportedScopes($c)];
 }
 function protectedMetadata(array $c): array {
     return ['resource'=>$c['resource'],'authorization_servers'=>[$c['issuer']],
-        'bearer_methods_supported'=>['header'],'scopes_supported'=>($c['enable_writes']?['wiki:read','wiki:write']:['wiki:read'])];
+        'bearer_methods_supported'=>['header'],'scopes_supported'=>supportedScopes($c)];
 }
 function challenge(array $c): array {
     return ['WWW-Authenticate'=>'Bearer resource_metadata="'.$c['issuer'].'/oauth.php?action=resource-metadata"'];

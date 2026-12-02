@@ -52,9 +52,13 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
             PRIMARY KEY(kind,id))');
     }
     private function binding(): string {
-        return hash('sha256', json_encode([$this->cfg['client_id'], $this->cfg['user'],
+        $binding=[$this->cfg['client_id'], $this->cfg['user'],
             $this->cfg['resource'], $this->cfg['client_secret_hash'], $this->cfg['redirect_uri'],
-            $this->cfg['enable_writes'], $this->cfg['write_pages'], hash('sha256',$this->cfg['upstream_token'])], JSON_THROW_ON_ERROR));
+            $this->cfg['enable_writes'], $this->cfg['write_pages'], hash('sha256',$this->cfg['upstream_token'])];
+        // Preserve the v0.3.0 binding only when media policy has never been enabled.
+        if(!empty($this->cfg['media_write_epoch'])) $binding[]=['media',$this->cfg['media_write_epoch'],$this->cfg['media_write_ids']??[]];
+        if(!empty($this->cfg['media_file_hosts'])) $binding[]=['file_hosts',$this->cfg['media_file_hosts']];
+        return hash('sha256',json_encode($binding,JSON_THROW_ON_ERROR));
     }
     private function persist(string $kind, object $entity): void {
         try {
@@ -83,13 +87,14 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
             $clientSecret!==null && password_verify($clientSecret,$this->cfg['client_secret_hash']);
     }
     public function getScopeEntityByIdentifier(string $identifier): ?E\ScopeEntityInterface {
-        return in_array($identifier,['wiki:read','wiki:write'],true) ? new Scope($identifier) : null;
+        return in_array($identifier,['wiki:read','wiki:write','wiki:media:write'],true) ? new Scope($identifier) : null;
     }
     public function finalizeScopes(array $scopes,string $grantType,E\ClientEntityInterface $clientEntity,
         ?string $userIdentifier=null,?string $authCodeId=null): array {
         if ($userIdentifier!==$this->cfg['user']) return [];
         return array_values(array_filter($scopes,fn($s)=>$s->getIdentifier()==='wiki:read' ||
-            ($s->getIdentifier()==='wiki:write' && $this->cfg['enable_writes']===true)));
+            ($s->getIdentifier()==='wiki:write' && $this->cfg['enable_writes']===true) ||
+            ($s->getIdentifier()==='wiki:media:write' && !empty($this->cfg['media_write_ids']))));
     }
     public function getNewToken(E\ClientEntityInterface $clientEntity,array $scopes,?string $userIdentifier=null): E\AccessTokenEntityInterface {
         $a=new Access(); $a->setClient($clientEntity);

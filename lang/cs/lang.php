@@ -32,6 +32,10 @@ $lang['wiki_account'] = 'Účet DokuWiki';
 $lang['authorize'] = 'Autorizační URL';
 $lang['token'] = 'URL tokenu';
 $lang['scopes'] = 'Rozsahy oprávnění';
+$lang['media_ids'] = 'Přesná ID příloh povolených k zápisu (jedno na řádek; prázdné = vypnuto; bez wildcard)';
+$lang['media_guard'] = 'Společný zámek mediálních operací:';
+$lang['media_guard_ready'] = 'Soubor zámku připraven; ověřte instalaci podle dokumentace.';
+$lang['media_guard_missing'] = 'Nepřipraven – mediální zápisy jsou zakázány.';
 $lang['new_secret'] = 'Nový tajný klíč klienta — zobrazí se pouze jednou. Uložte jej do správce hesel a zadejte do ChatGPT.';
 $lang['secret_hidden'] = 'Tajný klíč klienta není uložen v čitelné podobě. Nový lze vytvořit jeho výměnou.';
 $lang['method'] = 'Metoda OAuth: client_secret_basic (nebo client_secret_post), PKCE S256, OIDC vypnuto.';
@@ -123,3 +127,5 @@ $lang['update_rolled_back'] = 'Předchozí kód pluginu byl obnoven. Obnovte str
 $lang['error_storage_create'] = 'Nelze vytvořit úložiště. Ověřte právo PHP zapisovat do nadřazeného adresáře.';
 $lang['error_storage_inspect'] = 'Nelze zkontrolovat obsah úložiště. Ověřte přístup PHP.';
 $lang['error_storage_chmod'] = 'Nelze nastavit oprávnění úložiště na 0700. Ověřte vlastníka a ACL hostingu.';
+
+$lang['media_file_hosts'] = 'Schválené přesné HTTPS domény pro import souborů (jedna na řádek; prázdné = vypnuto)';

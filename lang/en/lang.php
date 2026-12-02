@@ -32,6 +32,10 @@ $lang['wiki_account'] = 'Wiki account';
 $lang['authorize'] = 'Authorization URL';
 $lang['token'] = 'Token URL';
 $lang['scopes'] = 'Scopes';
+$lang['media_ids'] = 'Exact writable attachment IDs (one per line; empty = disabled; no wildcard)';
+$lang['media_guard'] = 'Shared media operation guard:';
+$lang['media_guard_ready'] = 'Lock file ready; validate deployment according to documentation.';
+$lang['media_guard_missing'] = 'Not prepared – media writes are disabled.';
 $lang['new_secret'] = 'New client secret — shown once. Copy to your password manager and ChatGPT.';
 $lang['secret_hidden'] = 'Client secret is not stored in readable form. Rotate to generate a replacement.';
 $lang['method'] = 'OAuth method: client_secret_basic (or client_secret_post), PKCE S256, OIDC disabled.';
@@ -123,3 +127,5 @@ $lang['update_rolled_back'] = 'Previous plugin code restored. Reload the page an
 $lang['error_storage_create'] = 'Cannot create storage directory. Check PHP write access to its parent.';
 $lang['error_storage_inspect'] = 'Cannot inspect storage directory. Check PHP access.';
 $lang['error_storage_chmod'] = 'Cannot set storage permissions to 0700. Check PHP ownership or hosting ACL.';
+
+$lang['media_file_hosts'] = 'Approved exact HTTPS attachment hosts (one per line; empty disables imports)';

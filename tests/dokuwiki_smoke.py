@@ -89,6 +89,40 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+class AttachmentFixture(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+    def do_GET(self):
+        if self.path=="/redirect":
+            self.send_response(302)
+            self.send_header("Location","https://127.0.0.1/private")
+            self.end_headers()
+            return
+        if self.path=="/oversize":
+            payload=b"x"*(8388608+1)
+        elif self.path=="/large.png":
+            payload=self.server.first
+        elif self.path=="/replacement.png":
+            payload=self.server.second
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type","application/octet-stream")
+        self.send_header("Content-Length",str(len(payload)))
+        self.end_headers()
+        with contextlib.suppress(BrokenPipeError,ConnectionResetError,ssl.SSLError):
+            self.wfile.write(payload)
+
+def large_png(seed):
+    import random,struct,zlib
+    rng=random.Random(seed)
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    w=h=256
+    raw=b"".join(b"\0"+rng.randbytes(w*3) for _ in range(h))
+    return bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*_args,**_kwargs):
         return None
@@ -106,7 +140,7 @@ def main():
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
-        for f in ("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php"):
+        for f in ("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php","action.php","remote.php"):
             shutil.copy(ROOT/f,plugin/f)
         for d in ("src","vendor","lang","docs"):
             shutil.copytree(ROOT/d,plugin/d)
@@ -122,23 +156,38 @@ $conf['baseurl']='https://localhost:18443';
 $conf['basedir']='/';
 $conf['securecookie']=0;
 $conf['allowdebug']=0;
+$conf['dontlog']='debug';
+$conf['mediarevisions']=1;
 """)
         pwdhash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",PASSWORD)
         admin_password=secrets.token_hex(24)
         admin_hash=command("php","-r","echo password_hash($argv[1], PASSWORD_DEFAULT);",admin_password)
         (wiki/"conf/users.auth.php").write_text("# Disposable fixture\n"+USER+":"+pwdhash+":MCP Fixture:mcp@example.invalid:mcp\n"+"fixture_admin:"+admin_hash+":Fixture Admin:admin@example.invalid:admin\n")
-        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\n")
+        (wiki/"conf/acl.auth.php").write_text("# Disposable fixture\n* @ALL 0\n* @mcp 4\nsecret:* @mcp 0\nmediaopen:* @mcp 4\nmediahistory:* @mcp 16\nmediawrite:* @mcp 16\nmediaupload:* @mcp 8\nmediaopen:sample.txt @mcp 0\nsecret:hidden.txt @mcp 4\n")
+        guard=wiki/"conf/mcpoauth-media.lock"
+        guard.touch()
+        guard.chmod(0o600)
         (wiki/"data/pages/start.txt").write_text("====== Fixture ======\n")
         (wiki/"data/pages/nodered.txt").write_text("====== Node-RED ======\nOriginal content\n")
         (wiki/"data/pages/secret").mkdir(exist_ok=True)
         (wiki/"data/pages/secret/private.txt").write_text("Forbidden fixture\n")
+        # Media ACL uses namespace permissions, not the identically named page ID.
+        for namespace,name,content in [
+            ("mediaopen","sample.txt",b"fixture-media-allowed"),
+            ("secret","hidden.txt",b"fixture-media-forbidden"),
+            ("mediaopen","large.txt",b"x"*65537),
+            ("mediaopen","binary.png",base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=")),
+        ]:
+            folder=wiki/"data/media"/namespace
+            folder.mkdir(parents=True,exist_ok=True)
+            (folder/name).write_bytes(content)
         native=command("php","-r",
             'define("DOKU_INC",$argv[1]."/"); define("NOSESSION",true); $_SERVER["HTTP_HOST"]="localhost:18443"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; require DOKU_INC."inc/init.php"; echo \\dokuwiki\\JWT::fromUser("mcp_agent")->getToken();',
             str(wiki))
         assert len(native)>60 and native.count(".")==2,"Fixture native token generation"
         cert=tmp/"cert.pem";certkey=tmp/"cert.key"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost",
-            "-addext","subjectAltName=DNS:localhost","-keyout",str(certkey),"-out",str(cert)],
+            "-addext","subjectAltName=DNS:localhost,DNS:files.example.com","-keyout",str(certkey),"-out",str(cert)],
             check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         subprocess.run(["openssl","genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out",str(state/"private.pem")],check=True,
                        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -151,7 +200,7 @@ $conf['allowdebug']=0;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -162,6 +211,14 @@ $conf['allowdebug']=0;
             tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,certkey)
             server.socket=tls.wrap_socket(server.socket,server_side=True)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            attachment=None
+            if os.environ.get("MCP_FILE_IMPORT_TEST")=="1":
+                # The CI runner alone maps this globally routable address to loopback
+                # and the reserved example hostname to that address. No external traffic.
+                attachment=http.server.ThreadingHTTPServer(("93.184.216.34",443),AttachmentFixture)
+                attachment.first=large_png(1);attachment.second=large_png(2)
+                attachment.socket=tls.wrap_socket(attachment.socket,server_side=True)
+                threading.Thread(target=attachment.serve_forever,daemon=True).start()
             try:
                 ctx=ssl.create_default_context(cafile=str(cert))
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
@@ -298,6 +355,191 @@ $conf['allowdebug']=0;
                 tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
+                assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
+                assert not ({"core_saveMedia","core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia","plugin_mcpoauth_executeMediaIntent"} & names)
+                public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
+                assert public["id"]=="mediaopen:sample.txt"
+                assert public["size"]==len(b"fixture-media-allowed")
+                assert public["hash"]==hashlib.md5(b"fixture-media-allowed").hexdigest()
+                listing=result(tool("core_listMedia",{"namespace":"mediaopen","depth":1},token))
+                assert any(item["id"]=="mediaopen:sample.txt" for item in listing)
+                rejected(tool("core_getMediaInfo",{"media":"secret:hidden.txt"},token),"media namespace ACL overrides matching page grant")
+                denied_listing=tool("core_listMedia",{"namespace":"secret","depth":1},token)
+                if denied_listing.get("result",{}).get("isError") is False:
+                    assert not result(denied_listing), "Restricted media namespace leaked metadata"
+                else:
+                    rejected(denied_listing,"restricted media list denied")
+                root_listing=result(tool("core_listMedia",{"namespace":"","depth":3},token))
+                assert not any(item["id"].startswith("secret:") for item in root_listing)
+                search=result(tool("core_searchMedia",{"query":".TXT","namespace":"mediaopen","depth":1,"limit":1},token))
+                assert search["total"]==2 and search["items"][0]["id"]=="mediaopen:large.txt"
+                search_next=result(tool("core_searchMedia",{"query":".txt","namespace":"mediaopen","depth":1,"limit":1,"offset":1},token))
+                assert search_next["items"][0]["id"]=="mediaopen:sample.txt"
+                hidden=result(tool("core_searchMedia",{"query":"hidden.txt","depth":3},token))
+                assert hidden["total"]==0 and hidden["items"]==[]
+                rejected(tool("core_searchMedia",{"query":".*","depth":3},token),"media search regex denied")
+                print("PASS literal media search pagination and ACL",flush=True)
+                binary=result(tool("core_getMedia",{"media":"mediaopen:sample.txt"},token))
+                assert binary["id"]=="mediaopen:sample.txt" and binary["revision"]==public["revision"]
+                assert binary["encoding"]=="base64" and binary["size"]==len(b"fixture-media-allowed")
+                assert base64.b64decode(binary["data"],validate=True)==b"fixture-media-allowed"
+                assert binary["sha256"]==hashlib.sha256(b"fixture-media-allowed").hexdigest()
+                png=(wiki/"data/media/mediaopen/binary.png").read_bytes()
+                png_result=result(tool("core_getMedia",{"media":"mediaopen:binary.png"},token))
+                assert base64.b64decode(png_result["data"],validate=True)==png
+                assert png_result["sha256"]==hashlib.sha256(png).hexdigest()
+                rejected(tool("core_getMedia",{"media":"secret:hidden.txt"},token),"binary read respects media namespace ACL")
+                rejected(tool("core_getMedia",{"media":"mediaopen:large.txt"},token),"oversized binary read denied")
+                assert result(tool("core_getMediaUsage",{"media":"mediaopen:sample.txt"},token))==[]
+                rejected(tool("core_getMediaUsage",{"media":"secret:hidden.txt"},token),"media references ACL")
+                rejected(tool("core_getMediaHistory",{"media":"secret:hidden.txt"},token),"media history ACL")
+                # Seed a real media changelog through the native API in this disposable wiki.
+                # Mort disables txt uploads by default; use valid distinct PNGs.
+                import struct,zlib
+                def fixture_png(rgb):
+                    def chunk(kind,data):
+                        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+                    return bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(bytes([0,*rgb])))+chunk(b"IEND",b"")
+                hid="mediahistory:fixture.png"
+                first=fixture_png((255,0,0))
+                second=fixture_png((0,0,255))
+                assert result(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(first).decode(),"overwrite":False},native,UPSTREAM)) in (1,"1",True)
+                original=result(tool("core_getMediaInfo",{"media":hid},token))
+                time.sleep(1.1)
+                assert result(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(second).decode(),"overwrite":True},native,UPSTREAM)) in (1,"1",True)
+                history=result(tool("core_getMediaHistory",{"media":hid},token))
+                assert len(history)>=2 and all(set(h)=={"id","revision","type","sizechange"} for h in history)
+                old=result(tool("core_getMedia",{"media":hid,"rev":original["revision"]},token))
+                assert base64.b64decode(old["data"],validate=True)==first
+                assert base64.b64decode(result(tool("core_getMedia",{"media":hid},token))["data"],validate=True)==second
+                rejected(tool("core_saveMedia",{"media":hid,"base64":base64.b64encode(first).decode(),"overwrite":True},token),"media mutation denied through OAuth")
+                print("PASS inline media bytes, SHA-256, native history and privacy projection",flush=True)
+                rejected(tool("core_deleteMedia",{"media":"mediaopen:sample.txt"},token),"direct media deletion denied")
+                print("PASS native media metadata, discovery and namespace ACL",flush=True)
+                # Independent OAuth consent for mutations, without page-write scope.
+                # Native bearer calls may have replaced the cookie session. Use
+                # a fresh ordinary wiki browser login for the separate consent.
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                assert login[0] in (200,302,303)
+                mv=secrets.token_urlsafe(64)
+                mq={**q,"scope":"wiki:read wiki:media:write","state":secrets.token_hex(24),
+                    "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(mv.encode()).digest()).decode().rstrip("=")}
+                mcons=status(req(url(mq)),200,"dedicated media OAuth consent")
+                mcsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',mcons[2]).group(1).decode()
+                mgrant=status(req(url(mq),{"csrf":mcsrf,"approve":"yes"}),302,"media OAuth authorization")
+                mcode=urllib.parse.parse_qs(urllib.parse.urlparse(mgrant[1]["Location"]).query)["code"][0]
+                mt=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                    "client_secret":SECRET,"redirect_uri":CALLBACK,"code":mcode,"code_verifier":mv,"resource":MCP}),200,"media OAuth token"))["access_token"]
+                mtools=js(status(rpc(MCP,"tools/list",token=mt),200,"media mutation discovery"))["result"]["tools"]
+                mnames={t["name"] for t in mtools}
+                assert {"core_uploadMedia","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=mnames
+                assert not ({"core_savePage","core_appendPage","core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & mnames)
+                assert {"core_uploadMediaFile","core_replaceMediaFile","core_getMediaDigest","core_getMediaDownloadLink","core_probeMediaFile"}<=mnames
+                probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://unconfigured.example.com/signed?token=fixture-only"}},token))
+                assert probe=={"host":"unconfigured.example.com","configured":False,"fetched":False}
+                probe=result(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://files.example.com/signed?token=fixture-only"}},token))
+                assert probe=={"host":"files.example.com","configured":True,"fetched":False}
+                rejected(tool("core_probeMediaFile",{"file":{"file_id":"file_fixture","download_url":"https://127.0.0.1/private"}},token),"origin probe rejects literal IP")
+                print("PASS no-network file origin probe under read scope",flush=True)
+                for name in ("core_uploadMediaFile","core_replaceMediaFile"):
+                    ftool=next(t for t in mtools if t["name"]==name)
+                    assert ftool["_meta"]["openai/fileParams"]==["file"]
+                    fs=ftool["inputSchema"]["properties"]["file"]
+                    assert set(fs["properties"])=={"download_url","file_id","mime_type","file_name"} and set(fs["required"])=={"download_url","file_id"}
+                rejected(tool("core_uploadMediaFile",{"media":"mediawrite:sample.png","file":{"file_id":"file_123","download_url":"https://127.0.0.1/secret"}},mt),"attachment URL allowlist enforced")
+                digest=result(tool("core_getMediaDigest",{"media":"mediaopen:large.txt"},mt))
+                assert digest["size"]==65537 and digest["sha256"]==hashlib.sha256(b"x"*65537).hexdigest()
+                rejected(tool("core_getMediaDigest",{"media":"secret:hidden.txt"},mt),"media digest ACL")
+                link=result(tool("core_getMediaDownloadLink",{"media":"mediaopen:large.txt"},mt))
+                assert link["requires_wiki_login"] and link["size"]==65537
+                assert urllib.parse.urlsplit(link["url"]).path=="/lib/exe/fetch.php"
+                assert urllib.parse.parse_qs(urllib.parse.urlsplit(link["url"]).query)["media"]==["mediaopen:large.txt"]
+                rejected(tool("core_getMediaDownloadLink",{"media":"secret:hidden.txt"},mt),"media link ACL")
+                print("PASS file input descriptor, blocked external URL, large digest and ACL-aware browser link",flush=True)
+                if attachment is not None:
+                    lid="mediawrite:large_import.png"
+                    lf=wiki/"data/media/mediawrite/large_import.png"
+                    def from_file(path,host="files.example.com"):
+                        return {"media":lid,"file":{"file_id":"file_fixture","download_url":"https://"+host+path}}
+                    rejected(tool("core_uploadMediaFile",from_file("/large.png","private.example.com"),mt),"private resolved address denied")
+                    rejected(tool("core_uploadMediaFile",from_file("/redirect"),mt),"attachment redirect denied")
+                    rejected(tool("core_uploadMediaFile",from_file("/oversize"),mt),"oversized HTTPS attachment denied")
+                    assert not lf.exists()
+                    large=result(tool("core_uploadMediaFile",from_file("/large.png"),mt))
+                    assert large["ok"] and large["size"]>65536 and lf.read_bytes()==attachment.first
+                    assert large["sha256"]==hashlib.sha256(attachment.first).hexdigest()
+                    time.sleep(1.1)
+                    second_large=result(tool("core_replaceMediaFile",{**from_file("/replacement.png"),
+                        "expected_revision":large["revision"],"expected_sha256":large["sha256"]},mt))
+                    assert lf.read_bytes()==attachment.second and second_large["sha256"]==hashlib.sha256(attachment.second).hexdigest()
+                    historical=result(tool("core_getMediaDigest",{"media":lid,"rev":large["revision"]},mt))
+                    assert historical["sha256"]==large["sha256"]
+                    rejected(tool("core_getMedia",{"media":lid},mt),"inline cap preserved for imported file")
+                    time.sleep(1.1)
+                    deleted_large=result(tool("core_deleteMedia",{"media":lid,"expected_revision":second_large["revision"],"expected_sha256":second_large["sha256"]},mt))
+                    assert deleted_large["deleted"] and not lf.exists()
+                    restored_large=result(tool("core_restoreMedia",{"media":lid,"source_revision":large["revision"],
+                        "source_sha256":large["sha256"],"expected_revision":0,"expected_sha256":""},mt))
+                    assert restored_large["ok"] and lf.read_bytes()==attachment.first
+                    print("PASS real TLS fixture large upload/replace/digest/delete/restore and inline cap",flush=True)
+                mid="mediawrite:sample.png"
+                mfile=wiki/"data/media/mediawrite/sample.png"
+                def upload_args(mid,data):
+                    return {"media":mid,"base64":base64.b64encode(data).decode(),"sha256":hashlib.sha256(data).hexdigest()}
+                def expect(m):
+                    return {"expected_revision":m["revision"],"expected_sha256":m["sha256"]}
+                a=upload_args(mid,first)
+                rejected(tool("core_uploadMedia",a,token),"page scope cannot mutate media")
+                rejected(tool("core_uploadMedia",upload_args("mediawrite:unlisted.png",first),mt),"media exact allowlist enforced")
+                rejected(tool("core_uploadMedia",upload_args("secret:forbidden.png",first),mt),"media write namespace ACL enforced")
+                rejected(tool("core_uploadMedia",upload_args("mediawrite:bad.png",b"not an image"),mt),"media MIME mismatch rejected")
+                rejected(tool("core_uploadMedia",{**a,"sha256":"0"*64},mt),"media SHA-256 mismatch rejected")
+                rejected(tool("plugin_mcpoauth_executeMediaIntent",{"nonce":"0"*64},mt),"internal intent not externally callable")
+                direct=result(tool("plugin_mcpoauth_executeMediaIntent",{"nonce":"0"*64},native,UPSTREAM))
+                assert direct=={"ok":False,"error":"invalid_media_intent"}
+                with guard.open("r+b") as held:
+                    fcntl.flock(held,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                    rejected(tool("core_uploadMedia",a,mt),"shared native guard denies concurrent mutation")
+                    assert not mfile.exists()
+                    fcntl.flock(held,fcntl.LOCK_UN)
+                    fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    status(rpc(UPSTREAM,"tools/list",token=native),503,"native API blocked during exclusive media mutation")
+                    status(req(BASE+"/doku.php?id=nodered"),503,"web UI blocked during exclusive media mutation")
+                    fcntl.flock(held,fcntl.LOCK_UN)
+                created=result(tool("core_uploadMedia",a,mt))
+                assert created["ok"] and mfile.read_bytes()==first and created["sha256"]==a["sha256"]
+                rejected(tool("core_uploadMedia",upload_args(mid,second),mt),"media creation cannot overwrite")
+                assert mfile.read_bytes()==first
+                time.sleep(1.1)
+                rejected(tool("core_replaceMedia",{**upload_args(mid,second),**expect(created),"expected_sha256":"0"*64},mt),"wrong media precondition rejected")
+                replaced=result(tool("core_replaceMedia",{**upload_args(mid,second),**expect(created)},mt))
+                assert replaced["ok"] and replaced["revision"]>created["revision"] and mfile.read_bytes()==second
+                rejected(tool("core_replaceMedia",{**a,**expect(created)},mt),"stale media revision rejected")
+                assert base64.b64decode(result(tool("core_getMedia",{"media":mid,"rev":created["revision"]},mt))["data"])==first
+                time.sleep(1.1)
+                restored=result(tool("core_restoreMedia",{"media":mid,"source_revision":created["revision"],"source_sha256":created["sha256"],**expect(replaced)},mt))
+                assert restored["ok"] and mfile.read_bytes()==first and restored["revision"]>replaced["revision"]
+                limited=result(tool("core_uploadMedia",upload_args("mediaupload:limited.png",first),mt))
+                rejected(tool("core_deleteMedia",{"media":"mediaupload:limited.png",**expect(limited)},mt),"upload ACL cannot delete media")
+                # Directly seeded hidden page deliberately bypasses index update.
+                hidden_page=wiki/"data/pages/secret/hidden_media_reference.txt"
+                hidden_page.write_text("{{:mediawrite:sample.png}}\n")
+                time.sleep(1.1)
+                rejected(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt),"unindexed hidden reference blocks media deletion")
+                assert mfile.exists()
+                hidden_page.unlink()
+                hidden_page.write_text("~~INFO:datetime~~\n")
+                rejected(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt),"unreviewed dynamic syntax blocks deletion")
+                assert mfile.exists()
+                hidden_page.unlink()
+                deleted=result(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt))
+                assert deleted["ok"] and deleted["deleted"] and not mfile.exists()
+                revived=result(tool("core_restoreMedia",{"media":mid,"source_revision":restored["revision"],"source_sha256":restored["sha256"],"expected_revision":0,"expected_sha256":""},mt))
+                assert revived["ok"] and mfile.read_bytes()==first
+                assert not list(state.glob("media-intent-*.json")) and not list(state.glob("media-stage-*"))
+                print("PASS guarded media create, replace, delete, restore, reference protection and one-time intent cleanup",flush=True)
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 assert "Original content" in result(tool("core_getPage",{"page":"nodered"},token))
                 rejected(tool("core_getPage",{"page":"secret:private"},token),"wiki ACL enforced")
@@ -482,11 +724,11 @@ $conf['allowdebug']=0;
                 # Restart fixture workers after changes to the highest-priority
                 # wiki configuration layer, avoiding stale PHP/config state.
                 local=moved/"conf/local.protected.php"
-                def switch_locale(lang):
+                def switch_locale(lang, debug=False):
                     nonlocal proc
                     os.killpg(proc.pid,signal.SIGTERM)
                     proc.wait(timeout=10)
-                    local.write_text("<?php\n$conf['lang']="+php_string(lang)+";\n")
+                    local.write_text("<?php\n$conf['lang']="+php_string(lang)+";\n$conf['dontlog']="+php_string("" if debug else "debug")+";\n")
                     proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
                         cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
                     for _ in range(40):
@@ -495,6 +737,10 @@ $conf['allowdebug']=0;
                         except Exception:pass
                         time.sleep(.25)
                     raise RuntimeError("Locale fixture startup failed")
+                switch_locale("en", debug=True)
+                debug_tools=js(status(rpc(MCP,"tools/list",token=token),200,"debug mode discovery"))["result"]["tools"]
+                assert not ({"core_getMedia","core_probeMediaFile"} & {t["name"] for t in debug_tools})
+                rejected(tool("core_getMedia",{"media":"mediaopen:binary.png"},token),"binary read blocked with native debug logging")
                 switch_locale("cs")
                 assert (moved/"lib/plugins/mcpoauth/lang/cs/lang.php").is_file()
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
@@ -518,7 +764,7 @@ $conf['allowdebug']=0;
                 assert b"Check for updates" in fallback[2]
                 # Reject update actions without explicit confirmation or CSRF,
                 # without contacting the public release API.
-                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.3.2"}
+                form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"update_apply","update_version":"0.4.1"}
                 invalid=req(admin_url,{**form,"sectok":"bad","update_confirm":"yes"})
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 unconfirmed=status(req(admin_url,{**form,"sectok":csrf_for(fallback)}),200,"update confirmation required")
@@ -533,7 +779,7 @@ $conf['allowdebug']=0;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.3.2"),("rollback","0.3.1")]:
+                for action,expected in [("install","0.4.1"),("rollback","0.4.0")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -541,10 +787,95 @@ $conf['allowdebug']=0;
                     assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                     print("PASS existing OAuth access and page data survive "+action,flush=True)
 
+                if os.environ.get("MCP_MIGRATION_TEST")=="1":
+                    import zipfile
+                    bridge_ref="427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc"
+                    roots=("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock",
+                           "config.example.php","oauth.php","mcp.php","admin.php","admin.svg","logo.svg","storage-check.php")
+                    def pinned_package(ref,target):
+                        # Historical source has no tracked lock; the unpublished bridge
+                        # is built with the same dependency manifest and this CI's lock.
+                        manifest=subprocess.check_output(["git","show",ref+":composer.json"],cwd=ROOT)
+                        assert manifest==(ROOT/"composer.json").read_bytes()
+                        subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
+                            *(p for p in roots if p!="composer.lock"),"src","docs","lang"],cwd=ROOT,check=True)
+                        with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
+                            z.write(ROOT/"composer.lock","mcpoauth/composer.lock")
+                            for f in (ROOT/"vendor").rglob("*"):
+                                assert not f.is_symlink()
+                                if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
+                    stable_zip=Path(os.environ["MCP_STABLE_ZIP"]).resolve()
+                    assert hashlib.sha256(stable_zip.read_bytes()).hexdigest()=="cbeb414e3bfd0d4549f723e9853334aeeaba3bebba6c3ee2dc18d1d2c1fb6fb7"
+                    with zipfile.ZipFile(stable_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.3.0"
+                        assert z.read("mcpoauth/composer.json")== (ROOT/"composer.json").read_bytes()
+                    bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
+                    candidate_zip=tmp/"candidate-0.4.0.zip"
+                    with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
+                        for f in (*roots,"action.php","remote.php"):
+                            z.write(ROOT/f,"mcpoauth/"+f)
+                        for d in ("src","docs","lang","vendor"):
+                            for f in (ROOT/d).rglob("*"):
+                                assert not f.is_symlink()
+                                if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
+                    # Replace only the disposable fixture's plugin code with the
+                    # pinned original while all fixture PHP workers are stopped.
+                    os.killpg(proc.pid,signal.SIGTERM)
+                    proc.wait(timeout=10)
+                    root=moved/"lib/plugins/mcpoauth"
+                    shutil.rmtree(root)
+                    with zipfile.ZipFile(stable_zip) as z:z.extractall(root.parent)
+                    (moved/"conf/mcpoauth-media.lock").unlink(missing_ok=True)
+                    proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except Exception:pass
+                        time.sleep(.25)
+                    assert result(tool("core_whoAmI",token=token))["login"]==USER
+                    for mode,from_v,to_v,package in [
+                        ("deny","0.3.0","0.4.0",candidate_zip),
+                        ("install","0.3.0","0.3.1",bridge_zip),
+                        ("install","0.3.1","0.4.0",candidate_zip),
+                        ("rollback","0.4.0","0.3.1",candidate_zip),
+                    ]:
+                        subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
+                            str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
+                        expected=from_v if mode=="deny" else to_v
+                        assert (root/"VERSION").read_text().strip()==expected
+                        # CLI updates cannot invalidate another SAPI's PHP cache.
+                        # Observe pre-restart discovery without treating it as proof;
+                        # all production workers must be drained/restarted after update.
+                        before={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration pre-restart discovery"))["result"]["tools"]}
+                        print("Migration runtime before restart:",expected,"media visible","core_listMedia" in before,flush=True)
+                        os.killpg(proc.pid,signal.SIGTERM)
+                        proc.wait(timeout=10)
+                        proc=subprocess.Popen(["php","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
+                            cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                        for attempt in range(40):
+                            try:
+                                if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                            except Exception:pass
+                            time.sleep(.25)
+                        else:raise RuntimeError("Migration PHP workers failed to restart")
+                        assert result(tool("core_whoAmI",token=token))["login"]==USER
+                        assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                        ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
+                        assert ("core_listMedia" in ns)==(expected=="0.4.0"), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected=="0.4.0")
+                        assert not ({"core_uploadMedia","core_uploadMediaFile"} & ns)
+                        assert (root/"action.php").exists()==(expected=="0.4.0")
+                        assert (root/"remote.php").exists()==(expected=="0.4.0")
+                        print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
+                    print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
+
 
 
 
             finally:
+                if attachment is not None:
+                    attachment.shutdown();attachment.server_close()
                 server.shutdown();server.server_close()
                 with contextlib.suppress(ProcessLookupError):os.killpg(proc.pid,signal.SIGTERM)
                 proc.wait(timeout=10)

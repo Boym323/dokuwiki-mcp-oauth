@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException};
+use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException,MediaMutation,MediaMutationException};
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\ResourceServer;
 use function DokuWikiMcpOAuth\{config,json,challenge,checkRequestOrigin};
@@ -27,6 +27,7 @@ try {
     } catch(Throwable) {json(['error'=>'invalid_token'],401,challenge($c));}
     $scopes=$request->getAttribute('oauth_scopes',[]);
     if(!$c['enable_writes']) $scopes=array_values(array_diff($scopes,['wiki:write']));
+    if(empty($c['media_write_ids'])) $scopes=array_values(array_diff($scopes,['wiki:media:write']));
     if(!in_array('wiki:read',$scopes,true)) json(['error'=>'insufficient_scope'],403,challenge($c));
     header('Cache-Control: no-store');
     if($_SERVER['REQUEST_METHOD']!=='POST') json(['error'=>'method_not_allowed'],405,['Allow'=>'POST']);
@@ -48,10 +49,124 @@ try {
     if($method==='ping') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>(object)[]]);
     $upstream=new Upstream($c);
     $upstream->assertIdentity();
+    // Do not expose media tools on an upstream version whose media ACL was not inspected.
+    $mediaSupported=false;
+    if($method==='tools/list' || ($method==='tools/call' && (ToolPolicy::isMediaRead($rpc->params->name)||ToolPolicy::isMediaWrite($rpc->params->name)))) {
+        try {$mediaSupported=ToolPolicy::supportsMediaRead($upstream->call('core_getWikiVersion'));}
+        catch(Throwable) {error_log('mcpoauth: media version check unavailable');}
+    }
+    // Native MCP debug logging contains full request and response bodies.
+    // The configured upstream is this wiki's fixed native MCP endpoint.
+    $binarySupported=$mediaSupported&&! \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging();
+    $mutationSupported=$binarySupported&&MediaMutation::enabled($c)&&in_array('wiki:media:write',$scopes,true);
     $forward=['jsonrpc'=>'2.0','id'=>$id,'method'=>$method];
     if($method==='tools/call') {
         $name=$rpc->params->name;
         $args=(array)($rpc->params->arguments??new stdClass());
+        if($name==='core_probeMediaFile') {
+            // Diagnostics do not contact any network destination or reveal a signed URL.
+            try {
+                if(!$binarySupported) throw new MediaMutationException('media_probe_unavailable');
+                $host=\DokuWikiMcpOAuth\FileImport::originHost($args['file']->download_url);
+                $value=['host'=>$host,'configured'=>in_array($host,$c['media_file_hosts'],true),'fetched'=>false];
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(Throwable) {
+                $result=['content'=>[['type'=>'text','text'=>'Attachment origin unavailable or invalid.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if(ToolPolicy::isMediaRead($name)||ToolPolicy::isMediaWrite($name)) {
+            $mediaId=in_array($name,['core_listMedia','core_searchMedia'],true)?($args['namespace']??''):($args['media']??'');
+            if(!$mediaSupported || ($mediaId!=='' && cleanID($mediaId)!==$mediaId)) {
+                json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Media operation unavailable or invalid ID.']],'isError'=>true]]);
+            }
+        }
+        if(ToolPolicy::isMediaWrite($name)) {
+            try {
+                if(!$mutationSupported) throw new MediaMutationException('media_write_denied');
+                $value=MediaMutation::request($c,$upstream,$name,$args);
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(MediaMutationException $e) {
+                $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous operation failed.']],'isError'=>true];
+            } catch(Throwable) {
+                $result=['content'=>[['type'=>'text','text'=>'media_operation_unconfirmed — re-read before retrying.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if(in_array($name,['core_getMediaDigest','core_getMediaDownloadLink'],true)) {
+            try {
+                if($name==='core_getMediaDigest') {
+                    if(!\DokuWikiMcpOAuth\MediaGuard::available()) throw new WikiToolException('media_guard_unavailable');
+                    $value=$upstream->call('plugin_mcpoauth_mediaDigest',['media'=>$args['media'],'rev'=>$args['rev']??0]);
+                    if(!is_array($value)||($value['ok']??false)!==true||($value['id']??null)!==$args['media']||
+                        !is_int($value['size']??null)||!is_int($value['revision']??null)||!is_string($value['sha256']??null)||
+                        !preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new WikiToolException('media_digest_unavailable');
+                } else {
+                    $info=$upstream->call('core_getMediaInfo',['media'=>$args['media'],'rev'=>$args['rev']??0]);
+                    if(!is_array($info)||($info['id']??null)!==$args['media']||!is_int($info['revision']??null)||
+                        $info['revision']<=0||!is_int($info['size']??null)) throw new WikiToolException('media_missing_or_changed');
+                    $base=substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth'));
+                    $value=['id'=>$args['media'],'revision'=>$info['revision'],'size'=>$info['size'],
+                        'url'=>$base.'/lib/exe/fetch.php?'.http_build_query(['media'=>$args['media'],'rev'=>$info['revision']], '', '&', PHP_QUERY_RFC3986),
+                        'requires_wiki_login'=>true];
+                }
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(Throwable) {
+                $result=['content'=>[['type'=>'text','text'=>'Media digest or download link unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if($name==='core_searchMedia') {
+            try {
+                $items=$upstream->call('core_listMedia',['namespace'=>$args['namespace']??'','depth'=>$args['depth']??1]);
+                if(!is_array($items)||!array_is_list($items)) throw new WikiToolException('invalid_media_listing');
+                $query=strtolower(trim($args['query']));
+                $matches=[];
+                foreach($items as $item) {
+                    if(!is_array($item)||!is_string($item['id']??null)||
+                        !is_int($item['permission']??null)||$item['permission']<1) throw new WikiToolException('invalid_media_listing');
+                    if(str_contains(strtolower($item['id']),$query)) $matches[]=$item;
+                }
+                usort($matches,static fn($a,$b)=>strcmp($a['id'],$b['id']));
+                $offset=$args['offset']??0;
+                $limit=$args['limit']??50;
+                $value=['total'=>count($matches),'offset'=>$offset,'limit'=>$limit,
+                    'items'=>array_slice($matches,$offset,$limit)];
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>'Media search unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if($name==='core_getMedia') {
+            try {
+                if(!$binarySupported) throw new WikiToolException('media_debug_logging_enabled');
+                $media=$upstream->readMedia($args);
+                $result=['content'=>[['type'=>'text','text'=>json_encode($media,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>$e->getMessage()]],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if($name==='core_getMediaHistory') {
+            try {
+                $history=$upstream->call($name,$args);
+                if(!is_array($history)||!array_is_list($history)) throw new WikiToolException('invalid_media_history');
+                $safe=[];
+                foreach($history as $item) {
+                    if(!is_array($item)||($item['id']??null)!==$args['media']||
+                        !is_int($item['revision']??null)||$item['revision']<=0||
+                        !is_int($item['sizechange']??null)||!is_string($item['type']??null)) {
+                        throw new WikiToolException('invalid_media_history');
+                    }
+                    $safe[]=array_intersect_key($item,array_flip(['id','revision','type','sizechange']));
+                }
+                $result=['content'=>[['type'=>'text','text'=>json_encode($safe,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                $result=['content'=>[['type'=>'text','text'=>'Media history unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
         if(in_array($name,['core_savePage','core_appendPage'],true)) {
             try {
                 $upstream->write($name,$args);
@@ -70,12 +185,112 @@ try {
     $response=$upstream->rpc($forward);
     if($method==='tools/list' && isset($response['result']->tools)) {
         $allowed=ToolPolicy::allowedTools($scopes);
-        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true)));
+        $tools=array_values(array_filter($response['result']->tools,fn($tool)=>in_array($tool->name??null,$allowed,true) && !ToolPolicy::isMediaWrite($tool->name) && ($mediaSupported || !ToolPolicy::isMediaRead($tool->name)) && ($binarySupported || !in_array($tool->name,['core_getMedia','core_probeMediaFile'],true))));
+        if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
+            in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
+            $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_searchMedia'));
+            $tools[]=(object)['name'=>'core_searchMedia',
+                'description'=>'Search readable media IDs by a literal ASCII substring. Search is limited to the requested namespace and depth; pagination is over the current result, not a snapshot.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                    'namespace'=>(object)['type'=>'string','default'=>''],
+                    'depth'=>(object)['type'=>'integer','minimum'=>1,'maximum'=>3,'default'=>1],
+                    'query'=>(object)['type'=>'string','minLength'=>1,'maxLength'=>100],
+                    'limit'=>(object)['type'=>'integer','minimum'=>1,'maximum'=>100,'default'=>50],
+                    'offset'=>(object)['type'=>'integer','minimum'=>0,'maximum'=>10000,'default'=>0]],
+                    'required'=>['query'],'additionalProperties'=>false]];
+        }
+        if($mutationSupported && in_array('plugin_mcpoauth_executeMediaIntent',
+            array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
+            $media=(object)['type'=>'string','description'=>'Explicitly allowed canonical media ID'];
+            $rev=(object)['type'=>'integer','minimum'=>1,'description'=>'Current revision'];
+            $sha=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$','description'=>'SHA-256 of exact bytes'];
+            $data=(object)['type'=>'string','maxLength'=>87384,'description'=>'Canonical Base64; original bytes max 64 KiB'];
+            $defs=[
+                'core_uploadMedia'=>['Create a new attachment; never overwrite.',['media'=>$media,'base64'=>$data,'sha256'=>$sha]],
+                'core_replaceMedia'=>['Replace current media after checking revision and SHA-256; preserve native history.',
+                    ['media'=>$media,'base64'=>$data,'sha256'=>$sha,'expected_revision'=>$rev,'expected_sha256'=>$sha]],
+                'core_deleteMedia'=>['Delete only an unused attachment after revision, SHA-256 and reference checks.',
+                    ['media'=>$media,'expected_revision'=>$rev,'expected_sha256'=>$sha]],
+                'core_restoreMedia'=>['Restore a historical media revision; use revision 0 and empty expected SHA-256 if the current file was deleted.',
+                    ['media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha,
+                        'expected_revision'=>(object)['type'=>'integer','minimum'=>0],
+                        'expected_sha256'=>(object)['type'=>'string','pattern'=>'^(|[a-f0-9]{64})$']]],
+            ];
+            foreach($defs as $name=>[$description,$properties]) {
+                $tools[]=(object)['name'=>$name,'description'=>$description.' Requires the dedicated media write scope, exact allowlist, native ACL and request guard.',
+                    'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
+                        'required'=>array_keys($properties),'additionalProperties'=>false]];
+            }
+        }
+        if($mutationSupported && !empty($c['media_file_hosts']) && in_array('plugin_mcpoauth_executeMediaIntent',
+            array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
+            $file=(object)['type'=>'object','properties'=>(object)[
+                'download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
+                'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
+                'required'=>['download_url','file_id'],'additionalProperties'=>false];
+            foreach(['core_uploadMediaFile','core_replaceMediaFile'] as $name) {
+                $properties=['media'=>(object)['type'=>'string'],'file'=>$file];
+                if($name==='core_replaceMediaFile') {
+                    $properties['expected_revision']=(object)['type'=>'integer','minimum'=>1];
+                    $properties['expected_sha256']=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
+                }
+                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to an explicitly allowed wiki attachment (max 8 MiB). '.($name==='core_uploadMediaFile'?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
+                    'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
+                        'required'=>array_keys($properties),'additionalProperties'=>false],
+                    '_meta'=>(object)['openai/fileParams'=>['file']]];
+            }
+        }
+        if($binarySupported&&in_array('core_probeMediaFile',$allowed,true)) {
+            $tools[]=(object)['name'=>'core_probeMediaFile','description'=>'Report only the HTTPS hostname of a ChatGPT attachment URL and whether it is configured. Does not fetch, resolve DNS, upload, reveal the URL or change settings.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)['file'=>(object)['type'=>'object',
+                    'properties'=>(object)['download_url'=>(object)['type'=>'string'],'file_id'=>(object)['type'=>'string'],
+                        'mime_type'=>(object)['type'=>'string'],'file_name'=>(object)['type'=>'string']],
+                    'required'=>['download_url','file_id'],'additionalProperties'=>false]],
+                    'required'=>['file'],'additionalProperties'=>false],
+                '_meta'=>(object)['openai/fileParams'=>['file']]];
+        }
+        if($mediaSupported) {
+            $readDefs=['core_getMediaDownloadLink'=>'Returns a native wiki download URL for a readable media revision. The browser must independently satisfy wiki ACL; no credentials or public access are granted.'];
+            if(\DokuWikiMcpOAuth\MediaGuard::available() && in_array('plugin_mcpoauth_mediaDigest',
+                array_map(static fn($t)=>$t->name??null,$response['result']->tools),true))
+                $readDefs['core_getMediaDigest']='Get SHA-256, revision and size without returning file bytes (max 8 MiB; requires native request guard).';
+            foreach($readDefs as $name=>$description) if(in_array($name,$allowed,true)) {
+                $tools[]=(object)['name'=>$name,'description'=>$description,
+                    'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                        'media'=>(object)['type'=>'string'],'rev'=>(object)['type'=>'integer','minimum'=>0,'default'=>0]],
+                        'required'=>['media'],'additionalProperties'=>false]];
+            }
+        }
         foreach($tools as $tool) {
             $write=in_array($tool->name,['core_savePage','core_appendPage'],true);
-            $scheme=[['type'=>'oauth2','scopes'=>$write?['wiki:read','wiki:write']:['wiki:read']]];
+            $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::isMediaWrite($tool->name)?['wiki:read','wiki:media:write']:($write?['wiki:read','wiki:write']:['wiki:read'])]];
             $tool->securitySchemes=$scheme;
+            if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
+                $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name),
+                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile'],true),
+                    'openWorldHint'=>ToolPolicy::isFileWrite($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)];
+            }
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
+            if($tool->name==='core_listMedia') {
+                unset($tool->inputSchema->properties->pattern,$tool->inputSchema->properties->hash);
+                if(isset($tool->inputSchema->properties->depth)) {
+                    $tool->inputSchema->properties->depth->minimum=1;
+                    $tool->inputSchema->properties->depth->maximum=3;
+                }
+            }
+            if($tool->name==='core_getMediaInfo') {
+                unset($tool->inputSchema->properties->author);
+            }
+            if($tool->name==='core_getMedia') {
+                $tool->description.=' Inline Base64 JSON with revision, size and SHA-256; maximum 64 KiB of original bytes. Requires disabled native debug logging. Does not provide a downloadable client file.';
+            }
+            if($tool->name==='core_getMediaHistory') {
+                $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted.';
+                if(isset($tool->inputSchema->properties->first)) $tool->inputSchema->properties->first->maximum=10000;
+            }
+            if($tool->name==='core_getMediaUsage') {
+                $tool->description.=' Returns indexed references visible to the caller only; an empty list is not proof that deletion is safe.';
+            }
             if($tool->name==='core_aclCheck') {
                 unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
             }

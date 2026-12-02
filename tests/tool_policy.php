@@ -6,6 +6,8 @@ use DokuWikiMcpOAuth\ToolPolicy;
 
 $read = ['wiki:read'];
 $write = ['wiki:read', 'wiki:write'];
+$mediaWrite=['wiki:read','wiki:media:write'];
+$sha=str_repeat('a',64);
 $call = static fn(string $name, array $args = []) => (object)[
     'jsonrpc' => '2.0', 'method' => 'tools/call',
     'params' => (object)['name' => $name, 'arguments' => (object)$args],
@@ -30,6 +32,59 @@ $cases = [
     ['existing page write', $call('core_savePage', ['page'=>'test','text'=>'x','expected_revision'=>123,'expected_hash'=>str_repeat('a',32)]), $write, true],
     ['raw RPC bypass', $method('core.savePage'), $write, false],
     ['admin method', $call('plugin_acl_addAcl'), $write, false],
+    ['media list', $call('core_listMedia', ['namespace'=>'ppstudio','depth'=>2]), $read, true],
+    ['media root', $call('core_listMedia'), $read, true],
+    ['media info', $call('core_getMediaInfo', ['media'=>'ppstudio:logo.png','hash'=>true]), $read, true],
+    ['media no scope', $call('core_listMedia'), [], false],
+    ['media traversal', $call('core_getMediaInfo', ['media'=>'ppstudio:../logo.png']), $read, false],
+    ['media wildcard', $call('core_listMedia', ['namespace'=>'ppstudio:*']), $read, false],
+    ['media url encoded', $call('core_getMediaInfo', ['media'=>'ppstudio:%2e%2e']), $read, false],
+    ['media missing ID', $call('core_getMediaInfo'), $read, false],
+    ['media regex denied', $call('core_listMedia', ['pattern'=>'.*']), $read, false],
+    ['media unbounded depth', $call('core_listMedia', ['depth'=>0]), $read, false],
+    ['media excessive depth', $call('core_listMedia', ['depth'=>4]), $read, false],
+    ['media author denied', $call('core_getMediaInfo', ['media'=>'ppstudio:logo.png','author'=>true]), $read, false],
+    ['media binary read', $call('core_getMedia', ['media'=>'ppstudio:logo.png']), $read, true],
+    ['media binary no scope', $call('core_getMedia', ['media'=>'ppstudio:logo.png']), [], false],
+    ['media binary extra arg', $call('core_getMedia', ['media'=>'ppstudio:logo.png','path'=>'/tmp']), $read, false],
+    ['media history', $call('core_getMediaHistory', ['media'=>'ppstudio:logo.png','first'=>1]), $read, true],
+    ['media history excessive offset', $call('core_getMediaHistory', ['media'=>'ppstudio:logo.png','first'=>10001]), $read, false],
+    ['media usage', $call('core_getMediaUsage', ['media'=>'ppstudio:logo.png']), $read, true],
+    ['media usage permission override denied', $call('core_getMediaUsage', ['media'=>'ppstudio:logo.png','ignore_perms'=>true]), $read, false],
+    ['media literal search', $call('core_searchMedia', ['namespace'=>'ppstudio','query'=>'logo','depth'=>2,'limit'=>10,'offset'=>0]), $read, true],
+    ['media search regex denied', $call('core_searchMedia', ['query'=>'a.*']), $read, false],
+    ['media search query required', $call('core_searchMedia'), $read, false],
+    ['media search whitespace denied', $call('core_searchMedia', ['query'=>' ']), $read, false],
+    ['media search result limit', $call('core_searchMedia', ['query'=>'png','limit'=>101]), $read, false],
+    ['media search offset limit', $call('core_searchMedia', ['query'=>'png','offset'=>10001]), $read, false],
+    ['media search depth limit', $call('core_searchMedia', ['query'=>'png','depth'=>0]), $read, false],
+    ['dedicated media scope upload', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,true],
+    ['page scope cannot upload', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$write,false],
+    ['media scope cannot edit page', $call('core_savePage',['page'=>'test','text'=>'x','expected_revision'=>0,'expected_hash'=>'']),$mediaWrite,false],
+    ['media scope requires read', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),['wiki:media:write'],false],
+    ['media upload root denied', $call('core_uploadMedia',['media'=>'logo.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,false],
+    ['media double extension denied', $call('core_uploadMedia',['media'=>'ppstudio:logo.php.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,false],
+    ['media upload hash required', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj']),$mediaWrite,false],
+    ['media upload bound', $call('core_uploadMedia',['media'=>'ppstudio:logo.png','base64'=>str_repeat('A',87388),'sha256'=>$sha]),$mediaWrite,false],
+    ['media replace precondition required', $call('core_replaceMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha]),$mediaWrite,false],
+    ['media replace valid', $call('core_replaceMedia',['media'=>'ppstudio:logo.png','base64'=>'YWJj','sha256'=>$sha,'expected_revision'=>123,'expected_sha256'=>$sha]),$mediaWrite,true],
+    ['media deletion absent denied', $call('core_deleteMedia',['media'=>'ppstudio:logo.png','expected_revision'=>0,'expected_sha256'=>'']),$mediaWrite,false],
+    ['media delete valid', $call('core_deleteMedia',['media'=>'ppstudio:logo.png','expected_revision'=>123,'expected_sha256'=>$sha]),$mediaWrite,true],
+    ['media restore valid', $call('core_restoreMedia',['media'=>'ppstudio:logo.png','source_revision'=>123,'source_sha256'=>$sha,'expected_revision'=>0,'expected_sha256'=>'']),$mediaWrite,true],
+    ['media restore source hash required', $call('core_restoreMedia',['media'=>'ppstudio:logo.png','source_revision'=>123,'expected_revision'=>0,'expected_sha256'=>'']),$mediaWrite,false],
+    ['file origin probe read',$call('core_probeMediaFile',['file'=>(object)['download_url'=>'https://example.com/file','file_id'=>'file_123']]),$read,true],
+    ['file origin probe missing file',$call('core_probeMediaFile',[]),$read,false],
+    ['file origin probe unexpected argument',$call('core_probeMediaFile',['file'=>(object)['download_url'=>'https://example.com/file','file_id'=>'file_123'],'media'=>'ppstudio:logo.png']),$read,false],
+    ['file input valid',$call('core_uploadMediaFile',['media'=>'ppstudio:logo.png','file'=>(object)['download_url'=>'https://example.com/file','file_id'=>'file_123']]),$mediaWrite,true],
+    ['file input missing id',$call('core_uploadMediaFile',['media'=>'ppstudio:logo.png','file'=>(object)['download_url'=>'https://example.com/file']]),$mediaWrite,false],
+    ['file input extra field',$call('core_uploadMediaFile',['media'=>'ppstudio:logo.png','file'=>(object)['download_url'=>'https://example.com/file','file_id'=>'file_123','headers'=>'bad']]),$mediaWrite,false],
+    ['file input page scope denied',$call('core_uploadMediaFile',['media'=>'ppstudio:logo.png','file'=>(object)['download_url'=>'https://example.com/file','file_id'=>'file_123']]),$write,false],
+    ['file input replace requires preconditions',$call('core_replaceMediaFile',['media'=>'ppstudio:logo.png','file'=>(object)['download_url'=>'https://example.com/file','file_id'=>'file_123']]),$mediaWrite,false],
+    ['digest read',$call('core_getMediaDigest',['media'=>'ppstudio:logo.png']),$read,true],
+    ['download link read',$call('core_getMediaDownloadLink',['media'=>'ppstudio:logo.png']),$read,true],
+    ['internal digest denied',$call('plugin_mcpoauth_mediaDigest',['media'=>'ppstudio:logo.png']),$read,false],
+    ['internal intent denied', $call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$sha]),$mediaWrite,false],
+    ['media upload denied', $call('core_saveMedia', ['media'=>'ppstudio:logo.png']), $write, false],
     ['media deletion', $call('core_deleteMedia'), $write, false],
     ['rename', $call('plugin_move_renamePage'), $write, false],
     ['unknown tool', $call('other'), $write, false],
@@ -55,3 +110,12 @@ if (in_array('core_savePage', ToolPolicy::allowedTools($read), true)
     exit(1);
 }
 echo "PASS: tool list scopes\n";
+
+if (!ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"')
+    || ToolPolicy::supportsMediaRead('Release 2026-07-14b "Mort"')
+    || ToolPolicy::supportsMediaRead(null)
+    || ToolPolicy::supportsMediaRead('unknown')) {
+    fwrite(STDERR, "FAIL: media version gate\n");
+    exit(1);
+}
+echo "PASS: media version gate\n";

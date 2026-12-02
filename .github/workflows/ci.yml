@@ -25,6 +25,20 @@ jobs:
         run: |
           mkdir -p build
           python3 tests/check_changelog.py build/release-notes.md
+      - name: Retrieve pinned migration bridge source
+        run: |
+          # The pinned bridge is now an ancestor of main; do not depend on a feature branch.
+          git cat-file -e 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc^{commit} || git fetch --no-tags origin 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc
+          git cat-file -e 427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc^{commit}
+          git cat-file -e abd6f4027b4713a92c29c14528254b4435e18ded^{commit}
+      - name: Retrieve published v0.3.0 migration baseline
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.3.0/mcpoauth-v0.3.0.zip \
+            --output "$RUNNER_TEMP/mcpoauth-v0.3.0.zip"
+          echo "cbeb414e3bfd0d4549f723e9853334aeeaba3bebba6c3ee2dc18d1d2c1fb6fb7  $RUNNER_TEMP/mcpoauth-v0.3.0.zip" | sha256sum -c -
+          echo "MCP_STABLE_ZIP=$RUNNER_TEMP/mcpoauth-v0.3.0.zip" >> "$GITHUB_ENV"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -33,7 +47,9 @@ jobs:
           composer install --no-interaction --no-dev --prefer-dist
           composer audit --no-dev
       - name: Security policy tests
-        run: php tests/tool_policy.php
+        run: |
+          php tests/tool_policy.php
+          php tests/file_import.php
       - name: OAuth library integration tests
         run: php tests/oauth_flow.php
       - name: Updater archive and release policy tests
@@ -45,11 +61,30 @@ jobs:
       - name: DokuWiki Mort end-to-end smoke test (including real Chromium)
         env:
           MCP_BROWSER_TEST: '1'
-        run: python3 tests/dokuwiki_smoke.py
+          MCP_FILE_IMPORT_TEST: '1'
+          MCP_MIGRATION_TEST: '1'
+        run: |
+          set -euo pipefail
+          # Disposable runner only: reserved DNS names point to an isolated local
+          # TLS fixture. The public-form address never leaves the runner.
+          old_port=$(sysctl -n net.ipv4.ip_unprivileged_port_start)
+          hosts_backup=$(mktemp)
+          cp /etc/hosts "$hosts_backup"
+          cleanup() {
+            sudo cp "$hosts_backup" /etc/hosts
+            sudo ip addr del 93.184.216.34/32 dev lo || true
+            sudo sysctl -w net.ipv4.ip_unprivileged_port_start="$old_port" >/dev/null
+            rm -f "$hosts_backup"
+          }
+          trap cleanup EXIT
+          sudo ip addr add 93.184.216.34/32 dev lo
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443 >/dev/null
+          printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
+          python3 tests/dokuwiki_smoke.py
       - name: Candidate package
         run: |
           mkdir -p build/mcpoauth
-          cp -a VERSION plugin.info.txt README.md README.en.md composer.json composer.lock config.example.php oauth.php mcp.php admin.php admin.svg logo.svg storage-check.php src docs lang vendor build/mcpoauth/
+          cp -a VERSION plugin.info.txt README.md README.en.md composer.json composer.lock config.example.php oauth.php mcp.php admin.php admin.svg logo.svg storage-check.php action.php remote.php src docs lang vendor build/mcpoauth/
           (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
           (cd build && sha256sum mcpoauth-candidate.zip > mcpoauth-candidate.zip.sha256)
       - uses: actions/upload-artifact@v4
@@ -61,33 +96,35 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v031:
-    # Publish only the validated stable release, never from a PR or fork.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  release-v040-preview:
+    # Publish only from the original repository's main branch after full validation.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.3.1
+      group: mcpoauth-v0.4.0
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: mcpoauth-candidate
           path: release
-      - name: Publish stable release once
+      - name: Publish preview once
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           cd release
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.3.1"
-          if gh release view v0.3.1 >/dev/null 2>&1; then
-            echo "v0.3.1 already exists; refusing to replace published assets."
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.4.0"
+          gh release view v0.3.1 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
+          if gh release view v0.4.0 >/dev/null 2>&1; then
+            echo "v0.4.0 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.3.1.zip
-          sha256sum mcpoauth-v0.3.1.zip > mcpoauth-v0.3.1.zip.sha256
-          gh release create v0.3.1 mcpoauth-v0.3.1.zip mcpoauth-v0.3.1.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.3.1 — Updater migration bridge" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.4.0.zip
+          sha256sum mcpoauth-v0.4.0.zip > mcpoauth-v0.4.0.zip.sha256
+          gh release create v0.4.0 mcpoauth-v0.4.0.zip mcpoauth-v0.4.0.zip.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title "v0.4.0 — Media management preview" --notes-file release-notes.md

@@ -120,8 +120,7 @@ try {
     $scope=$q['scope']??'wiki:read';
     if(!is_string($scope)) json(['error'=>'invalid_scope'],400);
     $scopes=explode(' ',$scope);
-    if(!in_array('wiki:read',$scopes,true)||array_diff($scopes,['wiki:read','wiki:write'])||
-      (in_array('wiki:write',$scopes,true)&&!$c['enable_writes'])) json(['error'=>'invalid_scope'],400);
+    if(!in_array('wiki:read',$scopes,true)||array_diff($scopes,\DokuWikiMcpOAuth\supportedScopes($c))) json(['error'=>'invalid_scope'],400);
     $authorization=$server->validateAuthorizationRequest($request);
     $cs=mcpoauthConsentCs($q);
     $sessionUser=$_SESSION[DOKU_COOKIE]['auth']['user']??null;
@@ -135,7 +134,7 @@ try {
     // scalar parameters and the current authorization policy, not their order.
     foreach($q as $value) if(!is_string($value)) json(['error'=>'invalid_request'],400);
     ksort($q,SORT_STRING);
-    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages']],JSON_THROW_ON_ERROR));
+    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages'],$c['media_write_ids'],$c['media_write_epoch'],$c['media_file_hosts']],JSON_THROW_ON_ERROR));
     $pending=$_SESSION['mcpoauth_consents_v027']??[];
     if(!is_array($pending)) $pending=[];
     if($method==='GET'){
@@ -172,6 +171,9 @@ try {
         if(in_array('wiki:write',$scopes,true)) {
             $access.=$c['write_pages']===['*']?($cs?' a zápis do celé wiki podle ACL (bez mazání)':' and wiki-wide writes subject to ACL (no deletion)'):
                 ($cs?' a zápis do povolených stránek podle ACL (bez mazání)':' and writes to allowed pages subject to ACL (no deletion)');
+        }
+        if(in_array('wiki:media:write',$scopes,true)) {
+            $access.=$cs?' a nahrávání, náhrady, obnovu a mazání výslovně povolených příloh podle ACL':' and upload, replace, restore and delete explicitly allowed attachments subject to ACL';
         }
         mcpoauthConsentHtml($cs,$cs?'Autorizovat ChatGPT':'Authorize ChatGPT',
             '<p>'.($cs?'Účet DokuWiki: ':'DokuWiki account: ').'<strong>'.$h($c['user']).'</strong></p><p>'.$h($access).'</p><p><code>'.$h($scope).'</code></p>'.
