@@ -877,8 +877,14 @@ $conf['mediarevisions']=1;
                     time.sleep(1.1)
                     arestored=result(tool("core_restoreMedia",{"media":aid,"source_revision":anew["revision"],"source_sha256":anew["sha256"],**expect(achanged)},at))
                     assert arestored["sha256"]==anew["sha256"]
+                    # Native media history uses whole-second revisions. Do not delete
+                    # a revision in its creation second: archive() deliberately refuses it.
+                    time.sleep(1.1)
                     assert result(tool("core_deleteMedia",{"media":aid,**expect(arestored)},at))["deleted"]
                     assert not (wiki/"data/media/mediawrite/acl-only-regression.png").exists()
+                    archived=result(tool("core_getMediaDigest",{"media":aid,"rev":arestored["revision"]},at))
+                    assert archived["sha256"]==arestored["sha256"]
+                    print("PASS ACL-only deletion preserves archived revision",flush=True)
                     limited_id="mediaupload:acl-only-limited.png"
                     alim=result(tool("core_uploadMedia",upload_args(limited_id,first),at))
                     rejected(tool("core_deleteMedia",{"media":limited_id,**expect(alim)},at),"ACL-only mode upload permission does not imply delete")
