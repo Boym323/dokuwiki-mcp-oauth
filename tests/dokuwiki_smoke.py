@@ -2247,10 +2247,12 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         expected=from_v if mode=="deny" else to_v
                         assert (root/"VERSION").read_text().strip()==expected
                         # CLI updates cannot invalidate another SAPI's PHP cache.
-                        # Observe pre-restart discovery without treating it as proof;
-                        # all production workers must be drained/restarted after update.
-                        before={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration pre-restart discovery"))["result"]["tools"]}
-                        print("Migration runtime before restart:",expected,"media visible","core_listMedia" in before,flush=True)
+                        # Dependency upgrades may also leave stale autoloader paths.
+                        # Never require a live response from workers running across a
+                        # code/dependency switch; production must remain in maintenance
+                        # until all PHP workers restart. The checks below the restart
+                        # are mandatory and no exceptions from them are suppressed.
+                        print("Migration: restarting PHP before discovery",expected,flush=True)
                         os.killpg(proc.pid,signal.SIGTERM)
                         proc.wait(timeout=10)
                         proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
