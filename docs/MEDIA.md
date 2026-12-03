@@ -70,3 +70,8 @@ When streaming is enabled, the configured compressed attachment limit also appli
 ### Shorter exclusive lock since v0.6.3
 
 Streamed 3MF upload/replace validates ZIP/XML in the private proxy phase before native dispatch, without the wiki-wide exclusive guard. The one-time intent carries an internal validation receipt bound to exact size, SHA-256 and MIME. Native claim rechecks hash before and after taking ownership, current MIME, identity, ACL, revision and save. The receipt is not a client argument. Restore, digest, delete and other formats retain their previous guard scope. Total client operation time may include download, validation and native save, not one timeout. Shared acquisition waits about 750 ms, exclusive conversion 1500 ms; failed conversion restores the shared lock or ends the request with 503. Longer contention can still produce 503. Only lock acquisition is retried, never the write. Reread target and digest after ambiguous results. Never delete or replace the live lock inode.
+
+
+### v0.7.0 development – read-only inventory (candidate)
+
+`core_getMediaInventory` aggregates only current metadata returned by native ACL-filtered `core_listMedia`. Requires `wiki:read` and `wiki:media:read`, namespace and depth 1–3. Returns counts and bytes by exact namespace and final extension; root namespace is empty. At most 10,000 items and 200 groups per dimension; narrow the query on error. Not a complete filesystem inventory, history, duplicate detection or deletion evidence. No content reads, additional network requests or mutations. Results may change between calls.

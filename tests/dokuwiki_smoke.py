@@ -460,7 +460,7 @@ $conf['mediarevisions']=1;
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
                 assert "core_deletePage" not in names, "Deletion must be disabled by default"
-                assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
+                assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia","core_getMediaInventory"} <= names, "Media tools missing from OAuth discovery"
                 assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & names)
                 assert {"core_uploadMedia","core_uploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=names
                 auth_status=result(tool("core_getAccessStatus",token=token))
@@ -499,6 +499,15 @@ $conf['mediarevisions']=1;
                 assert hidden["total"]==0 and hidden["items"]==[]
                 rejected(tool("core_searchMedia",{"query":".*","depth":3},token),"media search regex denied")
                 print("PASS literal media search pagination and ACL",flush=True)
+                inventory=result(tool("core_getMediaInventory",{"namespace":"mediaopen","depth":1},token))
+                assert inventory["count"]==len(listing) and inventory["bytes"]==sum(x["size"] for x in listing)
+                assert inventory["coverage"]=="native_acl_visible_listing"
+                assert sum(x["bytes"] for x in inventory["by_extension"])==inventory["bytes"]
+                root_inventory=result(tool("core_getMediaInventory",{"depth":3},token))
+                assert root_inventory["count"]==len(root_listing) and root_inventory["bytes"]==sum(x["size"] for x in root_listing)
+                assert not any(x["namespace"].startswith("secret") for x in root_inventory["by_namespace"])
+                rejected(tool("core_getMediaInventory",{"depth":4},token),"inventory depth denied")
+                print("PASS inventory counts and native media ACL",flush=True)
                 binary=result(tool("core_getMedia",{"media":"mediaopen:sample.txt"},token))
                 assert binary["id"]=="mediaopen:sample.txt" and binary["revision"]==public["revision"]
                 assert binary["encoding"]=="base64" and binary["size"]==len(b"fixture-media-allowed")

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../src/ToolPolicy.php';
+require __DIR__ . '/../src/MediaInventory.php';
 
 use DokuWikiMcpOAuth\ToolPolicy;
 
@@ -49,7 +50,36 @@ foreach([
         throw new RuntimeException('Wildcard deletion target policy failed');
 }
 echo "PASS wildcard deletion configuration and independent write boundary\n";
+$inventoryItems=[
+    ['id'=>'wiki:a.pdf','size'=>12,'permission'=>1,'author'=>'private'],
+    ['id'=>'wiki:sub:b.pdf','size'=>7,'permission'=>8],
+    ['id'=>'wiki:c.txt','size'=>1,'permission'=>1],
+];
+$report=\DokuWikiMcpOAuth\MediaInventory::summarize($inventoryItems,'wiki',2);
+if($report['count']!==3||$report['bytes']!==20||
+    $report['by_extension']!==[['extension'=>'pdf','count'=>2,'bytes'=>19],['extension'=>'txt','count'=>1,'bytes'=>1]]||
+    $report['by_namespace']!==[['namespace'=>'wiki','count'=>2,'bytes'=>13],['namespace'=>'wiki:sub','count'=>1,'bytes'=>7]]||
+    str_contains(json_encode($report),'private')) throw new RuntimeException('Inventory totals or metadata minimization failed');
+foreach([
+    [['id'=>'secret:a.pdf','size'=>1,'permission'=>1]],
+    [['id'=>'wiki:a.pdf','size'=>1,'permission'=>0]],
+    [['id'=>'wiki:a.pdf','size'=>-1,'permission'=>1]],
+    [$inventoryItems[0],$inventoryItems[0]],
+    array_fill(0,10001,$inventoryItems[0]),
+    array_map(static fn($n)=>['id'=>'wiki:ns'.$n.':a.pdf','size'=>1,'permission'=>1],range(1,201)),
+] as $bad) {
+    try {
+        \DokuWikiMcpOAuth\MediaInventory::summarize($bad,'wiki',2);
+        throw new RuntimeException('Invalid inventory accepted');
+    } catch (DomainException) {}
+}
+echo "PASS inventory totals, minimization and bounds\n";
 $cases = [
+    ['inventory read',$call('core_getMediaInventory',['namespace'=>'wiki','depth'=>2]),$read,true],
+    ['inventory denied without media read',$call('core_getMediaInventory',[]),$baseRead,false],
+    ['inventory depth bound',$call('core_getMediaInventory',['depth'=>4]),$read,false],
+    ['inventory traversal denied',$call('core_getMediaInventory',['namespace'=>'../secret']),$read,false],
+    ['inventory extra arg denied',$call('core_getMediaInventory',['hash'=>true]),$read,false],
     ['explicit delete valid',$call('core_deletePage',$delete),$deleteScopes,true],
     ['delete denied without delete scope',$call('core_deletePage',$delete),$write,false],
     ['delete denied without write scope',$call('core_deletePage',$delete),['wiki:read','wiki:delete'],false],

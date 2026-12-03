@@ -70,3 +70,8 @@ Při aktivním diskovém režimu platí nastavený limit komprimované přílohy
 ### Kratší výhradní zamčení od v0.6.3
 
 Streamovaný upload a náhrada 3MF validují ZIP/XML v privátní fázi proxy před nativním voláním, bez držení výhradního zámku wiki. Jednorázový intent nese interní důkaz validace vázaný na přesnou velikost, SHA-256 a MIME. Nativní proces znovu ověří hash před a po převzetí stage, aktuální MIME, identitu, ACL, revizi a zápis. Důkaz není klientský parametr. Restore, digest, delete a ostatní formáty zachovávají původní rozsah zamčení. Celkový čas klientské operace může zahrnovat stahování, validaci a nativní zápis, nikoli jediný timeout. Sdílený zámek čeká asi 750 ms, výhradní konverze 1500 ms, při neúspěšné konverzi se obnoví sdílený zámek nebo požadavek skončí 503. Dlouhý souběh stále může vést k 503. Automaticky se opakuje pouze získání zámku, ne zápis. Ověřte cíl a digest po nejednoznačném výsledku. Zámek nikdy nemažte ani neměňte jeho inode za provozu.
+
+
+### Vývoj v0.7.0 – čtecí inventář (kandidát)
+
+`core_getMediaInventory` agreguje pouze aktuální metadata z nativního ACL-filtrovaného `core_listMedia`. Vyžaduje `wiki:read` a `wiki:media:read`, namespace a hloubku 1–3. Vrací počty a bajty za přesný namespace a poslední příponu; kořen má prázdný namespace. Nejvýše 10 000 položek a 200 skupin v každé dimenzi, při překročení zúžit dotaz. Nejde o úplný filesystemový inventář, historii, detekci duplicit ani důkaz pro smazání. Žádné čtení obsahu, další síťové požadavky ani mutace. Změny mezi voláními jsou možné.

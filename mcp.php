@@ -14,6 +14,7 @@ require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';
 require_once __DIR__.'/src/ToolPolicy.php';
+require_once __DIR__.'/src/MediaInventory.php';
 require_once __DIR__.'/src/FileShape.php';
 require_once __DIR__.'/src/Upstream.php';
 
@@ -163,7 +164,7 @@ try {
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
         if(ToolPolicy::isMediaRead($name)||ToolPolicy::isMediaWrite($name)) {
-            $mediaId=in_array($name,['core_listMedia','core_searchMedia'],true)?($args['namespace']??''):($args['media']??'');
+            $mediaId=in_array($name,['core_listMedia','core_searchMedia','core_getMediaInventory'],true)?($args['namespace']??''):($args['media']??'');
             if(!$mediaSupported || ($mediaId!=='' && cleanID($mediaId)!==$mediaId)) {
                 json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Media operation unavailable or invalid ID.']],'isError'=>true]]);
             }
@@ -250,6 +251,21 @@ try {
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
             } catch(Throwable $e) {
                 $result=['content'=>[['type'=>'text','text'=>$e instanceof WikiToolException&&$e->getMessage()==='media_guard_busy'?'media_guard_busy — retry read after lock release.':'Media digest or download link unavailable.']],'isError'=>true];
+            }
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+        }
+        if($name==='core_getMediaInventory') {
+            try {
+                $namespace=$args['namespace']??'';
+                $depth=$args['depth']??1;
+                $items=$upstream->call('core_listMedia',['namespace'=>$namespace,'depth'=>$depth]);
+                $value=\DokuWikiMcpOAuth\MediaInventory::summarize($items,$namespace,$depth);
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+            } catch(WikiToolException $e) {
+                if($e->getMessage()==='media_guard_busy') throw $e;
+                $result=['content'=>[['type'=>'text','text'=>'Media inventory unavailable.']],'isError'=>true];
+            } catch(\DomainException) {
+                $result=['content'=>[['type'=>'text','text'=>'Media inventory exceeds limits or contains invalid metadata. Narrow the namespace or depth.']],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
@@ -355,6 +371,16 @@ try {
                     'confirm'=>(object)['type'=>'boolean','enum'=>[true]]],
                     'required'=>['page','expected_revision','expected_hash','confirm'],'additionalProperties'=>false],
                 'annotations'=>(object)['readOnlyHint'=>false,'destructiveHint'=>true,'openWorldHint'=>false,'idempotentHint'=>false]];
+        }
+        if($mediaSupported && in_array('core_getMediaInventory',$allowed,true) &&
+            in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
+            $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_getMediaInventory'));
+            $tools[]=(object)['name'=>'core_getMediaInventory',
+                'description'=>'Read-only inventory of current ACL-visible media returned by native listing within namespace and depth. Counts and bytes by exact namespace and final extension. No history, filesystem scan, hashes or deletion decisions. Max 10000 items and 200 groups per dimension; narrow on error.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                    'namespace'=>(object)['type'=>'string','default'=>'','maxLength'=>255],
+                    'depth'=>(object)['type'=>'integer','minimum'=>1,'maximum'=>3,'default'=>1]],
+                    'additionalProperties'=>false]];
         }
         if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
             in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {

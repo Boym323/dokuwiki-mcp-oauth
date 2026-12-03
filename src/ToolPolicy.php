@@ -18,7 +18,7 @@ final class ToolPolicy
     // Picker fallback keeps URL resolution inside a user-authorized ChatGPT component.
     public const PICKER_URI='ui://mcpoauth/media-picker.html';
     // Media writes are controlled by an independent scope and explicit destination policy.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaInventory','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia'];
     // The provider file ID is opaque metadata. It is not used for URL
     // resolution, authorization, destination paths, or native media intents.
     public static function validProviderFileId(mixed $id): bool {
@@ -56,6 +56,7 @@ final class ToolPolicy
         'core_pickerUploadMediaFile'=>['media','file'],
         'core_pickerReplaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
+        'core_getMediaInventory'=>['namespace','depth'],
         'core_uploadMedia'=>['media','base64','sha256'],
         'core_uploadMediaFile'=>['media','file'],
         'core_uploadMediaFiles'=>['media_ids','files'],
@@ -183,6 +184,7 @@ final class ToolPolicy
             }
             return;
         }
+        if($name==='core_getMediaInventory' && $privateIntent) throw new DomainException('Composite intent denied');
         // Deliberately separate, read-only shape inspection. Never forward its
         // arbitrary JSON value to another API or a file/network operation.
         if($name==='core_inspectMediaFile') {
@@ -212,7 +214,7 @@ final class ToolPolicy
         if (self::isMediaRead($name)&&!in_array($name,['core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile'],true)) {
             // Conservative ASCII IDs for the first iteration; no path traversal,
             // wildcard ACL probes, regex patterns, URL encoding or ambiguous IDs.
-            $list = in_array($name,['core_listMedia','core_searchMedia'],true);
+            $list = in_array($name,['core_listMedia','core_searchMedia','core_getMediaInventory'],true);
             $id = $list ? ($arguments->namespace ?? '') : ($arguments->media ?? '');
             if ($name==='core_searchMedia' && (!is_string($arguments->query??null) ||
                 !preg_match('/^[a-zA-Z0-9_.: -]{1,100}$/D',$arguments->query) || trim($arguments->query)==='' ||
