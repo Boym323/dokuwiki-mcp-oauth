@@ -1,0 +1,24 @@
+# Metodika testování
+
+**Čeština** | [English](TESTING.en.md) · [Rozcestník](README.md)
+
+## Povinné vrstvy
+
+| Vrstva | Důkaz |
+|---|---|
+| Statická kontrola | PHP syntax, oba changelogy, dokumentace a odkazy, Composer lock/platform/audit |
+| Jednotkové a knihovní testy | ToolPolicy, všech 32 kombinací scope, OAuth, monitoring, formáty, FileImport, guard, updater |
+| Integrace | Mort c a připnutý MCP, lokální HTTPS, Chromium, PHP 8.4/8.5, záporné ACL, refresh, guard, migrace a rollback |
+| Balení | ověřený ZIP se závislostmi, SHA-256, round-trip artefaktu |
+| Akceptace | skutečný klient, samostatný hosting, produkční konfigurace, bezpečnostní revize |
+
+Pro lokální vývoj v izolované kopii: `composer install --no-interaction --no-dev --prefer-dist`, `composer audit --no-dev`, `python3 tests/check_changelog.py`, `python3 tests/check_docs.py`, `php tests/tool_policy.php`, `php tests/api_contract.php`, `php tests/monitoring.php`, `php tests/monitoring_load.php 4`, `php tests/oauth_flow.php`. Úplný a rozhodující seznam je v CI workflow; E2E vyžaduje izolovaný Linux, certifikát a síťovou fixture a nesmí běžet s produkčními tajemstvími. CI nepouštět do živé wiki.
+
+## Kritéria a evidence
+
+- Kladné i záporné scénáře; žádné oslabení ACL nebo preconditions kvůli testu. Při chybě znovu ověřit stav dat a rollback.
+- Pro souběh měřit p50/p95/p99/max, počty odmítnutí a integritu dat; srovnat monitoring zap/vyp a uvést prostředí. Záměrné ACL blokace nepočítat mezi neočekávané chyby.
+- PR #51: izolovaný read-only HTTPS profil 1/4/8 klientů, nejvýše 1 % ztrát auditu, při vypnutí žádné nové auditní čtení; žádné neočekávané chyby ani změny hashů. Latence nemá schválené SLA. Skutečné přenosy a zápisy při souběhu testovat odděleně.
+- Uvést commit, PHP/DokuWiki/upstream, run ID, datum, scénář, výsledek, omezení. PASS na jiné revizi nepřenášet na kandidáta; počty řádků PASS nejsou počty unikátních testů.
+
+Podrobné výsledky a otevřené brány: [připravenost](RELEASE_READINESS.cs.md), [kompatibilita](COMPATIBILITY.cs.md). Pravidla přípravy změn: [AGENTS.md](../AGENTS.md).
