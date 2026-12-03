@@ -1,4 +1,4 @@
-# Správa příloh – v0.6.2
+# Správa příloh – v0.6.3
 
 **Čeština** | [English](MEDIA.md)
 
@@ -66,3 +66,7 @@ Při rollbacku do v0.5.4 zůstává MIME soubor a jeho změny; návrat kódu nen
 ### Velké 3MF od v0.6.1
 
 Při aktivním diskovém režimu platí nastavený limit komprimované přílohy také pro 3MF. Originální soubor zůstává identický včetně konfigurace sliceru. Před otevřením ZIP: nejvýše 4096 položek, centrální adresář do 8 MiB, obyčejný jednodiskový ZIP (bez ZIP64 adresáře), STORE/DEFLATE, bez šifrování, nebezpečných cest, duplicit bez ohledu na velikost písmen, odkazů a známých aktivních částí. Po rozbalení maximálně 512 MiB na model, 768 MiB souhrn, 32 MiB ostatní položka, 256 KiB pro povinná OPC metadata; poměr nejvýše 200:1 s výjimkou položek do 1 MiB. Skutečná velikost a CRC se čtou po blocích. Model 3D/3dmodel.model, typ a kořenový vztah jsou povinné. XMLReader čte UTF-8 XML/model/rels přímo ze ZIP streamu, bez DTD, entit, externích vztahů, bez extrakce, DOM a LIBXML_PARSEHUGE; max 30 milionů uzlů celkem, hloubka 128, 64 atributů na uzel, časová rezerva 10 s z nativního timeoutu. Kontrola není úplná validace geometrie ani 3MF specifikace; některé jiné varianty balíčku mohou být odmítnuty. Bez aktivovaného streamu platí stará kontrola a limit 8 MiB. Při rollbacku do 0.6.0 mohou velké 3MF vyžadovat nativní správu. Produkční akceptace vyžaduje reálný 3MF přes ChatGPT, shodný SHA-256 a měření času/RSS na DSM.
+
+### Kratší výhradní zamčení od v0.6.3
+
+Streamovaný upload a náhrada 3MF validují ZIP/XML v privátní fázi proxy před nativním voláním, bez držení výhradního zámku wiki. Jednorázový intent nese interní důkaz validace vázaný na přesnou velikost, SHA-256 a MIME. Nativní proces znovu ověří hash před a po převzetí stage, aktuální MIME, identitu, ACL, revizi a zápis. Důkaz není klientský parametr. Restore, digest, delete a ostatní formáty zachovávají původní rozsah zamčení. Celkový čas klientské operace může zahrnovat stahování, validaci a nativní zápis, nikoli jediný timeout. Sdílený zámek čeká asi 750 ms, výhradní konverze 1500 ms, při neúspěšné konverzi se obnoví sdílený zámek nebo požadavek skončí 503. Dlouhý souběh stále může vést k 503. Automaticky se opakuje pouze získání zámku, ne zápis. Ověřte cíl a digest po nejednoznačném výsledku. Zámek nikdy nemažte ani neměňte jeho inode za provozu.

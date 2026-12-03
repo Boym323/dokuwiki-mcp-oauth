@@ -8,6 +8,10 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.6.3 – 2026-12-03
+
+- Shorter exclusive media guard: streamed 3MF upload/replace performs expensive ZIP/XML validation in private proxy staging; the one-time native intent carries a size/SHA-256/MIME-bound receipt. Native claim rechecks hash, current MIME policy, identity, ACL, revision and safe save. Restore and other operations retain existing validation. Shared acquisition waits approximately 750 ms, exclusive conversion 1500 ms; restore shared coordination on failed conversion. Retry acquisition only, never ambiguous writes. Friendly HTTP 503 for HTML GET/HEAD; API JSON and Retry-After 5 retained. Wait limits in diagnostics and guard/validation timing in logs without payloads or URLs.
+
 ## v0.6.2 – 2026-12-03
 
 - explicit `core_deletePage`, disabled by default, exact administrator-approved IDs, independent `wiki:delete` OAuth scope, native ACL, preconditions, visible indexed backlinks and historical revision verification; ordinary blank writes remain denied. Not secure erasure.

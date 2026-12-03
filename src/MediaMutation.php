@@ -62,7 +62,7 @@ final class MediaMutation {
         if(!self::enabled($c)||!self::destinationAllowed($c,$args['media']??null)) self::denied('media_write_denied');
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);
-        $lane=null;$incoming=null;$stage=null;$created=false;
+        $lane=null;$incoming=null;$stage=null;$validated=null;$created=false;
         $timeout=StreamMedia::limit($c,$args['media'])>0?StreamMedia::timeout($c):25;
         try {
             if(ToolPolicy::isFileWrite($name)) {
@@ -72,6 +72,16 @@ final class MediaMutation {
                     $stage=FileImport::fetchStream($c,$args['file'],$args['media'],$nonce);
                     $incoming=StreamMedia::path($c,$nonce);
                     $args['sha256']=$stage['sha256'];
+                    // Only the authenticated proxy may issue this receipt in
+                    // private one-time intent storage. No native lock here.
+                    if(pathinfo($args['media'],PATHINFO_EXTENSION)==='3mf') {
+                        $started=hrtime(true);
+                        $mime=self::streamMime($args['media']);
+                        MediaFormats::validateStream('3mf',$mime[0],$mime[1],$incoming,$stage['size'],max(1,$timeout-10));
+                        StreamMedia::verify($incoming,$stage['size'],$stage['sha256'],StreamMedia::limit($c,$args['media']));
+                        $validated=['format'=>'3mf','mime'=>$mime[0],'download'=>$mime[1],'size'=>$stage['size'],'sha256'=>$stage['sha256']];
+                        error_log('mcpoauth: 3mf prevalidation elapsed_ms='.(int)((hrtime(true)-$started)/1000000));
+                    }
                 } else {
                     $bytes=FileImport::fetch($c,$args['file'],$args['media']);
                     $args['sha256']=hash('sha256',$bytes);
@@ -83,6 +93,7 @@ final class MediaMutation {
             }
             $intent=['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),'expires'=>time()+90];
             if($stage!==null) $intent['stage']=$stage;
+            if($validated!==null) $intent['validated']=$validated;
             Storage::writeNew($path,json_encode($intent,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));$created=true;
             $r=$upstream->call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$nonce],$timeout);
             if(!is_array($r)||!is_bool($r['ok']??null)) self::denied('media_operation_unconfirmed');
@@ -130,6 +141,13 @@ final class MediaMutation {
             !is_string($stage['sha256'])||($args['sha256']??null)!==$stage['sha256']))
             self::denied('invalid_media_intent');
         if($staged&&strlen($raw)>4096) self::denied('invalid_media_intent');
+        $validated=$i['validated']??null;
+        if(array_key_exists('validated',$i)&&(!$staged||!is_array($validated)||
+            array_keys($validated)!==['format','mime','download','size','sha256']||
+            $validated['format']!=='3mf'||pathinfo($args['media']??'',PATHINFO_EXTENSION)!=='3mf'||
+            !is_string($validated['mime'])||$validated['download']!==true||
+            $validated['size']!==$stage['size']||$validated['sha256']!==$stage['sha256']))
+            self::denied('invalid_media_intent');
         ToolPolicy::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
             'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true,$staged);
         if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
@@ -157,7 +175,7 @@ final class MediaMutation {
             if($entry->getMTime()<time()-600) @unlink($entry->getPathname());
         }
         require_once DOKU_INC.'inc/media.php';
-        return self::apply($c,$name,$args,$stage,$nonce);
+        return self::apply($c,$name,$args,$stage,$nonce,$validated);
     }
     private static function refreshNativeIdentity(array $c): void {
         global $auth,$AUTH_ACL,$USERINFO,$INPUT,$conf;
@@ -225,6 +243,15 @@ final class MediaMutation {
         } elseif($current===null||$current['revision']!==$revision||!hash_equals($current['sha256'],$hash)) {
             self::denied('revision_conflict');
         }
+    }
+    /** Native mapping is checked again after upgrading the guard. */
+    private static function streamMime(string $id): array {
+        $ext=pathinfo($id,PATHINFO_EXTENSION);
+        if(!array_key_exists($ext,getMimeTypes())) self::denied('media_extension_denied');
+        [$nativeExt,$mime,$download]=mimetype($id);
+        if($nativeExt!==$ext||str_starts_with($mime,'text/')||
+            !MediaFormats::nativeMimeAllowed($ext,$mime,(bool)$download)) self::denied('media_mime_denied');
+        return [$mime,(bool)$download];
     }
     private static function validateBytes(string $media,string $bytes,string $state): void {
         if(strlen($bytes)<1||strlen($bytes)>(self::largeFormat($media)?self::LIMIT:self::LEGACY_LIMIT)) self::denied('media_too_large_or_invalid');
@@ -329,7 +356,7 @@ final class MediaMutation {
         catch(\Throwable $e) {error_log('mcpoauth: media reference scan failed type='.get_class($e));self::denied('media_reference_check_incomplete');}
         finally {$ID=$keep;}
     }
-    private static function apply(array $c,string $name,array $args,?array $stage=null,string $nonce=''): array {
+    private static function apply(array $c,string $name,array $args,?array $stage=null,string $nonce='',?array $validated=null): array {
         global $conf,$REV;
         if(!MediaGuard::exclusive()) self::denied('media_guard_busy');
         $id=$args['media'];
@@ -386,10 +413,16 @@ final class MediaMutation {
                     $bytes=@file_get_contents($temp,false,null,0,self::transferLimit($id)+1);
                 } else {
                     $ext=pathinfo($id,PATHINFO_EXTENSION);
-                    if(!array_key_exists($ext,getMimeTypes())) self::denied('media_extension_denied');
-                    [$nativeExt,$mime,$download]=mimetype($id);
-                    if($nativeExt!==$ext||str_starts_with($mime,'text/')) self::denied('media_mime_denied');
-                    MediaFormats::validateStream($ext,$mime,(bool)$download,$temp,$size,max(1,StreamMedia::timeout($c)-10));
+                    [$mime,$download]=self::streamMime($id);
+                    if($validated!==null) {
+                        // claim() already verified the exact private bytes
+                        // before and after rename. Receipt is bound to them,
+                        // the destination intent and the current policy.
+                        if($validated!==['format'=>$ext,'mime'=>$mime,'download'=>$download,'size'=>$size,'sha256'=>$hash])
+                            self::denied('invalid_media_intent');
+                    } else {
+                        MediaFormats::validateStream($ext,$mime,$download,$temp,$size,max(1,StreamMedia::timeout($c)-10));
+                    }
                 }
             }
             if($bytes!==null||$temp===null) {

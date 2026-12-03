@@ -1,14 +1,14 @@
-# v0.6.2 setup wizard without SSH
+# v0.6.3 setup wizard without SSH
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
 [Home](../README.en.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Guide for v0.6.2; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
+Guide for v0.6.3; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
 
 ## 1. Installation
 
-- Download **mcpoauth-v0.6.2.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download **mcpoauth-v0.6.3.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 
@@ -43,7 +43,7 @@ If setup fails, see [troubleshooting](TROUBLESHOOTING.md). Manual key generation
 
 Subsequent versions can be installed from administration: [updates and recovery](UPDATES.md).
 
-Since v0.2.5, enter `*` alone in the writable page list for all pages permitted by the MCP account ACL. Editing requires Edit, creation requires Create. Deletion is disabled by default. From v0.6.2, enter exact page IDs in the independent deletion list. Review references and history, save configuration and grant `wiki:delete` alongside `wiki:read` and `wiki:write`. Revision history is not deleted. The change revokes existing OAuth tokens.
+Since v0.2.5, enter `*` alone in the writable page list for all pages permitted by the MCP account ACL. Editing requires Edit, creation requires Create. Deletion is disabled by default. From v0.6.3, enter exact page IDs in the independent deletion list. Review references and history, save configuration and grant `wiki:delete` alongside `wiki:read` and `wiki:write`. Revision history is not deleted. The change revokes existing OAuth tokens.
 
 ## Administration overview from v0.5.4
 

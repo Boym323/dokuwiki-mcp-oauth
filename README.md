@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.6.2. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.6.3. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -85,3 +85,7 @@ Od v0.5.6 ruční náhled funguje i při 0777 hlášeném PHP na DSM; před ruč
 ### Diskový přenos od v0.6.0 (opt-in)
 
 Po aktualizaci je vypnutý. V administraci Nastavení → Import souborů z ChatGPT lze povolit 32/64/128/256/512 MiB pro binární STL, PDF, ZIP, archivy, databázové soubory, PCAP a RouterOS backup. Čas každé fáze 25–180 s. Staging je privátní, s kontrolou SHA-256, diskové rezervy a souběhu; bez Base64 celého velkého souboru mezi PHP procesy. Od v0.6.1 je při aktivovaném diskovém režimu podporován i 3MF s omezenou validací ZIP/XML bez rozbalování na disk. Ostatní formáty, velké ASCII STL, inline a picker export zůstávají na dosavadních limitech. Nejde o garantovaný limit klienta nebo DSM. Před nasazením a zvýšením limitu otestujte hostitele; [podrobnosti a rollback](docs/MEDIA.cs.md).
+
+### Mediální zámek od v0.6.3
+
+Náročná validace streamovaného uploadu/náhrady 3MF probíhá mimo výhradní zámek; nativní zápis zachovává ACL, revizi, MIME a SHA-256. Sdílený zámek čeká přibližně 750 ms, výhradní konverze 1500 ms. Delší souběh může stále vrátit HTTP 503; po nejednoznačném zápisu ověřte stav, neopakujte slepě. Viz [diagnostika](docs/DIAGNOSTIKA.cs.md).
