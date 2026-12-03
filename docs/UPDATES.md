@@ -65,3 +65,7 @@ Page deletion remains disabled after upgrade. Existing OAuth tokens do not gain 
 ## Upgrade v0.6.2 → v0.6.3
 
 Guard and internal intent changes require the usual drain and PHP worker restart. Preserve existing media-lock inode/ACL, settings and data. Check version, wait limits, 3MF upload and concurrent web navigation. Code rollback supported; do not change lock file or media history. Page deletion remains opt-in as in v0.6.2.
+
+## Upgrade v0.6.3 → v0.6.4
+
+Existing configuration and permissions remain unchanged. Explicitly opt in to wiki-wide deletion by entering `*` alone in both the writable page list and the separate deletion list. Saving revokes tokens; authorize `wiki:delete` alongside `wiki:read` and `wiki:write` again. Check `page_delete_acl_all`, `page_delete_configured` and `page_delete_authorized` through `core_getAccessStatus`. ACL, concrete target ID, revision and MD5, confirmation and revision history still apply. Before rollback to v0.6.3, disable wildcard deletion or replace it with exact IDs; older versions do not support this configuration. [Procedure](CHATGPT.md).

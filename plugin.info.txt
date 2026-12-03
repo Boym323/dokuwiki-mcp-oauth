@@ -2,5 +2,5 @@ base mcpoauth
 author Boym323
 date 2026-12-03
 name DokuWiki MCP OAuth
-desc v0.6.3 — Propojení DokuWiki s ChatGPT přes OAuth a MCP, čtení a řízený zápis.
+desc v0.6.4 — Propojení DokuWiki s ChatGPT přes OAuth a MCP, čtení a řízený zápis.
 url https://github.com/Boym323/dokuwiki-mcp-oauth
