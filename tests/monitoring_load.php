@@ -18,7 +18,7 @@ if(($argv[1]??'')==='worker') {
         ensure(hrtime(true)<$deadline,'start barrier timeout');usleep(1000);
         clearstatcache(true,$dir.'/go');
     }
-    $accepted=0;$busy=0;$last=0;
+    $accepted=0;$busy=0;$last=0;$latencies=[];
     $c=configFor($dir);
     $start=hrtime(true);
     for($i=0;$i<$n;$i++) {
@@ -35,16 +35,19 @@ if(($argv[1]??'')==='worker') {
         } else {
             $r=['ts'=>time(),'method'=>'tools/call','tool'=>'core_getPage','outcome'=>'ok','http'=>200,
                 'in'=>17,'out'=>29,'ms'=>5,'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'hold_ms'=>0];
+            $recordStart=hrtime(true);
             if(Monitoring::record($c,$r)) $accepted++; else $busy++;
+            $latencies[]=(hrtime(true)-$recordStart)/1000000;
         }
         usleep(1000);
     }
-    echo json_encode(['accepted'=>$accepted,'busy'=>$busy,'elapsed_ms'=>(hrtime(true)-$start)/1000000],JSON_THROW_ON_ERROR);
+    echo json_encode(['accepted'=>$accepted,'busy'=>$busy,'elapsed_ms'=>(hrtime(true)-$start)/1000000,'record_ms'=>$latencies],JSON_THROW_ON_ERROR);
     exit;
 }
 $dir=sys_get_temp_dir().'/mcp-monitor-load-'.bin2hex(random_bytes(12));
 ensure(mkdir($dir,0700),'fixture directory');
-$workers=[];$writers=4;$writes=250;$reads=100;
+$workers=[];$writers=(int)($argv[1]??4);$writes=250;$reads=100;
+ensure(in_array($writers,[1,4,8],true),'writer count');
 try {
     for($i=0;$i<=$writers;$i++) {
         $mode=$i===$writers?'read':'write';
@@ -59,7 +62,7 @@ try {
         ensure(hrtime(true)<$deadline,'worker readiness timeout');usleep(1000);
     }
     ensure(file_put_contents($dir.'/go','1')===1,'release barrier');
-    $accepted=0;$dropped=0;$readerAccepted=0;$elapsed=0;
+    $accepted=0;$dropped=0;$readerAccepted=0;$elapsed=0;$latencies=[];
     foreach($workers as $i=>[$proc,$out,$err,$mode,$n]) {
         $raw=stream_get_contents($out);$stderr=stream_get_contents($err);
         fclose($out);fclose($err);
@@ -67,7 +70,11 @@ try {
         ensure($rc===0&&$stderr==='','worker failed');
         $r=json_decode($raw,true,16,JSON_THROW_ON_ERROR);
         ensure($r['accepted']+$r['busy']===$n,'worker accounting');
-        if($mode==='write') {$accepted+=$r['accepted'];$dropped+=$r['busy'];}
+        if($mode==='write') {
+            $accepted+=$r['accepted'];$dropped+=$r['busy'];
+            ensure(count($r['record_ms'])===$n,'record latency samples');
+            $latencies=array_merge($latencies,$r['record_ms']);
+        }
         else $readerAccepted=$r['accepted'];
         $elapsed=max($elapsed,$r['elapsed_ms']);
     }
@@ -86,8 +93,10 @@ try {
         }
     }
     ensure($lines===$accepted,'record line count');
-    printf("PASS concurrent monitoring: attempted=%d accepted=%d dropped=%d reader_snapshots=%d elapsed_ms=%.1f\n",
-        $writers*$writes,$accepted,$dropped,$readerAccepted,$elapsed);
+    sort($latencies,SORT_NUMERIC);
+    $percentile=static fn(float $p):float=>$latencies[max(0,(int)ceil(count($latencies)*$p)-1)];
+    printf("PASS concurrent monitoring: writers=%d attempted=%d accepted=%d dropped=%d reader_snapshots=%d elapsed_ms=%.1f record_p50_ms=%.3f record_p95_ms=%.3f record_p99_ms=%.3f record_max_ms=%.3f\n",
+        $writers,$writers*$writes,$accepted,$dropped,$readerAccepted,$elapsed,$percentile(0.5),$percentile(0.95),$percentile(0.99),max($latencies));
     // Drop rate is observational; best-effort collection intentionally skips
     // busy locks. This test proves integrity of accepted records, not an SLA.
 } finally {
