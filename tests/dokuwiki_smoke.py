@@ -902,10 +902,25 @@ $ID='secret:wrap_structure';
 require DOKU_PLUGIN.'mcpoauth/src/MediaMutation.php';
 $method=new ReflectionMethod(\\DokuWikiMcpOAuth\\MediaMutation::class,'inspectInstructions');
 $raw=file_get_contents($argv[2]); $nodes=p_get_instructions($raw);
-$seen=[]; $walk=function($nodes) use (&$walk,&$seen) {
+$rc=new ReflectionClass(\\DokuWikiMcpOAuth\\ReferenceSyntax::class);
+$verified=$rc->getMethod('verifiedWrap')->invoke(null);
+if($verified!==true) {
+    $details=[];
+    foreach($rc->getConstant('WRAP_FILES') as $path=>[$size,$sha]) {
+        $file=DOKU_PLUGIN.'wrap/'.$path;
+        if(!is_file($file)||filesize($file)!==$size||hash_file('sha256',$file)!==$sha)
+            $details[]=[$path,is_file($file)?filesize($file):null,is_file($file)?hash_file('sha256',$file):null];
+    }
+    throw new RuntimeException('pinned source verification failed '.json_encode($details));
+}
+$seen=[]; $walk=function($nodes) use (&$walk,&$seen,&$verified) {
     foreach($nodes as $node) {
         if(!is_array($node)) continue;
-        if(($node[0]??null)==='plugin') $seen[]=$node[1][0]??'';
+        if(($node[0]??null)==='plugin') {
+            $seen[]=$node[1][0]??'';
+            if(str_starts_with($node[1][0]??'','wrap_')&&!\\DokuWikiMcpOAuth\\ReferenceSyntax::isReviewedWrapCall($node[1],$verified))
+                throw new RuntimeException('unexpected actual WRAP instruction '.json_encode($node[1]));
+        }
         $walk($node);
     }
 };
