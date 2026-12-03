@@ -49,7 +49,10 @@ final class MimeConfig {
             if(!$optional||file_exists($path)||is_link($path)) self::fail('mime_unsafe_file');
             return ['exists'=>false,'bytes'=>'','mode'=>0600,'uid'=>null,'gid'=>null,'dev'=>null,'ino'=>null];
         }
-        if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||$stat['size']>self::MAX||($stat['mode']&($readOnly?07002:07022))!==0)
+        // DSM ACL mode bits may depend on the caller (root sees 0770,
+        // PHP sees 0777). A catalogue-only manual preview does not authorize
+        // mutation. Keep the write policy strictly unchanged.
+        if(($stat['mode']&0170000)!==0100000||$stat['nlink']!==1||$stat['size']>self::MAX||($stat['mode']&($readOnly?07000:07022))!==0)
             self::fail('mime_unsafe_file');
         $f=@fopen($path,'rb');
         if(!$f) self::fail('mime_unsafe_file');
@@ -62,7 +65,8 @@ final class MimeConfig {
             foreach([$open,$after,$current] as $s)
                 if(!is_array($s)||$s['dev']!==$stat['dev']||$s['ino']!==$stat['ino']||
                     $s['size']!==$stat['size']||$s['mtime']!==$stat['mtime']||$s['ctime']!==$stat['ctime']||
-                    $s['nlink']!==1||($s['mode']&0170000)!==0100000) self::fail('mime_changed');
+                    $s['nlink']!==1||$s['mode']!==$stat['mode']||$s['uid']!==$stat['uid']||$s['gid']!==$stat['gid']||
+                    ($s['mode']&0170000)!==0100000) self::fail('mime_changed');
             if(!is_string($bytes)||strlen($bytes)!==$stat['size']||strlen($bytes)>self::MAX||
                 preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\r(?!\n)/',$bytes)!==0)
                 self::fail('mime_unsafe_file');
@@ -127,7 +131,13 @@ final class MimeConfig {
             $changes[$ext]=$rows[$ext];
             $lines[]=$ext.' '.$rows[$ext]['proposed'];
         }
-        return ['changes'=>$changes,'lines'=>implode("\n",$lines)."\n"];
+        // Compare a second bounded snapshot to catch changes across the
+        // two-file read. These hashes are informational, never write grants.
+        if(self::snapshot(DOKU_CONF.'mime.conf',false,true)!==$base||
+           self::snapshot(self::path(),true,true)!==$local) self::fail('mime_changed');
+        return ['changes'=>$changes,'lines'=>implode("\n",$lines)."\n",
+            'base_sha256'=>hash('sha256',$base['bytes']),
+            'local_sha256'=>$local['exists']?hash('sha256',$local['bytes']):null];
     }
     private static function parsed(string $bytes): array {
         $lines=preg_split('/(?<=\n)/',$bytes,-1,PREG_SPLIT_NO_EMPTY);

@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.5.5. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.5.6. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -76,6 +76,8 @@ Správce může výslovně povolit zápis všech podporovaných příloh podle n
 
 Rozšířený katalog a MIME diagnostika: viz [technické přílohy](docs/MEDIA.cs.md) a [příklad místního MIME](docs/mime.technical.conf). Správce vybírá potřebné formáty v DokuWiki, nové formáty pouze ke stažení. Ukládat citlivé zálohy a konfigurace jen do chráněných namespace. Katalog není antivirová kontrola.
 
-### Administrace a Synology DSM (v0.5.5)
+### Administrace a Synology DSM (v0.5.6)
 
-Přehledové karty, navigace sekcí, skupiny formátů a filtr. V sekci MIME lze vybrat nepřipravené formáty, zobrazit náhled a potvrdit bezpečný zápis s privátní zálohou (od v0.5.4). Pokud soubor nevyhovuje bezpečnostním kontrolám, v0.5.5 zobrazí konkrétní důvod, režim a UID/GID a nabídne ruční náhled. Na DSM s dědičnými ACL nemění vlastníka ani oprávnění a neobchází automatickou kontrolu. Ruční postup viz [správa příloh](docs/MEDIA.cs.md). Automatická výměna souborů s rozšířenými DSM ACL dosud není ověřena. Limity a OAuth oprávnění se nemění.
+Přehledové karty, navigace sekcí, skupiny formátů a filtr. V sekci MIME lze vybrat nepřipravené formáty, zobrazit náhled a potvrdit bezpečný zápis s privátní zálohou (od v0.5.4). Pokud soubor nevyhovuje bezpečnostním kontrolám, v0.5.6 zobrazí konkrétní důvod, režim a UID/GID a nabídne ruční náhled. Na DSM s dědičnými ACL nemění vlastníka ani oprávnění a neobchází automatickou kontrolu. Ruční postup viz [správa příloh](docs/MEDIA.cs.md). Automatická výměna souborů s rozšířenými DSM ACL dosud není ověřena. Limity a OAuth oprávnění se nemění.
+
+Od v0.5.6 ruční náhled funguje i při 0777 hlášeném PHP na DSM; před ruční úpravou ověřte oba SHA-256. Automatická mutace nadále odmítá skupinový i world-write režim. Kategorie jsou sbalené a výchozí filtr zobrazuje chybějící typy.

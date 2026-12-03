@@ -74,3 +74,5 @@ Current limits: ChatGPT connectivity and controlled writes were verified on one 
 | Large file | STL max 8 MiB, picker export 1 MiB; see limits. |
 
 [Attachment management](MEDIA.md).
+
+On DSM, `stat` run as root can report 0770 while `sudo -u http stat` reports 0777 for the same file. Diagnostics report PHP's view, not effective ACLs. From v0.5.6 manual preview is read-only under both modes; follow [attachment management](MEDIA.md) for actual edits.

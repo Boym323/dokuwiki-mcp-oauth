@@ -45,3 +45,7 @@ The updater does not alter NPM/Web Station rules. Data-directory protection and 
 ## Upgrade v0.5.4 → v0.5.5
 
 Restart PHP workers, verify installed version and core_getAccessStatus. Check navigation and MIME diagnostics. On DSM with blocked automatic writes use [manual preview](MEDIA.md). Code rollback does not revert MIME mappings or token state; restore configuration separately from verified backup. Limits are unchanged.
+
+## Upgrade v0.5.5 → v0.5.6
+
+Restart PHP workers after installation. Verify manual preview on DSM, including PHP-reported 0777. Compare both SHA-256 hashes before manual editing. Automatic writes under these modes remain denied; code rollback does not change MIME configuration or ACLs. Limits unchanged. See [attachment management](MEDIA.md).

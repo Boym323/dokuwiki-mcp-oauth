@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.5.5. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.5.6. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -80,6 +80,8 @@ Expanded validated catalog and MIME diagnostics; see [example local MIME configu
 
 Administration can preview and explicitly apply individual or all missing catalog mappings. The standard local MIME file is changed atomically after creating a private JSON backup in protected state storage (original existence, permissions/ownership, Base64 bytes and SHA-256, replacement digest). Unrelated mappings remain; replaced active lines are commented. A failed readback attempts restoration if no concurrent change is detected. Custom/protected cascades, unsafe files and unsupported ownership changes require manual editing. This is a global DokuWiki MIME change, not an ACL or token change. Do not concurrently edit MIME outside this plugin. Verify with a new MCP request. No MIME changes on upgrade alone.
 
-### Administration and Synology DSM (v0.5.5)
+### Administration and Synology DSM (v0.5.6)
 
-Dashboard cards, section navigation, format groups and filter. MIME management previews selected missing formats and applies them with a private backup if the safety checks pass (since v0.5.4). v0.5.5 explains the specific blocked file, mode and UID/GID and provides a manual preview. On DSM with inherited ACLs it does not change ownership, permissions or bypass automatic-write checks. See [attachment management](docs/MEDIA.md). Automatic replacement preserving extended DSM ACLs is not verified. Transfer limits and OAuth permissions are unchanged.
+Dashboard cards, section navigation, format groups and filter. MIME management previews selected missing formats and applies them with a private backup if the safety checks pass (since v0.5.4). v0.5.6 explains the specific blocked file, mode and UID/GID and provides a manual preview. On DSM with inherited ACLs it does not change ownership, permissions or bypass automatic-write checks. See [attachment management](docs/MEDIA.md). Automatic replacement preserving extended DSM ACLs is not verified. Transfer limits and OAuth permissions are unchanged.
+
+From v0.5.6 manual preview also works with PHP-reported 0777 on DSM; compare both SHA-256 hashes before manual editing. Automatic mutation still rejects group/world-write modes. Groups start collapsed with a missing-only filter.

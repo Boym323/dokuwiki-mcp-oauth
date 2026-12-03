@@ -43,3 +43,20 @@
 #mcpoauth-admin :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:600px){#mcpoauth-admin dl{grid-template-columns:1fr}#mcpoauth-admin dd{margin-bottom:.55rem}#mcpoauth-admin .mcp-panel{padding:.6rem}#mcpoauth-admin .mcp-table table{min-width:28rem}}
 @media print{#mcpoauth-admin nav,#mcpoauth-admin button,#mcpoauth-admin .mcp-filter{display:none!important}}
+
+/* Compact catalogue; status text remains available independently of color. */
+#mcpoauth-admin{--mcp-success:light-dark(#17643d,#8cdbb0);--mcp-attention:light-dark(#875600,#ffd27b)}
+#mcpoauth-admin .mcp-ready{color:var(--mcp-success)}
+#mcpoauth-admin .mcp-warning{color:var(--mcp-attention)}
+#mcpoauth-admin .mcp-progress{display:grid;gap:.45rem;margin:.75rem 0}
+#mcpoauth-admin .mcp-progress progress{width:100%;height:.65rem;accent-color:var(--mcp-success)}
+#mcpoauth-admin .mcp-actions-top{margin:.65rem 0}
+#mcpoauth-admin .mcp-actions-top button{font-weight:bold;border:2px solid currentColor}
+#mcpoauth-admin .mcp-mime-table{table-layout:fixed;min-width:36rem}
+#mcpoauth-admin .mcp-mime-table .mcp-ext{width:15%}
+#mcpoauth-admin .mcp-mime-table .mcp-mapping{width:33%}
+#mcpoauth-admin .mcp-mime-table .mcp-state{width:19%}
+#mcpoauth-admin .mcp-mime-table code{display:block;font-size:.88em;overflow-wrap:anywhere;white-space:normal}
+#mcpoauth-admin .mcp-mime-table th[scope="row"] label{word-break:normal;overflow-wrap:normal}
+#mcpoauth-admin .mcp-filter input[type=search]{max-width:100%;min-width:0}
+#mcpoauth-admin nav a{padding:.35rem .6rem}
