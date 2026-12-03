@@ -75,3 +75,6 @@ Streamed 3MF upload/replace validates ZIP/XML in the private proxy phase before 
 ### v0.7.0 development – read-only inventory (candidate)
 
 `core_getMediaInventory` aggregates only current metadata returned by native ACL-filtered `core_listMedia`. Requires `wiki:read` and `wiki:media:read`, namespace and depth 1–3. Returns counts and bytes by exact namespace and final extension; root namespace is empty. At most 10,000 items and 200 groups per dimension; narrow the query on error. Not a complete filesystem inventory, history, duplicate detection or deletion evidence. No content reads, additional network requests or mutations. Results may change between calls.
+
+
+`core_auditMedia` (v0.7.0 candidate) accepts 1–3 explicit IDs and `duplicates` or `references` mode. Duplicates compare SHA-256 and size of checked revisions, max 32 MiB per file and 64 MiB per call, additionally subject to native limits. References count visible indexed links after native ACL and existence checks; an empty result is not proof of orphan status. Partial results are possible; stop on busy. A 12-second budget for starting the next item is not a hard timeout of an already running RPC. No automatic deletion. The candidate raises `core_appendMediaLinks` to 10; upload remains 1–3 files.

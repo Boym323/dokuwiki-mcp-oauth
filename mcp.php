@@ -15,6 +15,7 @@ require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';
 require_once __DIR__.'/src/ToolPolicy.php';
 require_once __DIR__.'/src/MediaInventory.php';
+require_once __DIR__.'/src/MediaAudit.php';
 require_once __DIR__.'/src/FileShape.php';
 require_once __DIR__.'/src/Upstream.php';
 
@@ -254,6 +255,25 @@ try {
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
+        if($name==='core_auditMedia') {
+            $value=\DokuWikiMcpOAuth\MediaAudit::run($args['media_ids'],$args['mode'],
+                static function(string $media,string $mode,int $cap) use($upstream) {
+                    if(cleanID($media)!==$media) throw new WikiToolException('invalid_media_id');
+                    if($mode==='duplicates') {
+                        if(!\DokuWikiMcpOAuth\MediaGuard::available()||!MediaMutation::allowedId($media))
+                            throw new WikiToolException('media_digest_unavailable');
+                        return $upstream->call('plugin_mcpoauth_mediaDigest',['media'=>$media,'rev'=>0,'maxBytes'=>$cap]);
+                    }
+                    // Require successful current native media ACL/existence check even
+                    // if the index itself returns an empty list.
+                    $info=$upstream->call('core_getMediaInfo',['media'=>$media]);
+                    if(!is_array($info)||($info['id']??null)!==$media||!is_int($info['revision']??null)||
+                        $info['revision']<=0||!is_int($info['permission']??null)||$info['permission']<1)
+                        throw new WikiToolException('media_missing_or_changed');
+                    return $upstream->call('core_getMediaUsage',['media'=>$media]);
+                });
+            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
+        }
         if($name==='core_getMediaInventory') {
             try {
                 $namespace=$args['namespace']??'';
@@ -372,6 +392,18 @@ try {
                     'required'=>['page','expected_revision','expected_hash','confirm'],'additionalProperties'=>false],
                 'annotations'=>(object)['readOnlyHint'=>false,'destructiveHint'=>true,'openWorldHint'=>false,'idempotentHint'=>false]];
         }
+        if($mediaSupported && in_array('core_auditMedia',$allowed,true) &&
+            in_array('core_getMediaUsage',array_map(static fn($t)=>$t->name??null,$tools),true) &&
+            \DokuWikiMcpOAuth\MediaGuard::available() && in_array('plugin_mcpoauth_mediaDigest',
+                array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
+            $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_auditMedia'));
+            $tools[]=(object)['name'=>'core_auditMedia',
+                'description'=>'Read-only audit of 1–3 explicitly selected media IDs. Duplicates: SHA-256 of checked revisions (max 32 MiB/file, 64 MiB total). References: counts of visible indexed references, not proof of orphan status. Partial results possible. Never deletes or scans a namespace.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                    'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string','maxLength'=>255],'minItems'=>1,'maxItems'=>3],
+                    'mode'=>(object)['type'=>'string','enum'=>['duplicates','references']]],
+                    'required'=>['media_ids','mode'],'additionalProperties'=>false]];
+        }
         if($mediaSupported && in_array('core_getMediaInventory',$allowed,true) &&
             in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
             $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_getMediaInventory'));
@@ -448,10 +480,10 @@ try {
         }
         if($mediaSupported && in_array('core_appendMediaLinks',$allowed,true)) {
             $tools[]=(object)['name'=>'core_appendMediaLinks',
-                'description'=>'Append 1–3 links to existing readable media to an existing writable page using its current revision and MD5. Does not upload files or grant media access. Page readers may see media names; choose destinations deliberately. Re-read before retrying.',
+                'description'=>'Append 1–10 links to existing readable media to an existing writable page using its current revision and MD5. Does not upload files or grant media access. Page readers may see media names; choose destinations deliberately. Re-read before retrying.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'page'=>(object)['type'=>'string'],
-                    'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>3],
+                    'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>10],
                     'expected_revision'=>(object)['type'=>'integer','minimum'=>1],
                     'expected_hash'=>(object)['type'=>'string','pattern'=>'^[a-f0-9]{32}$']],
                     'required'=>['page','media_ids','expected_revision','expected_hash'],'additionalProperties'=>false],

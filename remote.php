@@ -34,9 +34,10 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
      *
      * @param string $media Canonical media ID
      * @param int $rev Revision timestamp, zero for current
+     * @param int $maxBytes Optional lower bound on maximum bytes read, zero uses normal limit
      * @return array Digest metadata
      */
-    public function mediaDigest(string $media,int $rev=0): array {
+    public function mediaDigest(string $media,int $rev=0,int $maxBytes=0): array {
         require_once __DIR__.'/vendor/autoload.php';
         require_once __DIR__.'/src/bootstrap.php';
         require_once __DIR__.'/src/ToolPolicy.php';
@@ -48,7 +49,7 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
             if(empty($conf['useacl'])||$INPUT->server->str('REMOTE_USER')!==$c['user']||
                 !in_array('mcp',(array)($USERINFO['grps']??[]),true)||auth_isadmin()||auth_ismanager())
                 return ['ok'=>false,'error'=>'media_read_denied'];
-            return MediaMutation::digest($media,$rev,$c);
+            return MediaMutation::digest($media,$rev,$c,$maxBytes);
         } catch(\DokuWikiMcpOAuth\MediaMutationException $e) {
             return ['ok'=>false,'error'=>$e->getMessage()];
         } catch(\Throwable) {return ['ok'=>false,'error'=>'media_read_failed'];}

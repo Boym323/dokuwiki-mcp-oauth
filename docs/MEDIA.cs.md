@@ -75,3 +75,6 @@ Streamovaný upload a náhrada 3MF validují ZIP/XML v privátní fázi proxy p�
 ### Vývoj v0.7.0 – čtecí inventář (kandidát)
 
 `core_getMediaInventory` agreguje pouze aktuální metadata z nativního ACL-filtrovaného `core_listMedia`. Vyžaduje `wiki:read` a `wiki:media:read`, namespace a hloubku 1–3. Vrací počty a bajty za přesný namespace a poslední příponu; kořen má prázdný namespace. Nejvýše 10 000 položek a 200 skupin v každé dimenzi, při překročení zúžit dotaz. Nejde o úplný filesystemový inventář, historii, detekci duplicit ani důkaz pro smazání. Žádné čtení obsahu, další síťové požadavky ani mutace. Změny mezi voláními jsou možné.
+
+
+`core_auditMedia` (kandidát v0.7.0) přijímá 1–3 výslovně zvolené ID a režim `duplicates` nebo `references`. Duplicity porovnává podle SHA-256 a velikosti ověřené revize; max. 32 MiB na soubor, 64 MiB na výzvu, nativní limit platí také. Reference jsou pouze počty viditelných indexovaných odkazů po nativní kontrole ACL a existence. Prázdný výsledek není důkaz osiřelosti. Výsledky mohou být dílčí, při busy se zastaví. Časový rozpočet 12 s pro zahájení další položky není tvrdý timeout již spuštěného RPC. Žádné automatické mazání. Kandidát zvyšuje limit `core_appendMediaLinks` na 10; upload zůstává 1–3 soubory.

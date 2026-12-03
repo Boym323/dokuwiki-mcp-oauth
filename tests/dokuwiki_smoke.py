@@ -666,6 +666,17 @@ $conf['mediarevisions']=1;
                 digest=result(tool("core_getMediaDigest",{"media":"mediaopen:large.txt"},mt))
                 assert digest["size"]==65537 and digest["sha256"]==hashlib.sha256(b"x"*65537).hexdigest()
                 rejected(tool("core_getMediaDigest",{"media":"secret:hidden.txt"},mt),"media digest ACL")
+                assert "core_auditMedia" in mnames
+                # Create a second readable fixture only after existing listing/search tests.
+                (wiki/"data/media/mediaopen/audit-copy.txt").write_bytes(b"fixture-media-allowed")
+                audit=result(tool("core_auditMedia",{"media_ids":["mediaopen:sample.txt","mediaopen:audit-copy.txt","secret:hidden.txt"],"mode":"duplicates"},mt))
+                assert not audit["complete"] and audit["items"][2]["status"]=="unavailable"
+                assert len(audit["duplicate_groups"])==1 and audit["duplicate_groups"][0]["sha256"]==hashlib.sha256(b"fixture-media-allowed").hexdigest()
+                assert {x["id"] for x in audit["duplicate_groups"][0]["members"]}=={"mediaopen:sample.txt","mediaopen:audit-copy.txt"}
+                refs=result(tool("core_auditMedia",{"media_ids":["mediaopen:sample.txt","secret:hidden.txt"],"mode":"references"},mt))
+                assert refs["items"][0]["reference_state"]=="no_visible_indexed_references" and refs["items"][1]["status"]=="unavailable"
+                rejected(tool("core_auditMedia",{"media_ids":["mediaopen:sample.txt"],"mode":"delete"},mt),"audit mutation mode denied")
+                print("PASS bounded native SHA-256 duplicate audit and visible references ACL",flush=True)
                 link=result(tool("core_getMediaDownloadLink",{"media":"mediaopen:large.txt"},mt))
                 assert link["requires_wiki_login"] and link["size"]==65537
                 assert urllib.parse.urlsplit(link["url"]).path=="/lib/exe/fetch.php"

@@ -215,10 +215,10 @@ final class MediaMutation {
         return ['revision'=>$rev,'size'=>$size,'sha256'=>$hash];
     }
     /** Return revision digest without sending file bytes through native MCP. */
-    public static function digest(string $id,int $rev,array $c): array {
+    public static function digest(string $id,int $rev,array $c,int $maxBytes=0): array {
         global $conf;
         if(!ToolPolicy::supportsMediaRead(getVersion())||!self::allowedId($id)||cleanID($id)!==$id||
-            auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||$rev<0)
+            auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||$rev<0||$maxBytes<0||$maxBytes>33554432)
             self::denied('media_read_denied');
         try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
         self::refreshNativeIdentity($c);
@@ -232,7 +232,9 @@ final class MediaMutation {
         }
         // Native requests normally hold a shared guard. Digest reads require the
         // exclusive guard to avoid concurrent web uploads during hashing.
-        $value=self::snapshot($file,self::snapshotLimit($c,$id));
+        $limit=self::snapshotLimit($c,$id);
+        if($maxBytes>0) $limit=min($limit,$maxBytes);
+        $value=self::snapshot($file,$limit);
         if($value===null) self::denied('media_missing_or_changed');
         if($rev!==0) $value['revision']=$rev;
         return ['ok'=>true,'id'=>$id]+$value;

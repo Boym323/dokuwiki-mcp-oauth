@@ -2,6 +2,8 @@
 declare(strict_types=1);
 require __DIR__ . '/../src/ToolPolicy.php';
 require __DIR__ . '/../src/MediaInventory.php';
+require __DIR__ . '/../src/Upstream.php';
+require __DIR__ . '/../src/MediaAudit.php';
 
 use DokuWikiMcpOAuth\ToolPolicy;
 
@@ -74,7 +76,31 @@ foreach([
     } catch (DomainException) {}
 }
 echo "PASS inventory totals, minimization and bounds\n";
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf','wiki:c.pdf'],'duplicates',
+    static fn($id,$mode,$cap)=>['ok'=>true,'id'=>$id,'revision'=>123,'size'=>10,'sha256'=>str_repeat($id==='wiki:c.pdf'?'b':'a',64)]);
+if(!$audit['complete']||count($audit['duplicate_groups'])!==1||count($audit['duplicate_groups'][0]['members'])!==2)
+    throw new RuntimeException('Audit exact duplicates failed');
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf'],'references',
+    static fn($id,$mode,$cap)=>$id==='wiki:a.pdf'?[]:['wiki:example']);
+if($audit['items'][0]['reference_state']!=='no_visible_indexed_references'||
+    $audit['items'][1]['visible_indexed_reference_count']!==1) throw new RuntimeException('Reference audit failed');
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf','wiki:c.pdf'],'duplicates',
+    static fn($id,$mode,$cap)=>['ok'=>true,'id'=>$id,'revision'=>123,'size'=>$cap,'sha256'=>str_repeat('a',64)]);
+if($audit['complete']||$audit['items'][2]['status']!=='not_attempted') throw new RuntimeException('Audit byte bound failed');
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf'],'duplicates',
+    static fn($id,$mode,$cap)=>['ok'=>false,'error'=>'media_guard_busy']);
+if($audit['complete']||$audit['items'][0]['status']!=='busy'||$audit['items'][1]['status']!=='not_attempted')
+    throw new RuntimeException('Audit busy stop failed');
+echo "PASS bounded duplicate and reference audit\n";
 $cases = [
+    ['audit read',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf','wiki:b.pdf'],'mode'=>'duplicates']),$read,true],
+    ['audit read scope denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf'],'mode'=>'references']),$baseRead,false],
+    ['audit duplicate IDs denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf','wiki:a.pdf'],'mode'=>'duplicates']),$read,false],
+    ['audit traversal denied',$call('core_auditMedia',['media_ids'=>['../a.pdf'],'mode'=>'duplicates']),$read,false],
+    ['audit invalid mode denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf'],'mode'=>'delete']),$read,false],
+    ['audit oversized selection denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf','wiki:b.pdf','wiki:c.pdf','wiki:d.pdf'],'mode'=>'duplicates']),$read,false],
+    ['ten links valid',$call('core_appendMediaLinks',array_replace($links,['media_ids'=>array_map(static fn($n)=>'wiki:a'.$n.'.pdf',range(1,10))])),$linkScopes,true],
+    ['eleven links denied',$call('core_appendMediaLinks',array_replace($links,['media_ids'=>array_map(static fn($n)=>'wiki:a'.$n.'.pdf',range(1,11))])),$linkScopes,false],
     ['inventory read',$call('core_getMediaInventory',['namespace'=>'wiki','depth'=>2]),$read,true],
     ['inventory denied without media read',$call('core_getMediaInventory',[]),$baseRead,false],
     ['inventory depth bound',$call('core_getMediaInventory',['depth'=>4]),$read,false],

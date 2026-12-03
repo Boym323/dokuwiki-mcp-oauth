@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Read-only attachment inventory by namespace and extension; bounded SHA-256 audit of explicitly selected files and counts of visible indexed references with native ACL. Native digest cap for audits, partial results and stop on busy; no automatic deletion. Append up to 10 attachment links at once.
+
 ## v0.6.4 – 2026-12-03
 
 - Optional wiki-wide page deletion: `*` alone in `delete_pages` only with wiki-wide writes (`write_pages=['*']`). Default deny, independent OAuth scope and revocation on policy changes, exact individual target IDs, native ACL, preconditions, visible indexed backlinks and history unchanged. New `page_delete_acl_all` diagnostic flag; no bulk deletion or implicit enablement on upgrade.
