@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Track verified Composer lockfile with the compatible PSR-7 2.13.6 dependency set and enforce unchanged locked installs in CI.
+
 - Prepare a safe dependency transition: prune only obsolete vendor files matching the verified backup after native installation; retain exact package verification and rollback. Keep PSR-7 2.x for a compatible bridge.
 
 - Bounded audit lock retry (5 ms intended wait budget, non-blocking flock), persistent-lock regression test and p50/p95/p99/max measurements for 1, 4 and 8 writers. ACL, OAuth and media guard remain unchanged.

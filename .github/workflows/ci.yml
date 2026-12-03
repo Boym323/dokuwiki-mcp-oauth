@@ -208,8 +208,10 @@ jobs:
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
         run: |
-          composer validate --no-check-lock
+          test -s composer.lock
+          composer validate --no-check-publish
           composer install --no-interaction --no-dev --prefer-dist
+          git diff --exit-code -- composer.lock
           composer audit --no-dev
       - name: Security policy tests
         run: |
