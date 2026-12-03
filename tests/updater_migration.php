@@ -27,6 +27,24 @@ if($mode==='deny') {
         throw new RuntimeException('Direct upgrade should be denied by v0.3.0');
     } catch(UpdateException $e) {if($e->getMessage()!=='update_archive') throw $e;}
     $to=$from;
+ } elseif($mode==='deny_restored') {
+    // An old overlay updater must fail closed on a real removed dependency.
+    $snapshot=static function()use($root):array {
+        $files=[];
+        foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS)) as $f) {
+            if(!$f->isFile()||$f->isLink()) throw new RuntimeException('Unexpected fixture file');
+            $files[substr($f->getPathname(),strlen($root)+1)]=hash_file('sha256',$f->getPathname());
+        }
+        ksort($files);return $files;
+    };
+    $before=$snapshot();
+    try {
+        Updater::applyPackage($cfg,$archive,$to,hash_file('sha256',$archive));
+        throw new RuntimeException('Direct major dependency update unexpectedly accepted');
+    } catch(UpdateException $e) {if($e->getMessage()!=='update_restored') throw $e;}
+    if($snapshot()!==$before) throw new RuntimeException('Original code not exactly restored');
+    $to=$from;
+    echo "PASS old updater refuses major dependency transition and restores exact code\n";
 } elseif($mode==='install') {
     Updater::applyPackage($cfg,$archive,$to,hash_file('sha256',$archive));
     if(Updater::previous($cfg)!==$from) throw new RuntimeException('Missing previous version');

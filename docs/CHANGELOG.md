@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Aktualizace PSR-7 na 3.6.0 a ověřený lockfile. Povinný upgrade přes publikovanou v0.8.1; skutečná změna vendor, odmítnutí přímého přechodu ze starého updateru a přesný rollback v CI. Nové číslo vydání zatím nepřiřazeno.
+
 ## v0.8.1 – 2026-12-03
 
 - Aktualizace CI nástrojů checkout v7, upload-artifact v7 a download-artifact v8; ověření přenosu instalačního ZIP a SHA-256 bez publikace v PR.

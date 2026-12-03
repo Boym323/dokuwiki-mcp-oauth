@@ -2007,23 +2007,36 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     bridge_ref="427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc"
                     roots=("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock",
                            "config.example.php","oauth.php","mcp.php","admin.php","admin.svg","logo.svg","storage-check.php")
-                    def pinned_package(ref,target):
-                        # Historical source has no tracked lock; the unpublished bridge
-                        # is built with the same dependency manifest and this CI's lock.
+                    def pinned_package(ref,target,dependency_archive):
+                        # The unpublished bridge predates a tracked lockfile.
+                        # Use the exact dependencies bundled in the SHA-256-pinned
+                        # historical release, not the current candidate's vendor tree.
                         manifest=subprocess.check_output(["git","show",ref+":composer.json"],cwd=ROOT)
-                        assert manifest==(ROOT/"composer.json").read_bytes()
-                        subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
-                            *(p for p in roots if p!="composer.lock"),"src","docs","lang"],cwd=ROOT,check=True)
-                        with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
-                            z.write(ROOT/"composer.lock","mcpoauth/composer.lock")
-                            for f in (ROOT/"vendor").rglob("*"):
-                                assert not f.is_symlink()
-                                if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
+                        with zipfile.ZipFile(dependency_archive) as source:
+                            assert manifest==source.read("mcpoauth/composer.json"), "historical bridge manifest mismatch"
+                            lock=source.read("mcpoauth/composer.lock")
+                            names=source.namelist()
+                            assert "mcpoauth/vendor/autoload.php" in names
+                            assert "mcpoauth/vendor/composer/installed.json" in names
+                            assert len(names)==len(set(names)), "duplicate historical archive member"
+                            subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
+                                *(p for p in roots if p!="composer.lock"),"src","docs","lang"],cwd=ROOT,check=True)
+                            with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
+                                z.writestr("mcpoauth/composer.lock",lock)
+                                for info in source.infolist():
+                                    if not info.filename.startswith("mcpoauth/vendor/") or info.is_dir(): continue
+                                    assert ".." not in info.filename.split("/") and chr(92) not in info.filename
+                                    assert ((info.external_attr>>16)&0o170000)!=0o120000, "historical vendor symlink"
+                                    z.writestr(info,source.read(info))
+                        with zipfile.ZipFile(target) as z:
+                            assert z.read("mcpoauth/composer.json")==manifest
+                            assert z.read("mcpoauth/composer.lock")==lock
+                        print("PASS pinned historical bridge uses original dependency manifest and lock",flush=True)
                     stable_zip=Path(os.environ["MCP_STABLE_ZIP"]).resolve()
                     assert hashlib.sha256(stable_zip.read_bytes()).hexdigest()=="cbeb414e3bfd0d4549f723e9853334aeeaba3bebba6c3ee2dc18d1d2c1fb6fb7"
                     with zipfile.ZipFile(stable_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.3.0"
-                        assert z.read("mcpoauth/composer.json")== (ROOT/"composer.json").read_bytes()
+                        assert z.read("mcpoauth/composer.json")==subprocess.check_output(["git","show",bridge_ref+":composer.json"],cwd=ROOT)
                     preview_zip=Path(os.environ["MCP_PREVIEW_ZIP"]).resolve()
                     assert hashlib.sha256(preview_zip.read_bytes()).hexdigest()=="6e928fecb05cd4736e73ade1fabfc3bd7775c12db6a54b3f4e0604de4a646df0"
                     with zipfile.ZipFile(preview_zip) as z:
@@ -2048,7 +2061,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     assert hashlib.sha256(guard_zip.read_bytes()).hexdigest()=="9048f1c9128f1a1dc312bbf3ad5ab5b532008372a0d477c971f6d67e83f67368"
                     with zipfile.ZipFile(guard_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.4.5"
-                    bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
+                    bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip,stable_zip)
                     acl_zip=Path(os.environ["MCP_ACL_ZIP"]).resolve()
                     assert hashlib.sha256(acl_zip.read_bytes()).hexdigest()=="3a7ea0dd44d85adf4eb9c23bebd98d6af56e72c7a9be7373aa015a8e2cad926c"
                     with zipfile.ZipFile(acl_zip) as z:
@@ -2130,10 +2143,23 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     assert hashlib.sha256(stable080_zip.read_bytes()).hexdigest()==os.environ["MCP_STABLE_080_SHA256"]
                     with zipfile.ZipFile(stable080_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.8.0"
-                    candidate_zip=tmp/f"candidate-{CURRENT_VERSION}.zip"
+                    stable081_zip=Path(os.environ["MCP_STABLE_081_ZIP"]).resolve()
+                    assert re.fullmatch(r"[a-f0-9]{64}",os.environ["MCP_STABLE_081_SHA256"])
+                    assert hashlib.sha256(stable081_zip.read_bytes()).hexdigest()==os.environ["MCP_STABLE_081_SHA256"]
+                    with zipfile.ZipFile(stable081_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.8.1"
+                    # No new release number is assigned in this dependency PR.
+                    # Use a higher fixture-only patch version for the real updater.
+                    migration_target=NEXT_VERSION if CURRENT_VERSION=="0.8.1" else CURRENT_VERSION
+                    candidate_zip=tmp/f"candidate-{migration_target}.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
-                            z.write(ROOT/f,"mcpoauth/"+f)
+                            if f=="VERSION":
+                                z.writestr("mcpoauth/VERSION",migration_target+"\n")
+                            elif f=="plugin.info.txt":
+                                z.writestr("mcpoauth/"+f,(ROOT/f).read_text().replace("v"+CURRENT_VERSION,"v"+migration_target))
+                            else:
+                                z.write(ROOT/f,"mcpoauth/"+f)
                         for d in ("src","docs","lang","vendor"):
                             for f in (ROOT/d).rglob("*"):
                                 assert not f.is_symlink()
@@ -2155,95 +2181,122 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         time.sleep(.25)
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     legacy_token=None
+                    def package_files(package):
+                        with zipfile.ZipFile(package) as z:
+                            return {i.filename[len("mcpoauth/"):]:hashlib.sha256(z.read(i)).hexdigest()
+                                    for i in z.infolist() if not i.is_dir()}
+                    def locked_psr7(package):
+                        with zipfile.ZipFile(package) as z:
+                            lock=json.loads(z.read("mcpoauth/composer.lock"))
+                            return next(p["version"] for p in lock["packages"] if p["name"]=="guzzlehttp/psr7")
+                    old_files=package_files(stable081_zip)
+                    new_files=package_files(candidate_zip)
+                    obsolete_vendor={p for p in old_files.keys()-new_files.keys() if p.startswith("vendor/")}
+                    assert locked_psr7(stable081_zip)=="2.13.6"
+                    assert locked_psr7(candidate_zip)=="3.6.0"
+                    assert obsolete_vendor and any(p.startswith("vendor/ralouphie/getallheaders/") for p in obsolete_vendor)
+                    assert any(p.startswith("vendor/symfony/polyfill-php82/") for p in new_files.keys()-old_files.keys())
+                    print("PASS real PSR-7 package transition requires removal of",len(obsolete_vendor),"vendor files",flush=True)
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0",CURRENT_VERSION,candidate_zip),
+                        ("deny","0.3.0","0.8.1",stable081_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.3.1",candidate_zip),
+                        ("install","0.3.1","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.3.1",stable081_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.0",candidate_zip),
+                        ("install","0.4.0","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.0",stable081_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.1",candidate_zip),
+                        ("install","0.4.1","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.1",stable081_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.2",candidate_zip),
+                        ("install","0.4.2","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.2",stable081_zip),
                         ("install","0.4.2","0.4.3",compat_zip),
-                        ("install","0.4.3",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.3",candidate_zip),
+                        ("install","0.4.3","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.3",stable081_zip),
                         ("install","0.4.3","0.4.4",public_zip),
-                        ("install","0.4.4",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.4",candidate_zip),
+                        ("install","0.4.4","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.4",stable081_zip),
                         ("install","0.4.4","0.4.5",guard_zip),
-                        ("install","0.4.5",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.5",candidate_zip),
+                        ("install","0.4.5","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.5",stable081_zip),
                         ("install","0.4.5","0.4.6",acl_zip),
-                        ("install","0.4.6",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.6",candidate_zip),
+                        ("install","0.4.6","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.6",stable081_zip),
                         ("install","0.4.6","0.4.7",scope_zip),
-                        ("install","0.4.7",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.7",candidate_zip),
+                        ("install","0.4.7","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.7",stable081_zip),
                         ("install","0.4.7","0.4.8",updater_zip),
-                        ("install","0.4.8",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.4.8",candidate_zip),
+                        ("install","0.4.8","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.4.8",stable081_zip),
                         ("install","0.4.8","0.5.0",stable050_zip),
-                        ("install","0.5.0",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.0",candidate_zip),
+                        ("install","0.5.0","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.0",stable081_zip),
                         ("install","0.5.0","0.5.1",stable051_zip),
-                        ("install","0.5.1",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.1",candidate_zip),
+                        ("install","0.5.1","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.1",stable081_zip),
                         ("install","0.5.1","0.5.2",stable052_zip),
-                        ("install","0.5.2",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.2",candidate_zip),
+                        ("install","0.5.2","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.2",stable081_zip),
                         ("install","0.5.2","0.5.3",stable053_zip),
-                        ("install","0.5.3",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.3",candidate_zip),
+                        ("install","0.5.3","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.3",stable081_zip),
                         ("install","0.5.3","0.5.4",stable054_zip),
-                        ("install","0.5.4",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.4",candidate_zip),
+                        ("install","0.5.4","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.4",stable081_zip),
                         ("install","0.5.4","0.5.5",stable055_zip),
-                        ("install","0.5.5",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.5",candidate_zip),
+                        ("install","0.5.5","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.5",stable081_zip),
                         ("install","0.5.5","0.5.6",stable056_zip),
-                        ("install","0.5.6",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.5.6",candidate_zip),
+                        ("install","0.5.6","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.5.6",stable081_zip),
                         ("install","0.5.6","0.6.0",stable060_zip),
-                        ("install","0.6.0",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.6.0",candidate_zip),
+                        ("install","0.6.0","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.6.0",stable081_zip),
                         ("install","0.6.0","0.6.1",stable061_zip),
-                        ("install","0.6.1",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.6.1",candidate_zip),
+                        ("install","0.6.1","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.6.1",stable081_zip),
                         ("install","0.6.1","0.6.2",stable062_zip),
-                        ("install","0.6.2",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.6.2",candidate_zip),
+                        ("install","0.6.2","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.6.2",stable081_zip),
                         ("install","0.6.2","0.6.3",stable063_zip),
-                        ("install","0.6.3",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.6.3",candidate_zip),
+                        ("install","0.6.3","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.6.3",stable081_zip),
                         ("install","0.6.3","0.6.4",stable064_zip),
-                        ("install","0.6.4",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.6.4",candidate_zip),
+                        ("install","0.6.4","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.6.4",stable081_zip),
                         ("install","0.6.4","0.7.0",stable070_zip),
-                        ("install","0.7.0",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.7.0",candidate_zip),
+                        ("install","0.7.0","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.7.0",stable081_zip),
                         ("install","0.7.0","0.7.1",stable071_zip),
-                        ("install","0.7.1",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.7.1",candidate_zip),
+                        ("install","0.7.1","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.7.1",stable081_zip),
                         ("install","0.7.1","0.7.2",stable072_zip),
-                        ("install","0.7.2",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.7.2",candidate_zip),
+                        ("install","0.7.2","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.7.2",stable081_zip),
                         ("install","0.7.2","0.7.3",stable073_zip),
-                        ("install","0.7.3",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.7.3",candidate_zip),
+                        ("install","0.7.3","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.7.3",stable081_zip),
                         ("install","0.7.3","0.8.0",stable080_zip),
-                        ("install","0.8.0",CURRENT_VERSION,candidate_zip),
-                        ("rollback",CURRENT_VERSION,"0.8.0",candidate_zip),
-                        ("install","0.8.0",CURRENT_VERSION,candidate_zip),
+                        ("deny_restored","0.8.0",migration_target,candidate_zip),
+                        ("install","0.8.0","0.8.1",stable081_zip),
+                        ("rollback","0.8.1","0.8.0",stable081_zip),
+                        ("install","0.8.0","0.8.1",stable081_zip),
+                        ("install","0.8.1",migration_target,candidate_zip),
+                        ("rollback",migration_target,"0.8.1",candidate_zip),
+                        ("install","0.8.1",migration_target,candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
-                        expected=from_v if mode=="deny" else to_v
+                        expected=from_v if mode in ("deny","deny_restored") else to_v
                         assert (root/"VERSION").read_text().strip()==expected
+                        if expected in ("0.8.1",migration_target):
+                            actual={str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
+                                    for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}
+                            expected_files=old_files if expected=="0.8.1" else new_files
+                            assert actual==expected_files, ("installed package differs",expected)
+                            assert all((root/p).is_file()==(expected=="0.8.1") for p in obsolete_vendor)
+                            print("PASS exact installed dependency tree and obsolete vendor state",expected,flush=True)
                         # Code and Composer dependency replacement requires a fresh
                         # PHP runtime. Never require requests from stale workers.
                         print("Migration: restarting PHP before discovery",expected,flush=True)
@@ -2260,19 +2313,19 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION)), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target)), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
                         assert not ({"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles"} & ns)
                         assert "core_deletePage" not in ns, "Upgrade must not enable page deletion"
-                        assert ("core_getMediaInventory" in ns)==(expected in ("0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION)), (expected,sorted(ns))
+                        assert ("core_getMediaInventory" in ns)==(expected in ("0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target)), (expected,sorted(ns))
                         assert not ({"core_copyMedia","core_moveMedia","core_preflightMediaUpload","core_preflightMediaMove"} & ns), "Upgrade must not enable media writes"
-                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
-                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
-                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION))
+                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
+                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
+                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target))
                         if expected=="0.4.6" and mode=="install":
                             # Obtain a real legacy access token from the published v0.4.6,
                             # not a mocked token or one minted with the new implementation.
@@ -2289,51 +2342,53 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                             legacy_token=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
                                 "client_secret":ps,"redirect_uri":CALLBACK,"code":lcode,"code_verifier":lv,"resource":MCP}),200,"published legacy token"))["access_token"]
                             assert result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token))["id"]=="mediaopen:sample.txt"
-                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION) and legacy_token is not None:
+                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target) and legacy_token is not None:
                             legacy_status=result(tool("core_getAccessStatus",token=legacy_token))
                             assert set(legacy_status["granted_scopes"])=={"wiki:read","wiki:write"}
                             assert "After migration" in result(tool("core_getPage",{"page":ppage},legacy_token))
                             legacy_denied=tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token)
                             assert legacy_denied["result"]["isError"] and "wiki:media:read" in legacy_denied["result"]["_meta"]["mcp/www_authenticate"][0]
-                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0",CURRENT_VERSION):
+                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2","0.6.3","0.6.4","0.7.0","0.7.1","0.7.2","0.7.3","0.8.0","0.8.1",migration_target):
                                 lr=js(status(rpc(MCP,"resources/list",token=legacy_token),200,"legacy token resource discovery after upgrade"))["result"]["resources"]
                                 assert [r["uri"] for r in lr]==["ui://mcpoauth/media-picker.html"]
                                 lc=js(status(rpc(MCP,"resources/read",{"uri":lr[0]["uri"]},legacy_token),200,"legacy token static template after upgrade"))["result"]["contents"][0]
-                                if expected==CURRENT_VERSION:
+                                if expected==migration_target:
                                     assert lc["text"]==(ROOT/"src/media-picker.html").read_text()
                                 else:
-                                    with zipfile.ZipFile(stable080_zip if expected=="0.8.0" else stable073_zip if expected=="0.7.3" else stable072_zip if expected=="0.7.2" else stable071_zip if expected=="0.7.1" else stable070_zip if expected=="0.7.0" else stable064_zip if expected=="0.6.4" else stable063_zip if expected=="0.6.3" else stable062_zip if expected=="0.6.2" else stable061_zip if expected=="0.6.1" else stable060_zip if expected=="0.6.0" else stable056_zip if expected=="0.5.6" else stable055_zip if expected=="0.5.5" else stable054_zip if expected=="0.5.4" else stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
+                                    with zipfile.ZipFile(stable081_zip if expected=="0.8.1" else stable080_zip if expected=="0.8.0" else stable073_zip if expected=="0.7.3" else stable072_zip if expected=="0.7.2" else stable071_zip if expected=="0.7.1" else stable070_zip if expected=="0.7.0" else stable064_zip if expected=="0.6.4" else stable063_zip if expected=="0.6.3" else stable062_zip if expected=="0.6.2" else stable061_zip if expected=="0.6.1" else stable060_zip if expected=="0.6.0" else stable056_zip if expected=="0.5.6" else stable055_zip if expected=="0.5.5" else stable054_zip if expected=="0.5.4" else stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
                                         assert lc["text"]==z.read("mcpoauth/src/media-picker.html").decode()
                             print("PASS real v0.4.6 access token survives upgrade without implicit media-read escalation",flush=True)
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print(f"PASS actual published v0.4.0 to v{CURRENT_VERSION} and rollback with existing token and picker discovery",flush=True)
-                    print(f"PASS actual published v0.4.1 to v{CURRENT_VERSION} and rollback with existing token and diagnostic discovery",flush=True)
-                    print(f"PASS actual published v0.4.2 to v{CURRENT_VERSION} and rollback with existing token",flush=True)
-                    print(f"PASS actual published v0.4.3 to v{CURRENT_VERSION} and rollback with existing token in exact mode",flush=True)
-                    print(f"PASS actual published v0.4.4 to v{CURRENT_VERSION} and rollback",flush=True)
-                    print(f"PASS actual published v0.4.5 to v{CURRENT_VERSION} and rollback",flush=True)
-                    print(f"PASS actual published v0.4.6 to v{CURRENT_VERSION} and rollback",flush=True)
-                    print(f"PASS actual published v0.4.7 to v{CURRENT_VERSION} and rollback",flush=True)
-                    print(f"PASS actual published v0.4.8 to v{CURRENT_VERSION} and rollback",flush=True)
-                    print(f"PASS actual published v0.5.0 to v{CURRENT_VERSION} and rollback",flush=True)
-                    print(f"PASS actual published v0.5.1 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.5.2 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.5.3 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.5.4 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.5.5 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.5.6 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.6.0 to v{CURRENT_VERSION} and rollback with legacy defaults",flush=True)
-                    print(f"PASS actual published v0.6.1 to v{CURRENT_VERSION} and rollback with deletion disabled",flush=True)
-                    print(f"PASS actual published v0.6.2 to v{CURRENT_VERSION} and rollback with deletion disabled",flush=True)
-                    print(f"PASS actual published v0.6.3 to v{CURRENT_VERSION} and rollback with wildcard deletion disabled",flush=True)
-                    print(f"PASS actual published v0.6.4 to v{CURRENT_VERSION} and rollback with OAuth state preserved",flush=True)
-                    print(f"PASS actual published v0.7.0 to v{CURRENT_VERSION} and rollback with OAuth state preserved",flush=True)
-                    print(f"PASS actual published v0.7.1 to v{CURRENT_VERSION} and rollback with OAuth state preserved",flush=True)
-                    print(f"PASS actual published v0.7.2 to v{CURRENT_VERSION} and rollback with OAuth state preserved",flush=True)
-                    print(f"PASS actual published v0.7.3 to v{CURRENT_VERSION} and rollback with OAuth state preserved",flush=True)
+                    print("PASS actual published v0.4.0 to v0.8.1 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.8.1 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.8.1 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.8.1 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.4 to v0.8.1 and rollback",flush=True)
+                    print("PASS actual published v0.4.5 to v0.8.1 and rollback",flush=True)
+                    print("PASS actual published v0.4.6 to v0.8.1 and rollback",flush=True)
+                    print("PASS actual published v0.4.7 to v0.8.1 and rollback",flush=True)
+                    print("PASS actual published v0.4.8 to v0.8.1 and rollback",flush=True)
+                    print("PASS actual published v0.5.0 to v0.8.1 and rollback",flush=True)
+                    print("PASS actual published v0.5.1 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.2 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.3 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.4 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.5 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.6 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.6.0 to v0.8.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.6.1 to v0.8.1 and rollback with deletion disabled",flush=True)
+                    print("PASS actual published v0.6.2 to v0.8.1 and rollback with deletion disabled",flush=True)
+                    print("PASS actual published v0.6.3 to v0.8.1 and rollback with wildcard deletion disabled",flush=True)
+                    print("PASS actual published v0.6.4 to v0.8.1 and rollback with OAuth state preserved",flush=True)
+                    print("PASS actual published v0.7.0 to v0.8.1 and rollback with OAuth state preserved",flush=True)
+                    print("PASS actual published v0.7.1 to v0.8.1 and rollback with OAuth state preserved",flush=True)
+                    print("PASS actual published v0.7.2 to v0.8.1 and rollback with OAuth state preserved",flush=True)
+                    print("PASS actual published v0.7.3 to v0.8.1 and rollback with OAuth state preserved",flush=True)
 
-                    print(f"PASS actual published v0.8.0 to v{CURRENT_VERSION} and rollback with OAuth state preserved",flush=True)
+                    print("PASS actual published v0.8.0 to v0.8.1 and rollback with OAuth state preserved",flush=True)
+
+                    print(f"PASS actual published v0.8.1 to fixture v{migration_target} with PSR-7 3.6.0, exact rollback and repeated upgrade",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.

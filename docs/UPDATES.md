@@ -101,3 +101,7 @@ The native DokuWiki installer overlays files and does not remove obsolete files 
 ## Upgrade v0.8.0 → v0.8.1
 
 This compatible bridge retains PSR-7 2.13.6 and locks all 17 production packages. Back up code, configuration, data and private OAuth state. Use only the published v0.8.1 ZIP with verified SHA-256; if unavailable, do not install a candidate or source ZIP. Drain MCP traffic during the update, restart all PHP workers and verify version, OAuth state, reads, permissions and diagnostics. Rollback verifies the exact previous code tree. PSR-7 3.x is not included; its actual migration and rollback require separate validation. This bridge is not an independent security audit or v1.0.0.
+
+## Planned PSR-7 3.x transition
+
+Server plugin v0.8.1 is the required compatible bridge for the built-in updater. From an older release, explicitly select v0.8.1, verify the published ZIP and SHA-256, restart all PHP workers and validate operation first. Direct upgrades from older updaters to a PSR-7 3.x package are unsupported: the native overlay leaves obsolete files and exact verification must reject the update. PR #46 changes dependencies and tests migration from published v0.8.1, exact installed-tree checks and rollback. A higher version (0.8.2) is used only in an isolated migration fixture, not as a published release. Install PSR-7 3.x only after a separately approved and verified release; never deploy an unreleased CI candidate carrying VERSION 0.8.1. Production acceptance of PSR-7 3.x remains pending.

@@ -245,6 +245,47 @@ jobs:
               print("MCP_STABLE_080_ZIP="+str(p/name),file=out)
               print("MCP_STABLE_080_SHA256="+digest,file=out)
           PY
+      - name: Retrieve published v0.8.1 migration baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'v0.8.1^{commit}')" = "a2696aad050baaf037bf2aafbb4075fe3b7a3a6a"
+          gh api repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v0.8.1 > "$RUNNER_TEMP/mcpoauth-v081-release.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          d=json.loads((p/"mcpoauth-v081-release.json").read_text())
+          assert d["tag_name"]=="v0.8.1" and d["draft"] is False and d["prerelease"] is False
+          for name in ("mcpoauth-v0.8.1.zip","mcpoauth-v0.8.1.zip.sha256"):
+              entries=[a for a in d["assets"] if a["name"]==name]
+              assert len(entries)==1
+              a=entries[0]
+              assert a["state"]=="uploaded" and 0<a["size"]<=16777216
+              assert a["browser_download_url"]=="https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.1/"+name
+              assert re.fullmatch(r"sha256:[a-f0-9]{64}",a.get("digest") or "")
+              (p/(name+".api-digest")).write_text(a["digest"][7:]+"  "+name+"\n")
+          PY
+          cd "$RUNNER_TEMP"
+          for name in mcpoauth-v0.8.1.zip mcpoauth-v0.8.1.zip.sha256; do
+            curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+              "https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.1/$name" --output "$name"
+            sha256sum -c "$name.api-digest"
+          done
+          python3 - <<'PY'
+          import hashlib, os, re
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          name="mcpoauth-v0.8.1.zip"
+          digest=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          assert re.fullmatch(r"[a-f0-9]{64}  mcpoauth-v0\.8\.1\.zip\n?",(p/(name+".sha256")).read_text())
+          assert (p/(name+".sha256")).read_text().split()[0]==digest
+          print("PASS published v0.8.1 ZIP SHA-256 "+digest)
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              print("MCP_STABLE_081_ZIP="+str(p/name),file=out)
+              print("MCP_STABLE_081_SHA256="+digest,file=out)
+          PY
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit

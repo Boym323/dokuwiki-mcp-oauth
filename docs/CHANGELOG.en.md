@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Update PSR-7 to 3.6.0 with a verified lockfile. Require published v0.8.1 as the transition bridge; CI covers actual vendor changes, direct upgrade denial by the old updater and exact rollback. No new release version assigned yet.
+
 ## v0.8.1 – 2026-12-03
 
 - Update CI tools checkout v7, upload-artifact v7 and download-artifact v8; validate ZIP transfer and SHA-256 without publishing in PRs.
