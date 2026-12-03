@@ -124,7 +124,7 @@ final class Setup
     }
 
     /** Change an existing managed config without replacing keys or native token. */
-    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null,?bool $mediaAclAll=null): ?string {
+    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null,?bool $mediaAclAll=null,?int $streamMib=null,?int $streamTimeout=null): ?string {
         self::checkEnvironment();
         $cfg=config();
         $dir=$cfg['state_dir'];
@@ -195,6 +195,12 @@ final class Setup
                     $cfg['media_file_public_https']=false;
                     $cfg['media_write_epoch']=bin2hex(random_bytes(32));
                 }
+                $mib=$streamMib??($cfg['media_stream_mib']??0);
+                $timeout=$streamTimeout??($cfg['media_stream_timeout']??StreamMedia::DEFAULT_TIMEOUT);
+                if(!StreamMedia::validSettings($mib,$timeout)) throw new RuntimeException('Invalid streaming media settings.');
+                if($mib!==($cfg['media_stream_mib']??0)||$timeout!==($cfg['media_stream_timeout']??StreamMedia::DEFAULT_TIMEOUT))
+                    $cfg['media_write_epoch']=bin2hex(random_bytes(32));
+                $cfg['media_stream_mib']=$mib;$cfg['media_stream_timeout']=$timeout;
                 if(!MediaMutation::destinationsConfigured($cfg)) $cfg['media_file_hosts']=[];
                 if(FileImport::enabled($cfg)&&!MediaGuard::available()) throw new RuntimeException('Media request guard is not prepared.');
             } else throw new RuntimeException('Unknown setup action.');

@@ -284,3 +284,8 @@ $lang['nav_tokens'] = 'OAuth tokeny';
 $lang['nav_diagnostics'] = 'Diagnostika';
 $lang['mime_diag_acl_caveat'] = 'Zobrazené POSIX bity jsou pohledem PHP. Na Synology DSM se mohou lišit od hodnot root; nejsou důkazem efektivních ACL. Automatický zápis zůstává blokovaný při skupinovém zápisu nebo zápisu pro ostatní. Ruční náhled nic nemění.';
 $lang['mime_manual_hash_help'] = 'Před ručním zásahem porovnejte SHA-256 obou aktuálních souborů s náhledem (sha256sum); při rozdílu vytvořte nový náhled. Hodnoty nejsou potvrzením bezpečné ACL.';
+
+$lang['limit_stream'] = 'Diskový import (vybrané binární typy)';
+$lang['stream_timeout'] = 'Časový limit každé fáze přenosu (s)';
+$lang['stream_help'] = 'Výchozí vypnuto. Povolení zvýší limit pro binární STL, PDF, ZIP, archivy, databáze, PCAP a RouterOS backup; velké texty, obrázky, Office a ASCII STL zůstávají na původním limitu. Jeden import současně, minimálně 64 MiB disková rezerva, nativní uložení pod ACL. Vyšší limit není zárukou podpory klienta, PHP-FPM či reverse proxy. Před nasazením otestujte hostitele; při snížení limitu mohou velké již uložené přílohy vyžadovat nativní správu.';
+$lang['error_stream_settings'] = 'Neplatné nastavení diskového přenosu.';

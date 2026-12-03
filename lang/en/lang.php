@@ -284,3 +284,8 @@ $lang['nav_tokens'] = 'OAuth tokens';
 $lang['nav_diagnostics'] = 'Diagnostics';
 $lang['mime_diag_acl_caveat'] = 'Reported POSIX bits are PHP\'s view. On Synology DSM they can differ from root and do not establish effective ACLs. Automatic writing stays blocked for group or world write bits. Manual preview changes nothing.';
 $lang['mime_manual_hash_help'] = 'Before manual editing compare both current file SHA-256 hashes with this preview (sha256sum); regenerate if they differ. These hashes do not establish safe ACLs.';
+
+$lang['limit_stream'] = 'Disk import (selected binary formats)';
+$lang['stream_timeout'] = 'Timeout for each transfer phase (s)';
+$lang['stream_help'] = 'Off by default. Opt-in raises limits for binary STL, PDF, ZIP, archives, databases, PCAP and RouterOS backup; large text, images, Office and ASCII STL retain legacy limits. One import at a time, minimum 64 MiB disk reserve, native ACL-checked save. Higher limits do not guarantee client, PHP-FPM or reverse proxy support. Test the host first; lowering the limit may require native management of existing large attachments.';
+$lang['error_stream_settings'] = 'Invalid disk streaming settings.';

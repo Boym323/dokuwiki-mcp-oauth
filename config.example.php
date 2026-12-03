@@ -20,5 +20,8 @@ return [
     'media_write_epoch' => '',
     // Default exact host allowlist; empty disables imports unless public HTTPS is explicitly enabled.
     'media_file_hosts' => [],
+    // Opt-in disk streaming for reviewed binary formats, 0 retains old limits.
+    'media_stream_mib' => 0,
+    'media_stream_timeout' => 120,
     'media_file_public_https' => false,
 ];
