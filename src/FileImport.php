@@ -44,7 +44,37 @@ final class FileImport {
         return true;
     }
     public static function fetch(array $c,\stdClass $file,string $media): string {
-        $limit=MediaMutation::transferLimit($media);
+        $bytes='';
+        self::download($c,$file,MediaMutation::transferLimit($media),25,
+            static function(string $chunk) use (&$bytes): int {$bytes.=$chunk;return strlen($chunk);});
+        return $bytes;
+    }
+    /** The caller holds the stream lane lock; stage is private and fixed by nonce. */
+    public static function fetchStream(array $c,\stdClass $file,string $media,string $nonce): array {
+        $limit=StreamMedia::limit($c,$media);
+        if($limit===0) throw new MediaMutationException('stream_disabled');
+        StreamMedia::disk($c['state_dir'],$limit);
+        $path=StreamMedia::path($c,$nonce);
+        $f=StreamMedia::create($path);
+        $hash=hash_init('sha256');$count=0;
+        try {
+            self::download($c,$file,$limit,StreamMedia::timeout($c),
+                static function(string $chunk) use ($f,$hash,&$count): int {
+                    $n=fwrite($f,$chunk);
+                    if($n!==strlen($chunk)) return 0;
+                    hash_update($hash,$chunk);$count+=$n;return $n;
+                });
+            if(!fflush($f)) throw new MediaMutationException('stream_storage_unsafe');
+            fclose($f);$f=null;
+            $digest=hash_final($hash);
+            StreamMedia::verify($path,$count,$digest,$limit);
+            return ['size'=>$count,'sha256'=>$digest];
+        } catch(\Throwable $e) {
+            if(is_resource($f)) fclose($f);
+            @unlink($path);throw $e;
+        }
+    }
+    private static function download(array $c,\stdClass $file,int $limit,int $timeout,callable $sink): void {
         $url=$file->download_url;
         $host=self::host($url,$c['media_file_hosts']??[],($c['media_file_public_https']??false)===true);
         $ips=@gethostbynamel($host);
@@ -52,7 +82,7 @@ final class FileImport {
         foreach($ips as $ip) if(!self::publicIPv4($ip)) throw new MediaMutationException('file_dns_denied');
         // Pin an inspected IPv4 address, retaining TLS verification of the original hostname.
         // No redirects, proxies, credentials, cookies, or response decompression.
-        $bytes='';$overflow=false;
+        $count=0;$overflow=false;
         $curl=curl_init($url);
         if(!$curl) throw new MediaMutationException('file_fetch_failed');
         try {
@@ -61,20 +91,21 @@ final class FileImport {
                 CURLOPT_MAXREDIRS=>0,CURLOPT_PROXY=>'',CURLOPT_NOPROXY=>'*',
                 CURLOPT_RESOLVE=>[$host.':443:'.$ips[0]],CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,
                 CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,
-                CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,CURLOPT_NOSIGNAL=>true,
+                CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>$timeout,CURLOPT_NOSIGNAL=>true,
                 CURLOPT_HTTPHEADER=>['Accept-Encoding: identity'],
                 CURLOPT_HEADER=>false,CURLOPT_RETURNTRANSFER=>false,
-                CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$bytes,&$overflow,$limit): int {
-                    if(strlen($bytes)+strlen($chunk)>$limit) {$overflow=true;return 0;}
-                    $bytes.=$chunk;return strlen($chunk);
+                CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$count,&$overflow,$limit,$sink): int {
+                    $n=strlen($chunk);
+                    if($n>$limit-$count) {$overflow=true;return 0;}
+                    if($sink($chunk)!==$n) return 0;
+                    $count+=$n;return $n;
                 },
             ]);
             if(!$configured) throw new MediaMutationException('file_fetch_failed');
             $ok=curl_exec($curl);
             if($overflow) throw new MediaMutationException('file_too_large');
             if($ok!==true||curl_getinfo($curl,CURLINFO_RESPONSE_CODE)!==200||
-                curl_getinfo($curl,CURLINFO_PRIMARY_IP)!==$ips[0]||$bytes==='') throw new MediaMutationException('file_fetch_failed');
-            return $bytes;
+                curl_getinfo($curl,CURLINFO_PRIMARY_IP)!==$ips[0]||$count===0) throw new MediaMutationException('file_fetch_failed');
         } finally {curl_close($curl);}
     }
 }

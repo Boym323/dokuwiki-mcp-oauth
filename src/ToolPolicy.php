@@ -98,8 +98,9 @@ final class ToolPolicy
      * concurrent writes, filter tools/list and dispatch only this checked request.
      * This class does not authenticate tokens or execute wiki operations.
      */
-    public static function assertAllowed(mixed $request, array $scopes,bool $privateIntent=false): void
+    public static function assertAllowed(mixed $request, array $scopes,bool $privateIntent=false,bool $stagedIntent=false): void
     {
+        if($stagedIntent&&!$privateIntent) throw new DomainException('Private stage denied');
         if (!$request instanceof stdClass || ($request->jsonrpc ?? null) !== '2.0'
             || !is_string($request->method ?? null) || self::allowedTools($scopes) === []) {
             throw new DomainException('MCP request denied');
@@ -205,7 +206,8 @@ final class ToolPolicy
             }
             if(in_array($name,['core_uploadMedia','core_replaceMedia'],true)) {
                 $b=$arguments->base64??null;
-                if(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?16777216:87384)||!$hash($arguments->sha256??null))
+                if(!$hash($arguments->sha256??null)||
+                    ($stagedIntent?property_exists($arguments,'base64'):(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?16777216:87384))))
                     throw new DomainException('Invalid media bytes or SHA-256');
             }
             if(!in_array($name,['core_uploadMedia','core_uploadMediaFile','core_pickerUploadMediaFile'],true)) {
