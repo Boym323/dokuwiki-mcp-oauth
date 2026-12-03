@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.6.3 – 2026-12-03
+
 - Zkrácení výhradního mediálního zámku: při streamovaném uploadu/náhradě 3MF se náročná ZIP/XML validace provádí v privátní fázi proxy; nativní jednorázový intent nese důkaz vázaný na velikost/SHA-256 a MIME, po převzetí stage se znovu ověří hash, současná MIME politika, identita, ACL, revize a bezpečný zápis. Restore a ostatní operace zachovávají dosavadní validaci. Sdílený zámek čeká nejvýše přibližně 750 ms, výhradní konverze 1500 ms; bezpečná obnova sdíleného zámku při neúspěšné konverzi. Opakování pouze získání zámku, nikoli nejednoznačného zápisu. Srozumitelné HTTP 503 pro HTML GET/HEAD, JSON API zachováno, Retry-After 5. Diagnostika limitů a doby zamčení/validace v logu bez obsahu nebo URL.
 
 ## v0.6.2 – 2026-12-03
