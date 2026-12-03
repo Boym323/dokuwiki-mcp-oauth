@@ -216,7 +216,9 @@ jobs:
           php tests/tool_policy.php
           php tests/api_contract.php
           php tests/monitoring.php
-          php tests/monitoring_load.php
+          php tests/monitoring_load.php 1
+          php tests/monitoring_load.php 4
+          php tests/monitoring_load.php 8
           php tests/file_import.php
           php -d memory_limit=32M tests/stream_media.php
           python3 tests/three_mf_fixture.py "$RUNNER_TEMP/mcpoauth-3mf"

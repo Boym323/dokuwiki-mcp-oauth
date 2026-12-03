@@ -6,6 +6,8 @@ namespace DokuWikiMcpOAuth;
 final class Monitoring {
     public const MAX_DAY_BYTES=2097152;
     public const DEFAULT_DAYS=30;
+    public const WRITE_LOCK_WAIT_US=5000;
+    private const LOCK_RETRY_US=250;
     private static ?array $context=null;
     public static function retention(array $c): int {
         $n=$c['monitor_retention_days']??self::DEFAULT_DAYS;
@@ -112,11 +114,21 @@ final class Monitoring {
         return $d;
     }
     private static function path(string $dir,string $day): string {return $dir.'/monitor-'.$day.'.txt';}
-    private static function locked(string $dir) {
+    /** Retry only a contended telemetry lock; never use a blocking flock. */
+    private static function locked(string $dir,int $waitUs=0) {
         $f=self::open($dir.'/monitor.lock',true);
         if(!$f) return false;
-        if(!@flock($f,LOCK_EX|LOCK_NB)) {fclose($f);return false;}
-        return $f;
+        $deadline=hrtime(true)+$waitUs*1000;
+        do {
+            $wouldBlock=0;
+            if(@flock($f,LOCK_EX|LOCK_NB,$wouldBlock)) return $f;
+            if(!$wouldBlock||$waitUs===0) break;
+            $remainingUs=intdiv(max(0,$deadline-hrtime(true)),1000);
+            if($remainingUs===0) break;
+            usleep(min(self::LOCK_RETRY_US,$remainingUs));
+        } while(hrtime(true)<$deadline);
+        fclose($f);
+        return false;
     }
     /** CSRF and admin session are enforced by the caller. No OAuth rebind. */
     public static function setRetention(array $c,int $days): void {
@@ -160,7 +172,7 @@ final class Monitoring {
             $now=time();
             if(abs($now-$r['ts'])>60) return false;
             $dir=self::dir($c);
-            $lock=self::locked($dir);
+            $lock=self::locked($dir,self::WRITE_LOCK_WAIT_US);
             if(!$lock) return false;
             try {
                 $days=self::retention($c);

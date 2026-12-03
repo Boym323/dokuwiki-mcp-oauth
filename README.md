@@ -22,6 +22,8 @@ SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konf
 
 ## Dokumentace
 
+[Kompletní rozcestník](docs/README.md) · [Přispívání](CONTRIBUTING.md) · [Podpora](SUPPORT.md) · [Bezpečnost](SECURITY.md) · [Pravidla spolupráce](CODE_OF_CONDUCT.md)
+
 Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině podle jazyka wiki; ostatní jazyky používají angličtinu. [Podklady pro registraci v katalogu](docs/CATALOG.cs.md) jsou připravené, registrace zatím neproběhla.
 
 | Návod | Obsah |

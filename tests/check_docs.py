@@ -19,4 +19,10 @@ for pair in pairs:
             if "://" in link or link.startswith("#"): continue
             path=link.split("#",1)[0]
             if path: assert (p.parent/path).is_file(), f"Broken relative link: {name}: {link}"
-print("PASS bilingual current documentation versions and relative links")
+for name in ("docs/README.md","docs/GITHUB_CONFIGURATION.md","CONTRIBUTING.md","CODE_OF_CONDUCT.md","SUPPORT.md","SECURITY.md","docs/RELEASE_READINESS.cs.md","docs/RELEASE_READINESS.en.md","docs/MONITORING.cs.md","docs/MONITORING.en.md"):
+    p=root/name
+    for link in re.findall(r"\[[^\]\n]*\]\(([^)\s]+)\)",p.read_text()):
+        if "://" in link or link.startswith("#"): continue
+        path=link.split("#",1)[0]
+        if path: assert (p.parent/path).is_file(), f"Broken relative link: {name}: {link}"
+print("PASS bilingual current documentation versions, community docs and relative links")

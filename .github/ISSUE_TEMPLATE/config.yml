@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation / Dokumentace
+    url: https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/docs/README.md
+    about: Installation, configuration, troubleshooting and support
+  - name: Security reporting / Hlášení zranitelností
+    url: https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md
+    about: Do not disclose vulnerabilities or secrets in public issues

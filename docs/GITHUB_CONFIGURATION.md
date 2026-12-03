@@ -1,0 +1,31 @@
+# GitHub repository configuration / Nastavení GitHubu
+
+Public repository: Boym323/dokuwiki-mcp-oauth. Suggested values below are **not claims of applied account-level settings**. The repository files provide community documentation and templates once merged; Settings/General, Security, rulesets and About require the maintainer's GitHub UI or an authorized repository-administration API.
+
+## About
+
+- Description: OAuth-protected MCP companion for DokuWiki with native ACL, controlled attachment operations and diagnostics.
+- Website: https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/docs/README.md (public documentation only).
+- Topics: dokuwiki, dokuwiki-plugin, mcp, model-context-protocol, oauth2, pkce, chatgpt, php, acl, web-security.
+- Show releases; avoid linking private deployments or administrative pages.
+
+## Settings and security checklist
+
+| Area | Recommended action |
+|---|---|
+| General | Keep main default; enable Issues; squash merge; preserve history; delete merged branches only after confirming retained evidence. |
+| Community | Use CONTRIBUTING, SECURITY, SUPPORT, CODE_OF_CONDUCT and issue/PR templates. CODEOWNERS routes requests to maintainer; it is not an approval requirement. |
+| Wiki / Discussions | Prefer versioned docs as source of truth. Enable Discussions only if the maintainer intends to moderate them; avoid a duplicate Wiki. |
+| Security | Enable private vulnerability reporting, dependency graph, Dependabot alerts/security updates and available secret scanning/push protection. Check eligibility and actual status. |
+| Dependency updates | Weekly Composer and Actions PRs via dependabot.yml; review before merge. Never automatically update pinned migration baselines. |
+| Rulesets | Protect main against deletion and force pushes; require PR and current CI checks, do not require impossible self-approval in single-maintainer repository. Evaluate emergency procedure and independent review before enforcing. |
+| Actions | Read-only token by default, release job writes only; do not expose secrets to fork PRs. Review third-party action versions and pin trusted SHAs separately. |
+| Releases | Stable ZIP with dependencies and SHA-256, immutable existing assets. No stable 1.0.0 until acceptance gates close. |
+| Licence | Owner decision pending: confirm copyright, upstream/dependency obligations and intended licence before adding LICENSE. Do not imply open-source rights merely because repo is public. |
+| Funding | Not configured: no verified funding destination or sponsor consent. |
+| Social preview | Use public plugin logo or anonymized screenshot; no production data. |
+| Pages | Optional; repository documentation already provides public guides. No duplicate publishing without decision. |
+
+## Ověření
+
+Správce po aplikaci nastavení zaznamená skutečný stav a datum. Nepovažovat návrh za provedenou změnu. Přehled v [Settings](https://github.com/Boym323/dokuwiki-mcp-oauth/settings), [Security](https://github.com/Boym323/dokuwiki-mcp-oauth/security), [Actions](https://github.com/Boym323/dokuwiki-mcp-oauth/actions). Licence, financování, veřejné kontakty a způsob moderace vyžadují rozhodnutí vlastníka.

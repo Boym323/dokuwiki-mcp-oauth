@@ -24,7 +24,14 @@ try {
     check(Monitoring::outcome(['result'=>['isError'=>true,'content'=>[['text'=>'media_guard_busy — retry']]]],200)==='guard_busy','tool guard error');
     check(Monitoring::outcome(['error'=>['code'=>-32602]],200)==='rpc_error','JSON RPC error');
     $f=fopen($dir.'/monitor.lock','r+b');flock($f,LOCK_EX);
-    check(!Monitoring::record($c,$r),'nonblocking contention');fclose($f);
+    try {
+        $start=hrtime(true);
+        check(!Monitoring::record($c,$r),'bounded retry under persistent lock contention');
+        $elapsed=(hrtime(true)-$start)/1000000;
+        check(Monitoring::WRITE_LOCK_WAIT_US===5000&&$elapsed>=3&&$elapsed<500,'retry wait budget with scheduling tolerance');
+        try {Monitoring::summary($c);throw new RuntimeException('summary lock unexpectedly acquired');}
+        catch(RuntimeException $e) {check($e->getMessage()==='Monitoring busy','summary remains nonblocking');}
+    } finally {fclose($f);}
     check(!Monitoring::record(['state_dir'=>$dir,'monitor_retention_days'=>0],$r),'disabled');
     Monitoring::begin($c,hrtime(true));
     Monitoring::input(10,(object)['method'=>'tools/call','params'=>(object)['name'=>'core_getPage']],['core_getPage']);
