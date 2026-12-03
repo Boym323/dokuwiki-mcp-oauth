@@ -67,13 +67,13 @@ def main():
             ["git", "diff", "--name-only", base + "...HEAD"], cwd=ROOT, text=True
         ).splitlines())
         functional = any(
-            p.startswith(("src/", "lang/")) or p in {
-                "VERSION", "admin.php", "mcp.php", "oauth.php", "storage-check.php",
+            p.startswith(("src/", "lang/", ".github/workflows/", "tests/")) or p in {
+                "VERSION", "admin.php", "mcp.php", "oauth.php", "storage-check.php", "action.php", "remote.php",
                 "composer.json", "composer.lock", "plugin.info.txt", "config.example.php"
             } for p in changed
         )
         if functional and not set(FILES).issubset(changed):
-            fail("functional PRs must update both changelog files")
+            fail("functional, test or CI PRs must update both changelog files")
     print("PASS bilingual changelog: " + ", ".join(list(cs)[1:]))
     if len(sys.argv) > 1:
         if len(sys.argv) != 2:

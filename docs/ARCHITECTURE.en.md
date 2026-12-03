@@ -1,0 +1,24 @@
+# Architecture
+
+[Čeština](ARCHITECTURE.cs.md) | **English** · [Index](README.md)
+
+ChatGPT uses HTTPS OAuth PKCE via oauth.php, then bearer-authenticated JSON-RPC via mcp.php. The proxy validates the token and scopes, calls the fixed native HTTPS MCP upstream, and retains DokuWiki identity and ACL. OAuth keys, SQLite, staging and metadata-only telemetry are private. The DokuWiki administrator configures the companion through admin.php. A single MCP call can occupy multiple PHP workers; capacity must cover nested calls.
+
+| Component | Role |
+|---|---|
+| oauth.php, src/OAuth.php | Authorization, short-lived tokens and refresh rotation |
+| mcp.php, src/ToolPolicy.php, src/Upstream.php | Authentication gate, allowlist, validation, fixed upstream |
+| action.php, remote.php, MediaGuard, MediaMutation | Native identity, guard, limited private operations, ACL/preconditions |
+| FileImport, StreamMedia, MediaFormats | Source, size, format, private disk staging and SHA-256 |
+| admin.php, Storage, Updater | Wizard, private configuration, diagnostics and verified updates |
+| Monitoring | Best-effort metadata/lock audit |
+
+## Durable decisions
+
+- Default read-only; broader grants are explicit opt-in and retain native ACL.
+- Portable @data/mcpoauth requires protection of every data path; an external private directory is an alternative.
+- Page writes use revision/hash; media operations use SHA-256 and operation-specific preconditions. Re-read state after ambiguous mutations.
+- Disk import is opt-in and single-lane; media guard coordinates reviewed native paths. Do not automatically allow unknown versions or syntax.
+- Updates must not alter ACL/OAuth state without explicit reason. Code rollback does not restore data.
+
+See [API](API.en.md), [threat model](THREAT_MODEL.en.md), [media](MEDIA.md), [migration](MIGRATION.md), [monitoring](MONITORING.en.md). Significant decisions belong in PRs with context, alternatives, decision, consequences and evidence. The [Czech version](ARCHITECTURE.cs.md) includes the flow diagram.

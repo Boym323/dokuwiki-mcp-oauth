@@ -2,22 +2,24 @@
 
 [Čeština](RELEASE_READINESS.cs.md) | **English**
 
-[Home](../README.en.md) · [Security](../SECURITY.md) · [Catalogue](CATALOG.md)
+[Home](../README.en.md) · [Security](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Catalogue](CATALOG.md)
 
-## Baseline (2026-12-03)
+## Historical v0.8.0 baseline (2026-12-03)
 
-Production v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) succeeded. Mort 2026-07-14c/PHP 8.4 CI and basic Synology DSM acceptance. Initial administration monitoring showed 11 requests, zero errors and three successful exclusive locks; this is not a load test. Existing isolated tests include near-128 MiB STL under 32 MiB PHP memory, OAuth rotation, migration, rollback, Chromium and security regressions. None replaces an actual client transfer or independent assessment. The stabilization branch retains VERSION 0.8.0 and is not an installation release.
+Production v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) succeeded. Mort 2026-07-14c/PHP 8.4 CI and basic Synology DSM acceptance. Initial administration monitoring showed 11 requests, zero errors and three successful exclusive locks; this is not a load test. Existing isolated tests include near-128 MiB STL under 32 MiB PHP memory, OAuth rotation, migration, rollback, Chromium and security regressions. None replaces an actual client transfer or independent assessment. The stabilization branch at that time retained VERSION 0.8.0.
 
 ## Updated baseline after v0.8.2 (2026-12-03)
 
 Published v0.8.2: commit [df01a554](https://github.com/Boym323/dokuwiki-mcp-oauth/commit/df01a5547f3c13d71cc32ce445aae632698293fa), [publication CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494) and [PHP matrix](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430546) PASS. PSR-7 3.6.0 in the 17-package lockfile. Isolated CI verified actual upgrade from v0.8.1, removal of five vendor files, rejection of direct upgrade from v0.8.0, rollback and repeated upgrade (87 migration operations). Live basic v0.8.2 acceptance confirmed version, existing OAuth, five scopes, guard, 53 native and 17 streamed formats and an archived attachment digest. Installed hashes and PHP restart have not been independently verified.
 
-### Expanded acceptance phase (candidate, CI results pending)
+### Expanded acceptance PR #51 – PASS
 
 - Pin upstream MCP commit c44faefa170c63435ccd19c3a25e84e2e2a24c53 from successful v0.8.2 CI. Log the actual Mort c release archive SHA-256 for subsequent pinning; this is not independent digest verification.
 - Full E2E on PHP 8.4 and 8.5 (PHP CLI server, local TLS proxy and real Chromium). Only PHP 8.4 builds the release artifact; both matrix jobs must succeed before round-trip and possible publication. CI verifies published v0.8.2 ZIP and checksum against the tag and GitHub asset digests.
 - Mixed read-only profile: 1/4/8 concurrent MCP clients, 24 page reads each (4 intentional ACL denials), concurrent 12 authenticated HTML reads, monitoring off and on. 624 MCP and 72 HTML requests per PHP version. Independent client sessions, synthetic pages only; initial 20 CLI workers accommodate nested upstream calls. No unexpected errors, no restricted content leakage, unchanged page and ACL hashes; at most 1% audit loss for this enabled fixture profile and no new audited reads when disabled. Report p50/p95/p99/max in ms for each request group, not a production SLA. Intentional ACL denials are not unexpected errors.
 - This profile does not validate production load, real ChatGPT fileParams at 128 MiB, concurrent writes, full disk or actual PHP-FPM on another host. Earlier CI exercised near-128 MiB STL over a local TLS provider, not an actual client transfer. The exact final candidate, independent audit, additional hosting, host restore and actual-client acceptance remain open. Licence and catalogue are owner decisions. VERSION stays 0.8.2.
+
+Results: [PR E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47194027563), [main E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47195765568) and [main PHP matrix](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47195765791) PASS. PR matrix: 1248 MCP and 144 HTML requests, 208 intentional ACL denials, no unexpected errors, unchanged page/ACL hashes, monitoring on 624/624 records, off zero new audited reads. PHP 8.5 with 8 clients and monitoring enabled: PR p95 392.432 ms, p99 1417.676 ms; push p95 71.749 ms. Cause of outliers unproven. Integrity/loss criteria met, no approved latency SLA. Published v0.8.2 ZIP SHA-256 verified: `39d0a2a1158251f12ecacec57be2738c79a98d2e680643eb1ab7077225c55d54`. PR #51 merged at `b77bee1c0a425bd22c7c7aa8c7adf9734a52fc76`, not a new release.
 
 ## Release gates
 
@@ -26,20 +28,20 @@ Each gate needs exact commit/CI, sanitized evidence, environment, date and resul
 | Gate | Current phase | Acceptance |
 |---|---|---|
 | G1 independent security audit | Open | Independent reviewer, exact candidate, report, critical/high findings resolved and retested, accepted residual risks |
-| G2 load and resilience | Expanded tests prepared, CI pending when created | Concurrent accepted audit record integrity, no wiki/ACL damage; actual 128 MiB transfer, HTML/MCP overlap, interruption, cleanup, timeout; p50/p95/p99, RAM, disk, errors and lock conflicts |
-| G3 compatibility | Mort c/PHP 8.4 historical baseline; PHP 8.5 unit matrix added | Evidence on exact versions, distinguish unit/E2E, keep media fail-closed on unreviewed DokuWiki |
+| G2 load and resilience | Isolated mixed HTTPS profile PASS; real-host load and outliers open | Concurrent accepted audit record integrity, no wiki/ACL damage; actual 128 MiB transfer, HTML/MCP overlap, interruption, cleanup, timeout; p50/p95/p99, RAM, disk, errors and lock conflicts |
+| G3 compatibility | Mort c, PHP 8.4/8.5 full CLI E2E PASS in #51 | Evidence on exact versions, distinguish unit/E2E, keep media fail-closed on unreviewed DokuWiki |
 | G4 additional hosting | Open | Isolated deployment under actual PHP-FPM on another host (proposed Debian/LXC + Nginx, then Apache), TLS, all aliases, ACL, locks, transfer and restart |
-| G5 backup/restore/migration | Offline backup/restore test prepared | conf/data hashes and modes, SQLite integrity, read/refresh/revision write after restore, old token revoked on rotation; actual hosting separately |
-| G6 MCP contract | Tool/scope contract test added | All 32 grant combinations, discovery/schema, private tools, errors, resource URI, actual ChatGPT fileParams/export, negative ACL, upgrade/rollback |
+| G5 backup/restore/migration | Offline backup/restore PASS in CI; actual host open | conf/data hashes and modes, SQLite integrity, read/refresh/revision write after restore, old token revoked on rotation; actual hosting separately |
+| G6 MCP contract | All 32 scope combinations PASS; actual client open | All 32 grant combinations, discovery/schema, private tools, errors, resource URI, actual ChatGPT fileParams/export, negative ACL, upgrade/rollback |
 | G7 public catalogue | Draft metadata exists; open | Owner-approved licence and distribution rights, safe contact, available ID, current template, sanitized screenshot, verified ZIP SHA-256 and plugin.info date; submission after approval |
 
 ## Compatibility matrix (scope, not new support claims)
 
 | Environment | Evidence level |
 |---|---|
-| Ubuntu CI, PHP 8.4, Mort 2026-07-14c + pinned upstream | Historical v0.8.0 E2E PASS; exact candidate CI required |
-| Ubuntu CI, PHP 8.5 | Proposed unit/library matrix; E2E unverified |
-| Synology DSM / PHP 8.4 / Web Station | Basic v0.8.0 production acceptance; load, actual client transfers, retention and restore open |
+| Ubuntu CI, PHP 8.4, Mort 2026-07-14c + pinned upstream | E2E PASS after PR #51; exact candidate CI required |
+| Ubuntu CI, PHP 8.5 | Unit/library and full CLI E2E PASS after PR #51 |
+| Synology DSM / PHP 8.4 / Web Station | Basic published v0.8.2 production acceptance; load, actual client transfers, retention and restore open |
 | Debian/LXC, Nginx + PHP-FPM | Proposed additional host, unverified |
 | Apache + PHP-FPM | Proposed test, unverified |
 | Other DokuWiki releases | Unverified; retain exact-version media guard |

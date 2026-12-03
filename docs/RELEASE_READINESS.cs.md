@@ -2,22 +2,24 @@
 
 **Čeština** | [English](RELEASE_READINESS.en.md)
 
-[Úvod](../README.md) · [Bezpečnost](../SECURITY.md) · [Katalog](CATALOG.cs.md)
+[Úvod](../README.md) · [Bezpečnost](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Katalog](CATALOG.cs.md)
 
-## Výchozí stav (3. 12. 2026)
+## Historická baseline v0.8.0 (3. 12. 2026)
 
-Produkční baseline v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) success. Mort 2026-07-14c/PHP 8.4 v CI a základní akceptace na Synology DSM. První monitoring v administraci: 11 požadavků, 0 chyb, 3 úspěšné výhradní zámky; pouze malý vzorek, nikoli zátěžový test. Předchozí izolované testy obsahují 128 MiB STL s omezením PHP paměti 32 MiB, OAuth rotaci, migraci, rollback, Chromium a bezpečnostní regrese. Nezaměňovat tento test s reálným přenosem přes klienta ani s nezávislou revizí. Větev stabilizace ponechává VERSION 0.8.0; není instalačním vydáním.
+Produkční baseline v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) success. Mort 2026-07-14c/PHP 8.4 v CI a základní akceptace na Synology DSM. První monitoring v administraci: 11 požadavků, 0 chyb, 3 úspěšné výhradní zámky; pouze malý vzorek, nikoli zátěžový test. Předchozí izolované testy obsahují 128 MiB STL s omezením PHP paměti 32 MiB, OAuth rotaci, migraci, rollback, Chromium a bezpečnostní regrese. Nezaměňovat tento test s reálným přenosem přes klienta ani s nezávislou revizí. Tehdejší stabilizační větev ponechávala VERSION 0.8.0.
 
 ## Aktualizovaný stav po v0.8.2 (3. 12. 2026)
 
 Publikované v0.8.2: commit [df01a554](https://github.com/Boym323/dokuwiki-mcp-oauth/commit/df01a5547f3c13d71cc32ce445aae632698293fa), [publikační CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494) a [PHP matice](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430546) PASS. PSR-7 3.6.0 v lockfile, 17 produkčních balíčků. Izolované CI prokázalo skutečný upgrade z v0.8.1, odstranění pěti vendor souborů, odmítnutí přímého upgradu z v0.8.0, rollback a opakovaný upgrade (87 migračních operací). Živá základní akceptace v0.8.2 potvrdila verzi, existující OAuth, pět scopes, guard, 53 nativních a 17 streamovaných formátů a digest historické přílohy; skutečné instalované hashe a restart PHP nezávisle neověřeny.
 
-### Etapa rozšířené akceptace (kandidát, výsledky CI zatím otevřeny)
+### Rozšířená akceptace PR #51 – PASS
 
 - Připnutý upstream MCP commit c44faefa170c63435ccd19c3a25e84e2e2a24c53 z úspěšného CI v0.8.2. DokuWiki Mort c je vydaný archiv; CI eviduje jeho skutečný SHA-256 pro následné připnutí, neprohlašuje jej za nezávisle ověřený.
 - Úplné E2E na PHP 8.4 i 8.5 (PHP CLI server, lokální HTTPS proxy a skutečný Chromium). Pouze větev PHP 8.4 sestaví release artefakt, oba běhy musí uspět před round-trip a případnou publikací. CI ověří zveřejněné ZIP a checksum v0.8.2 proti tagu a digestům GitHubu.
 - Smíšený read-only profil: 1/4/8 paralelních MCP klientů, každý 24 čtení stránek (4 záměrné ACL blokace), současně 12 autentizovaných HTML čtení, vždy monitoring vypnutý a zapnutý. Celkem 624 MCP a 72 HTML požadavků na každou PHP verzi. Samostatné klientské relace, pouze syntetické stránky; počáteční pool 20 CLI workerů kvůli vnořeným upstream voláním. Žádné neočekávané chyby, žádný únik zakázaného obsahu, nezměněné hashe stránek a ACL; při zapnutém monitoringu nejvýše 1 % ztrát pro tento profil, při vypnutém 0 nových auditních čtení. p50/p95/p99/max v ms reportujeme pro obě skupiny, bez tvrzení o produkčním SLA. Záměrné ACL blokace nejsou neočekávané chyby.
 - Tento profil neověřuje produkční zátěž, 128 MiB přes skutečný ChatGPT fileParams, souběžné zápisy, plný disk ani PHP-FPM na dalším hostingu. Starší CI již prokázalo téměř 128 MiB STL přes lokální TLS provider, nikoli klientský přenos. Před finálním vydáním zbývá přesný kandidát, nezávislý audit, další hosting, obnova na hostu a akceptace reálného klienta. Licence a katalog zůstávají k rozhodnutí vlastníka. VERSION zůstává 0.8.2.
+
+Výsledek: [PR E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47194027563) a [main E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47195765568) PASS, [main PHP matice](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47195765791) PASS. PR matice 1248 MCP a 144 HTML požadavků, 208 záměrných ACL blokací, žádné neočekávané chyby, nezměněné hashe stránek/ACL, monitoring zapnutý 624/624 záznamů, vypnutý 0 nových auditních čtení. U 8 klientů PHP 8.5 zap. p95 392,432 ms a p99 1417,676 ms v PR, push p95 71,749 ms; příčina výkyvů není doložena. Cíle integrity a ztrátovosti splněny, latence nemá schválený SLA. Ověřen zveřejněný ZIP v0.8.2 SHA-256 `39d0a2a1158251f12ecacec57be2738c79a98d2e680643eb1ab7077225c55d54`. PR #51 sloučen do main `b77bee1c0a425bd22c7c7aa8c7adf9734a52fc76`; nejde o nové vydání.
 
 ## Brány pro vydání
 
@@ -26,20 +28,20 @@ Každá brána potřebuje konkrétní důkaz (commit/CI, sanitizovaný protokol,
 | Brána | Stav této etapy | Akceptační kritérium |
 |---|---|---|
 | G1 nezávislý bezpečnostní audit | Otevřeno | Nezávislý auditor, přesný kandidát, zpráva, opravy kritických/vysokých nálezů a opakovaný test; schválené zbytkové riziko |
-| G2 zátěž a odolnost | Rozšířené testy připraveny, CI neověřeno při vytvoření | Integrita přijatých auditních záznamů při souběhu, žádné poškození wiki či ACL; reálný 128 MiB přenos, souběh HTML a MCP, přerušení, cleanup, timeout; naměřené p50/p95/p99, RAM, disk, chyby a konflikty |
-| G3 kompatibilita | Mort c + PHP 8.4 historická baseline; PHP 8.5 jednotková matice přidána | PASS na přesných verzích v publikované matici, oddělit unit a end-to-end. Média nepovolovat na neprověřeném DokuWiki |
+| G2 zátěž a odolnost | Izolovaný smíšený HTTPS profil PASS; zátěž skutečného hostu a výkyvy otevřeny | Integrita přijatých auditních záznamů při souběhu, žádné poškození wiki či ACL; reálný 128 MiB přenos, souběh HTML a MCP, přerušení, cleanup, timeout; naměřené p50/p95/p99, RAM, disk, chyby a konflikty |
+| G3 kompatibilita | Mort c, PHP 8.4/8.5 plné CLI E2E PASS v #51 | PASS na přesných verzích v publikované matici, oddělit unit a end-to-end. Média nepovolovat na neprověřeném DokuWiki |
 | G4 další hosting | Otevřeno | Izolovaná instalace a E2E pod skutečným PHP-FPM na dalším hostingu (návrh Debian/LXC + Nginx, následně Apache); TLS, všechny aliasy, ACL, guard, import/export a restart |
-| G5 záloha/obnova/migrace | Nový offline backup/restore test připraven | Hash a oprávnění conf/data, integrita SQLite, čtení, refresh a revizní zápis po obnově; odmítnutí starého tokenu po rotaci; skutečný hosting samostatně |
-| G6 stabilita MCP | Přidán kontrakt názvů a scopes | Všech 32 kombinací grantů, discovery/schema, private tools, kódy chyb, nezměněný resource URI; skutečný ChatGPT fileParams a export, negativní ACL, kompatibilita upgrade/rollback |
+| G5 záloha/obnova/migrace | Offline záloha/obnova PASS v CI; skutečný host otevřen | Hash a oprávnění conf/data, integrita SQLite, čtení, refresh a revizní zápis po obnově; odmítnutí starého tokenu po rotaci; skutečný hosting samostatně |
+| G6 stabilita MCP | Kontrakt 32 kombinací PASS; skutečný klient otevřen | Všech 32 kombinací grantů, discovery/schema, private tools, kódy chyb, nezměněný resource URI; skutečný ChatGPT fileParams a export, negativní ACL, kompatibilita upgrade/rollback |
 | G7 veřejný katalog | Návrh metadat existuje; otevřeno | Vlastník schválí licenci a ověří práva závislostí/distribuce, bezpečný kontakt, volné ID, aktuální katalogovou šablonu, anonymizovaný screenshot, SHA-256 veřejného ZIP, datum plugin.info.txt; registrace až po schválení |
 
 ## Matice kompatibility (rozsah, ne tvrzení o nové podpoře)
 
 | Prostředí | Úroveň |
 |---|---|
-| Ubuntu CI, PHP 8.4, Mort 2026-07-14c + připnutý upstream | Historicky E2E PASS v0.8.0; nový kandidát vyžaduje CI |
-| Ubuntu CI, PHP 8.5 | Plánovaný unit/knihovní test v nové matici; E2E zatím neověřeno |
-| Synology DSM / PHP 8.4 / Web Station | Živá základní akceptace v0.8.0; výkon, skutečný klientský přenos, retence a obnova otevřené |
+| Ubuntu CI, PHP 8.4, Mort 2026-07-14c + připnutý upstream | E2E PASS po PR #51; nový kandidát vyžaduje CI |
+| Ubuntu CI, PHP 8.5 | Unit/knihovní a plné CLI E2E PASS po PR #51 |
+| Synology DSM / PHP 8.4 / Web Station | Živá základní akceptace vydané v0.8.2; výkon, skutečný klientský přenos, retence a obnova otevřené |
 | Debian/LXC, Nginx + PHP-FPM | Návrh druhého hostingu, neověřeno |
 | Apache + PHP-FPM | Návrh dalšího testu, neověřeno |
 | Jiná vydání DokuWiki | Neověřena; současný exact-version guard médií zachovat |
