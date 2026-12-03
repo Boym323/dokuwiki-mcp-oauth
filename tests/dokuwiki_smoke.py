@@ -998,6 +998,30 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert moved["complete"] and moved["source_status"]=="deleted" and moved["sha256"]==ms["sha256"]
                 assert not (wiki/"data/media/mediawrite/move-source.png").exists() and (wiki/"data/media/mediawrite/move-target.png").read_bytes()==first
                 assert result(tool("core_getMediaDigest",{"media":move_src,"rev":ms["revision"]},mt))["sha256"]==ms["sha256"]
+                # Native Mort refuses a deleted current ID, but the OAuth
+                # fallback must enumerate actual retained bytes without PII.
+                rejected(tool("core_getMediaHistory",{"media":move_src},native,UPSTREAM),"native deleted history limitation")
+                changes=wiki/"data/media_meta/mediawrite/move-source.png.changes"
+                assert changes.is_file()
+                before_log=changes.read_bytes()
+                archive_history=result(tool("core_getMediaHistory",{"media":move_src},token))
+                assert archive_history and all(set(h)=={"id","revision","type","sizechange"} and h["id"]==move_src for h in archive_history)
+                assert [h["revision"] for h in archive_history]==[ms["revision"]]
+                assert result(tool("core_getMediaHistory",{"media":move_src,"first":1},token))==archive_history
+                assert result(tool("core_getMediaHistory",{"media":move_src,"first":2},token))==[]
+                assert changes.read_bytes()==before_log
+                rejected(tool("core_getMediaHistory",{"media":"mediawrite:missing.png"},token),"unknown deleted media history denied")
+                rejected(tool("plugin_mcpoauth_deletedMediaHistory",{"media":move_src},token),"private deleted history method denied through OAuth")
+                # Revoke ACL after deletion; native fallback must deny access
+                # even though its attic and changelog still exist.
+                acl_file=wiki/"conf/acl.auth.php";original_acl=acl_file.read_bytes()
+                try:
+                    acl_file.write_bytes(original_acl.replace(b"mediawrite:* @mcp 16",b"mediawrite:* @mcp 0"))
+                    rejected(tool("core_getMediaHistory",{"media":move_src},token),"deleted media history ACL denied")
+                finally:
+                    acl_file.write_bytes(original_acl)
+                assert result(tool("core_getMediaHistory",{"media":move_src},token))==archive_history
+                print("PASS deleted media history enumeration, pagination, privacy, no changelog writes and ACL denial",flush=True)
                 assert not list(state.glob("media-intent-*.json")) and not list(state.glob("media-stream-stage-*"))
                 print("PASS native same-extension copy, confirmed move, retained history, ACL and hidden reference denial with pinned WRAP page present",flush=True)
                 # Older published versions do not recognize WRAP; remove fixture
