@@ -45,3 +45,7 @@ Aktualizátor nepřepisuje serverová pravidla NPM/Web Station. Ochrana datovéh
 ## Přechod v0.5.4 → v0.5.5
 
 Po instalaci restartujte PHP workery a ověřte verzi a core_getAccessStatus. Zkontrolujte novou navigaci a MIME diagnostiku. Na DSM s blokovanou automatickou úpravou použijte [ruční náhled](MEDIA.cs.md). Rollback kódu nevrací MIME mapování ani tokenový stav; konfiguraci obnovujte odděleně z ověřené zálohy. Limity se nemění.
+
+## Přechod v0.5.5 → v0.5.6
+
+Po instalaci restartujte PHP workery. Ověřte ruční náhled na DSM, včetně režimu 0777 hlášeného PHP. Porovnejte oba SHA-256 před ručním zásahem. Automatický zápis při těchto oprávněních zůstává zakázán; rollback kódu nemění MIME konfiguraci ani ACL. Limity beze změny. Viz [správa příloh](MEDIA.cs.md).
