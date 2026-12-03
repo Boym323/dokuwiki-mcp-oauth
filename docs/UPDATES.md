@@ -93,3 +93,11 @@ The deleted media history fix changes neither OAuth nor ACL. After installation,
 ## Upgrade v0.7.3 → v0.8.0
 
 Monitoring uses the existing protected state directory; no OAuth database migration or reconsent is intended. Back up private state before deployment. Rollback retains monitoring files in state_dir, where older code does not manage them; removal is an administrator task. See [Monitoring](MONITORING.en.md).
+
+### Planned major dependency transition
+
+The native DokuWiki installer overlays files and does not remove obsolete files without deleted.files. Older updaters correctly reject an unexpected tree. The planned bridge retains PSR-7 2.x and safely prunes only obsolete vendor files matching the verified backup. Any other difference triggers rollback. Direct upgrades to PSR-7 3.x from old updaters are not supported or verified yet. Both the bridge and subsequent release require migration tests before deployment. Keep traffic drained until all PHP workers restart and acceptance passes.
+
+## Upgrade v0.8.0 → v0.8.1
+
+This compatible bridge retains PSR-7 2.13.6 and locks all 17 production packages. Back up code, configuration, data and private OAuth state. Use only the published v0.8.1 ZIP with verified SHA-256; if unavailable, do not install a candidate or source ZIP. Drain MCP traffic during the update, restart all PHP workers and verify version, OAuth state, reads, permissions and diagnostics. Rollback verifies the exact previous code tree. PSR-7 3.x is not included; its actual migration and rollback require separate validation. This bridge is not an independent security audit or v1.0.0.

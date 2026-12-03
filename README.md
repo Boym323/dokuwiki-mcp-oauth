@@ -1,14 +1,14 @@
 # DokuWiki MCP OAuth
 
+<img src="logo.svg" alt="Logo MCP OAuth" width="96" height="96">
+
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.8.0. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.8.1. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
 Rozšíření umožňuje připojit ChatGPT přímo k DokuWiki přes HTTPS a OAuth s PKCE, bez tunelu nebo dalšího serveru či kontejneru. Cílové prostředí je DokuWiki Mort a PHP 8.4. Původní plugin MCP a běžné přihlašování do wiki zůstávají zachovány.
-
-![Logo MCP OAuth](logo.svg)
 
 ## Rychlé nastavení
 

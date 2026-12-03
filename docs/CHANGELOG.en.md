@@ -8,9 +8,16 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Track the Composer lockfile and verify it remains unchanged during CI installation; pin the resolved versions of 17 production dependencies.
+- Update PSR-7 to 3.6.0 with a verified lockfile. Require published v0.8.1 as the transition bridge; CI covers actual vendor changes, direct upgrade denial by the old updater and exact rollback. No new release version assigned yet.
 
-- Update Guzzle PSR-7 requirement to ^3.6; verify OAuth, URI, HTTP responses and full integration regressions.
+## v0.8.1 – 2026-12-03
+
+- Update CI tools checkout v7, upload-artifact v7 and download-artifact v8; validate ZIP transfer and SHA-256 without publishing in PRs.
+- Migration regression from the published v0.8.0 to v0.8.1 candidate, rollback and repeated upgrade. PSR-7 3.x is not included in this release.
+
+- Track verified Composer lockfile with the compatible PSR-7 2.13.6 dependency set and enforce unchanged locked installs in CI.
+
+- Prepare a safe dependency transition: prune only obsolete vendor files matching the verified backup after native installation; retain exact package verification and rollback. Keep PSR-7 2.x for a compatible bridge.
 
 - Bounded audit lock retry (5 ms intended wait budget, non-blocking flock), persistent-lock regression test and p50/p95/p99/max measurements for 1, 4 and 8 writers. ACL, OAuth and media guard remain unchanged.
 
