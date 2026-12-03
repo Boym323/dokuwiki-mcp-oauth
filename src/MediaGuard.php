@@ -10,6 +10,20 @@ namespace DokuWikiMcpOAuth;
 final class MediaGuard {
     private static $handle=null;
     private static bool $exclusive=false;
+    public const SHARED_WAIT_MS=750;
+    public const EXCLUSIVE_WAIT_MS=1500;
+    private const RETRY_US=25000;
+    /** Retry only acquisition, never replay a wiki operation. */
+    private static function waitLock($f,int $mode,int $milliseconds): bool {
+        $deadline=hrtime(true)+$milliseconds*1000000;
+        do {
+            if(!self::sameFile($f)) return false;
+            if(flock($f,$mode|LOCK_NB)) return self::sameFile($f);
+            if(hrtime(true)>=$deadline) return false;
+            usleep(self::RETRY_US);
+        } while(hrtime(true)<$deadline);
+        return false;
+    }
     public static function path(): string {return DOKU_CONF.'mcpoauth-media.lock';}
     public static function pendingPath(): string {return DOKU_CONF.'mcpoauth-media.pending';}
     private static function exists(string $path): bool {
@@ -127,7 +141,7 @@ final class MediaGuard {
         if(!file_exists(self::path())&&!is_link(self::path())) return;
         if(!self::privateFile(self::path())) self::busy();
         $f=@fopen(self::path(),'r+b');
-        if(!$f||!self::sameFile($f)||!flock($f,LOCK_SH|LOCK_NB)||!self::sameFile($f)) {
+        if(!$f||!self::sameFile($f)||!self::waitLock($f,LOCK_SH,self::SHARED_WAIT_MS)||!self::sameFile($f)) {
             if(is_resource($f)) fclose($f);
             self::busy();
         }
@@ -135,18 +149,46 @@ final class MediaGuard {
         // Hold to PHP request shutdown; never release in an event AFTER hook.
     }
     public static function upgrade(): void {
-        if(!self::available()||!is_resource(self::$handle)||!self::sameFile(self::$handle)||
-            !flock(self::$handle,LOCK_EX|LOCK_NB)||!self::sameFile(self::$handle)||!self::available()) {
+        if(!self::available()||!is_resource(self::$handle)||!self::sameFile(self::$handle))
+            throw new \RuntimeException('media_guard_busy');
+        if(self::$exclusive) return;
+        $start=hrtime(true);
+        if(!self::waitLock(self::$handle,LOCK_EX,self::EXCLUSIVE_WAIT_MS)) {
+            // flock conversion may release the original shared lock. Never
+            // resume native request dispatch without restoring coordination.
+            if(!self::waitLock(self::$handle,LOCK_SH,self::SHARED_WAIT_MS)) self::busy();
             throw new \RuntimeException('media_guard_busy');
         }
         self::$exclusive=true;
+        if(!self::available()) self::busy();
+        $acquired=hrtime(true);
+        $wait=(int)(($acquired-$start)/1000000);
+        register_shutdown_function(static function()use($acquired,$wait):void {
+            error_log('mcpoauth: media guard exclusive wait_ms='.$wait.' elapsed_ms='.(int)((hrtime(true)-$acquired)/1000000));
+        });
     }
     public static function exclusive(): bool {
         return self::available()&&self::$exclusive&&is_resource(self::$handle)&&self::sameFile(self::$handle);
     }
     private static function busy(): never {
         http_response_code(503);
-        header('Content-Type: application/json');header('Cache-Control: no-store');header('Retry-After: 5');
-        echo '{"error":"media_guard_busy"}';exit;
+        header('Cache-Control: no-store');header('Retry-After: 5');
+        header('X-Content-Type-Options: nosniff');
+        // Only ordinary browser navigations get HTML. Never replay a POST,
+        // render caller input or change the machine-readable API contract.
+        $method=$_SERVER['REQUEST_METHOD']??'';
+        $script=realpath($_SERVER['SCRIPT_FILENAME']??'');
+        $html=in_array($method,['GET','HEAD'],true)&&
+            $script!==false&&$script===realpath(DOKU_INC.'doku.php')&&
+            str_contains(strtolower($_SERVER['HTTP_ACCEPT']??''),'text/html');
+        if($html) {
+            header('Content-Type: text/html; charset=UTF-8');
+            header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+            if($method!=='HEAD') echo '<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DokuWiki – dočasně obsazeno / Temporarily busy</title><h1>DokuWiki je dočasně obsazená</h1><p>Probíhá chráněná operace s přílohami. Obnovte tuto stránku za několik sekund.</p><p lang="en">A protected attachment operation is in progress. Refresh this page in a few seconds.</p></html>';
+        } else {
+            header('Content-Type: application/json');
+            if($method!=='HEAD') echo '{"error":"media_guard_busy"}';
+        }
+        exit;
     }
 }

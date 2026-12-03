@@ -73,6 +73,7 @@ try {
     $mediaSupported=false;
     if(in_array($method,['tools/list','resources/list','resources/read'],true) || ($method==='tools/call' && (ToolPolicy::isMediaRead($rpc->params->name)||ToolPolicy::isMediaWrite($rpc->params->name)||ToolPolicy::isMediaLink($rpc->params->name)||$rpc->params->name==='core_getAccessStatus'))) {
         try {$mediaSupported=ToolPolicy::supportsMediaRead($upstream->call('core_getWikiVersion'));}
+        catch(WikiToolException $e) {if($e->getMessage()==='media_guard_busy') throw $e;error_log('mcpoauth: media version check unavailable');}
         catch(Throwable) {error_log('mcpoauth: media version check unavailable');}
     }
     // Native MCP debug logging contains full request and response bodies.
@@ -125,6 +126,8 @@ try {
                 'stream_upload_max_bytes'=>StreamMedia::limit($c,'fixture:file.stl'),
                 'stream_upload_formats'=>array_values(array_filter(\DokuWikiMcpOAuth\MediaFormats::extensions(),[\DokuWikiMcpOAuth\MediaFormats::class,'streamable'])),
                 'stream_timeout_seconds'=>StreamMedia::timeout($c),
+                'media_guard_shared_wait_ms'=>\DokuWikiMcpOAuth\MediaGuard::SHARED_WAIT_MS,
+                'media_guard_exclusive_wait_ms'=>\DokuWikiMcpOAuth\MediaGuard::EXCLUSIVE_WAIT_MS,
                 'picker_export_max_bytes'=>Upstream::MEDIA_EXPORT_LIMIT];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
@@ -218,7 +221,7 @@ try {
                 if(!$mutationSupported) throw new MediaMutationException('media_write_denied');
                 $value=MediaMutation::request($c,$upstream,$name,$args);
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
-            } catch(MediaMutationException $e) {
+            } catch(MediaMutationException|WikiToolException $e) {
                 $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous operation failed.']],'isError'=>true];
             } catch(Throwable) {
                 $result=['content'=>[['type'=>'text','text'=>'media_operation_unconfirmed — re-read before retrying.']],'isError'=>true];
@@ -230,6 +233,7 @@ try {
                 if($name==='core_getMediaDigest') {
                     if(!\DokuWikiMcpOAuth\MediaGuard::available()) throw new WikiToolException('media_guard_unavailable');
                     $value=$upstream->call('plugin_mcpoauth_mediaDigest',['media'=>$args['media'],'rev'=>$args['rev']??0],StreamMedia::limit($c,$args['media'])>0?StreamMedia::timeout($c):25);
+                    if(is_array($value)&&($value['ok']??null)===false&&($value['error']??null)==='media_guard_busy') throw new WikiToolException('media_guard_busy');
                     if(!is_array($value)||($value['ok']??false)!==true||($value['id']??null)!==$args['media']||
                         !is_int($value['size']??null)||!is_int($value['revision']??null)||!is_string($value['sha256']??null)||
                         !preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new WikiToolException('media_digest_unavailable');
@@ -243,8 +247,8 @@ try {
                         'requires_wiki_login'=>true];
                 }
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
-            } catch(Throwable) {
-                $result=['content'=>[['type'=>'text','text'=>'Media digest or download link unavailable.']],'isError'=>true];
+            } catch(Throwable $e) {
+                $result=['content'=>[['type'=>'text','text'=>$e instanceof WikiToolException&&$e->getMessage()==='media_guard_busy'?'media_guard_busy — retry read after lock release.':'Media digest or download link unavailable.']],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
@@ -518,6 +522,7 @@ try {
     }
     json($response);
 } catch(Throwable $e) {
+    if($e instanceof WikiToolException&&$e->getMessage()==='media_guard_busy') json(['error'=>'media_guard_busy'],503,['Retry-After'=>'5']);
     error_log('mcpoauth: MCP request failed');
     json(['error'=>'server_error'],500);
 }

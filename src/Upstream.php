@@ -24,6 +24,8 @@ final class Upstream {
         $ok=curl_exec($curl);
         $status=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
         curl_close($curl);
+        if($ok!==false&&$status===503&&$out==='{"error":"media_guard_busy"}')
+            throw new WikiToolException('media_guard_busy');
         if($ok===false||$status!==200) throw new \RuntimeException('Upstream unavailable');
         $data=json_decode($out,false,128,JSON_THROW_ON_ERROR);
         if(!$data instanceof \stdClass||($data->jsonrpc??null)!=='2.0'||
