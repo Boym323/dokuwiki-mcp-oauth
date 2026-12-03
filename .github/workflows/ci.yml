@@ -24,7 +24,7 @@ jobs:
     outputs:
       needed: ${{ steps.check.outputs.needed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check exact stable release
@@ -47,7 +47,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'schedule' || (needs.release_recovery_check.result == 'success' && needs.release_recovery_check.outputs.needed == 'true')) }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
