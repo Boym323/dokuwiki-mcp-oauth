@@ -46,13 +46,19 @@ jobs:
     # Normal push, PR and manual runs must still run when the scheduled-only job is skipped.
     if: ${{ !cancelled() && (github.event_name != 'schedule' || (needs.release_recovery_check.result == 'success' && needs.release_recovery_check.outputs.needed == 'true')) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader
           tools: composer:v2
           coverage: none
@@ -288,6 +294,47 @@ jobs:
               print("MCP_STABLE_081_ZIP="+str(p/name),file=out)
               print("MCP_STABLE_081_SHA256="+digest,file=out)
           PY
+      - name: Retrieve published v0.8.2 migration baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'v0.8.2^{commit}')" = "df01a5547f3c13d71cc32ce445aae632698293fa"
+          gh api repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v0.8.2 > "$RUNNER_TEMP/mcpoauth-v082-release.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          d=json.loads((p/"mcpoauth-v082-release.json").read_text())
+          assert d["tag_name"]=="v0.8.2" and d["draft"] is False and d["prerelease"] is False
+          for name in ("mcpoauth-v0.8.2.zip","mcpoauth-v0.8.2.zip.sha256"):
+              entries=[a for a in d["assets"] if a["name"]==name]
+              assert len(entries)==1
+              a=entries[0]
+              assert a["state"]=="uploaded" and 0<a["size"]<=16777216
+              assert a["browser_download_url"]=="https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/"+name
+              assert re.fullmatch(r"sha256:[a-f0-9]{64}",a.get("digest") or "")
+              (p/(name+".api-digest")).write_text(a["digest"][7:]+"  "+name+"\n")
+          PY
+          cd "$RUNNER_TEMP"
+          for name in mcpoauth-v0.8.2.zip mcpoauth-v0.8.2.zip.sha256; do
+            curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+              "https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/$name" --output "$name"
+            sha256sum -c "$name.api-digest"
+          done
+          python3 - <<'PY'
+          import hashlib, os, re
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          name="mcpoauth-v0.8.2.zip"
+          digest=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          assert re.fullmatch(r"[a-f0-9]{64}  mcpoauth-v0\.8\.2\.zip\n?",(p/(name+".sha256")).read_text())
+          assert (p/(name+".sha256")).read_text().split()[0]==digest
+          print("PASS published v0.8.2 ZIP SHA-256 "+digest)
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              print("MCP_STABLE_082_ZIP="+str(p/name),file=out)
+              print("MCP_STABLE_082_SHA256="+digest,file=out)
+          PY
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -326,6 +373,7 @@ jobs:
           MCP_BROWSER_TEST: '1'
           MCP_FILE_IMPORT_TEST: '1'
           MCP_MIGRATION_TEST: '1'
+          MCP_HTTP_LOAD_TEST: '1'
         run: |
           set -euo pipefail
           # Disposable runner only: reserved DNS names point to an isolated local
@@ -345,12 +393,14 @@ jobs:
           printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
           python3 tests/dokuwiki_smoke.py
       - name: Candidate package
+        if: matrix.php == '8.4'
         run: |
           mkdir -p build/mcpoauth
           cp -a VERSION plugin.info.txt README.md README.en.md composer.json composer.lock config.example.php oauth.php mcp.php admin.php admin.svg logo.svg storage-check.php action.php remote.php src docs lang vendor build/mcpoauth/
           (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
           (cd build && sha256sum mcpoauth-candidate.zip > mcpoauth-candidate.zip.sha256)
       - uses: actions/upload-artifact@v7
+        if: matrix.php == '8.4'
         with:
           name: mcpoauth-candidate
           path: |

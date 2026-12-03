@@ -5,6 +5,7 @@ All accounts, credentials and pages are disposable; nothing contacts production.
 import base64
 import fcntl
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import http.client
 import http.cookiejar
@@ -173,10 +174,18 @@ def main():
         tar=tmp/"dokuwiki.tgz"
         subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
             "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
+        with tar.open("rb") as f:
+            print("DokuWiki Mort c fixture SHA-256:",hashlib.file_digest(f,"sha256").hexdigest(),flush=True)
         subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
         upstream=wiki/"lib/plugins/mcp"
-        subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
-        print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
+        upstream_commit="c44faefa170c63435ccd19c3a25e84e2e2a24c53"
+        subprocess.run(["git","init","-q",str(upstream)],check=True)
+        subprocess.run(["git","-C",str(upstream),"fetch","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",upstream_commit],check=True)
+        subprocess.run(["git","-C",str(upstream),"checkout","--detach","FETCH_HEAD"],check=True)
+        assert command("git","-C",str(upstream),"rev-parse","HEAD")==upstream_commit
+        print("Upstream MCP fixture:",upstream_commit,flush=True)
+        shutil.rmtree(upstream/".git")
+        print("Fixture PHP:",command("php","-r","echo PHP_VERSION;"),flush=True)
         # Actual WRAP release matching the production plugin.info date. No floating HEAD.
         wrap=wiki/"lib/plugins/wrap"
         wrap_commit="fa67e7a80de989acd188fa6e714eba9b92d74a2b"
@@ -253,7 +262,9 @@ $conf['mediarevisions']=1;
         log=tmp/"php.log"
         with log.open("w") as logf:
             proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(wiki)],
-                                  env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                                  # Nested MCP calls consume another worker. Leave room
+                                  # for 8 proxy calls + 8 upstream calls + HTML traffic.
+                                  env={**os.environ,"PHP_CLI_SERVER_WORKERS":"20"},stdout=logf,stderr=logf,start_new_session=True)
             server=http.server.ThreadingHTTPServer(("127.0.0.1",18443),Proxy)
             tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,certkey)
             server.socket=tls.wrap_socket(server.socket,server_side=True)
@@ -506,6 +517,101 @@ $conf['mediarevisions']=1;
                 assert any(r["tool"]=="core_uploadMediaFile" and r["outcome"]=="tool_error" for r in records)
                 assert all(r["http"]!=401 for r in records), "unauthenticated requests must not create audit records"
                 print("PASS authenticated MCP audit records, error classification and secret redaction",flush=True)
+                # Read-only mixed HTTP load on the disposable fixture, not production.
+                # Independent openers per client avoid shared cookie jars/session locks.
+                # Deliberately keep this profile small and bounded; no external URLs.
+                if os.environ.get("MCP_HTTP_LOAD_TEST")=="1":
+                    import math
+                    load_setting=state/"monitor-retention.txt"
+                    assert not load_setting.exists() and not load_setting.is_symlink()
+                    original_pages={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in
+                                    (wiki/"data/pages/nodered.txt",wiki/"data/pages/secret/private.txt",wiki/"conf/acl.auth.php")}
+                    def count_reads():
+                        return sum(r["method"]=="tools/call" and r["tool"]=="core_getPage"
+                                   for r in monitoring_rows())
+                    def quantile(values,p):
+                        ordered=sorted(values)
+                        return round(ordered[max(0,math.ceil(p*len(ordered))-1)],3)
+                    def timing(values):
+                        return {"p50_ms":quantile(values,.5),"p95_ms":quantile(values,.95),
+                                "p99_ms":quantile(values,.99),"max_ms":round(max(values),3)}
+                    def new_opener(browser=False):
+                        handlers=[NoRedirect(),urllib.request.HTTPSHandler(context=ctx)]
+                        if browser:handlers.append(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                        return urllib.request.build_opener(*handlers)
+                    def mcp_client(index,barrier):
+                        client=new_opener()
+                        elapsed=[]
+                        barrier.wait(timeout=30)
+                        for n in range(24):
+                            denied=(n%6==0)
+                            page_id="secret:private" if denied else "nodered"
+                            payload=json.dumps({"jsonrpc":"2.0","id":index*100+n,
+                                "method":"tools/call","params":{"name":"core_getPage","arguments":{"page":page_id}}}).encode()
+                            request=urllib.request.Request(MCP,payload,{"Authorization":"Bearer "+token,
+                                "Content-Type":"application/json"})
+                            started=time.perf_counter()
+                            with client.open(request,timeout=30) as response:
+                                assert response.status==200
+                                reply=json.loads(response.read())
+                            elapsed.append((time.perf_counter()-started)*1000)
+                            assert reply.get("id")==index*100+n
+                            if denied:
+                                assert "error" in reply or reply.get("result",{}).get("isError") is True
+                                assert "Forbidden fixture" not in json.dumps(reply)
+                            else:
+                                assert "Original content" in result(reply)
+                        return elapsed
+                    def browser_client(barrier):
+                        client=new_opener(True)
+                        data=urllib.parse.urlencode({"id":"start","do":"login","u":USER,"p":PASSWORD}).encode()
+                        try:
+                            with client.open(urllib.request.Request(BASE+"/doku.php",data),timeout=30) as response:
+                                assert response.status==200
+                        except urllib.error.HTTPError as error:
+                            assert error.code in (302,303)
+                            error.close()
+                        elapsed=[]
+                        barrier.wait(timeout=30)
+                        for _ in range(12):
+                            started=time.perf_counter()
+                            with client.open(BASE+"/doku.php?id=nodered",timeout=30) as response:
+                                assert response.status==200 and b"Original content" in response.read()
+                            elapsed.append((time.perf_counter()-started)*1000)
+                        return elapsed
+                    def set_load_monitor(days):
+                        # Test fixture only; same private setting format as the admin.
+                        fd=os.open(load_setting,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                        with os.fdopen(fd,"w") as f:f.write(str(days)+"\n")
+                    try:
+                        for workers in (1,4,8):
+                            for enabled in (False,True):
+                                load_setting.unlink(missing_ok=True)
+                                set_load_monitor(30 if enabled else 0)
+                                before=count_reads()
+                                barrier=threading.Barrier(workers+1)
+                                with ThreadPoolExecutor(max_workers=workers+1) as pool:
+                                    mcp_futures=[pool.submit(mcp_client,n,barrier) for n in range(workers)]
+                                    html_future=pool.submit(browser_client,barrier)
+                                    latencies=[ms for future in mcp_futures for ms in future.result(timeout=90)]
+                                    html=html_future.result(timeout=90)
+                                after=count_reads()
+                                expected=workers*24
+                                assert len(latencies)==expected and len(html)==12
+                                recorded=after-before
+                                assert 0<=recorded<=expected
+                                if enabled:
+                                    assert expected-recorded<=expected//100, "Mixed load audit loss exceeds 1% fixture target"
+                                else:
+                                    assert recorded==0, "Disabled monitoring recorded MCP reads"
+                                assert all(hashlib.sha256(p.read_bytes()).hexdigest()==digest for p,digest in original_pages.items())
+                                print("PASS mixed HTTPS load "+json.dumps({"workers":workers,"monitoring":enabled,
+                                    "mcp_requests":expected,"html_requests":len(html),"expected_acl_denials":workers*4,
+                                    "unexpected_errors":0,"audit_records":recorded,"mcp":timing(latencies),"html":timing(html)},
+                                    sort_keys=True),flush=True)
+                    finally:
+                        load_setting.unlink(missing_ok=True)
+                    print("PASS mixed load ACL/content integrity and monitoring comparison",flush=True)
                 public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
                 assert public["id"]=="mediaopen:sample.txt"
                 assert public["size"]==len(b"fixture-media-allowed")
