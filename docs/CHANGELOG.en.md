@@ -8,7 +8,11 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Update PSR-7 to 3.6.0 with a verified lockfile. Require published v0.8.1 as the transition bridge; CI covers actual vendor changes, direct upgrade denial by the old updater and exact rollback. No new release version assigned yet.
+## v0.8.2 – 2026-12-03
+
+- Verified migration from published v0.8.1, removal of five obsolete vendor files, exact restoration of the previous tree on rollback and repeated upgrade. Direct upgrades from v0.8.0 to v0.8.2 remain unsupported; use the v0.8.1 bridge.
+
+- Update PSR-7 to 3.6.0 with a verified lockfile. Require published v0.8.1 as the transition bridge; CI covers actual vendor changes, direct upgrade denial by the old updater and exact rollback.
 
 ## v0.8.1 – 2026-12-03
 

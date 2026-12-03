@@ -2148,9 +2148,9 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     assert hashlib.sha256(stable081_zip.read_bytes()).hexdigest()==os.environ["MCP_STABLE_081_SHA256"]
                     with zipfile.ZipFile(stable081_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.8.1"
-                    # No new release number is assigned in this dependency PR.
-                    # Use a higher fixture-only patch version for the real updater.
-                    migration_target=NEXT_VERSION if CURRENT_VERSION=="0.8.1" else CURRENT_VERSION
+                    # Test the actual release version, with the locked candidate dependencies.
+                    migration_target=CURRENT_VERSION
+                    assert migration_target=="0.8.2"
                     candidate_zip=tmp/f"candidate-{migration_target}.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
@@ -2388,7 +2388,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
 
                     print("PASS actual published v0.8.0 to v0.8.1 and rollback with OAuth state preserved",flush=True)
 
-                    print(f"PASS actual published v0.8.1 to fixture v{migration_target} with PSR-7 3.6.0, exact rollback and repeated upgrade",flush=True)
+                    print(f"PASS actual published v0.8.1 to candidate v{migration_target} with PSR-7 3.6.0, exact rollback and repeated upgrade",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.
