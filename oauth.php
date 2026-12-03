@@ -134,7 +134,7 @@ try {
     // scalar parameters and the current authorization policy, not their order.
     foreach($q as $value) if(!is_string($value)) json(['error'=>'invalid_request'],400);
     ksort($q,SORT_STRING);
-    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages'],$c['media_write_ids'],$c['media_write_acl_all'],$c['media_write_epoch'],$c['media_file_hosts'],$c['media_file_public_https']],JSON_THROW_ON_ERROR));
+    $key=hash('sha256',json_encode([$q,$c['user'],$c['client_secret_hash'],$c['enable_writes'],$c['write_pages'],$c['delete_pages'],$c['page_delete_epoch'],$c['media_write_ids'],$c['media_write_acl_all'],$c['media_write_epoch'],$c['media_file_hosts'],$c['media_file_public_https']],JSON_THROW_ON_ERROR));
     $pending=$_SESSION['mcpoauth_consents_v027']??[];
     if(!is_array($pending)) $pending=[];
     if($method==='GET'){
@@ -171,6 +171,9 @@ try {
         if(in_array('wiki:write',$scopes,true)) {
             $access.=$c['write_pages']===['*']?($cs?' a zápis do celé wiki podle ACL (bez mazání)':' and wiki-wide writes subject to ACL (no deletion)'):
                 ($cs?' a zápis do povolených stránek podle ACL (bez mazání)':' and writes to allowed pages subject to ACL (no deletion)');
+        }
+        if(in_array('wiki:delete',$scopes,true)) {
+            $access.=$cs?' a výslovné mazání povolených stránek podle ACL (historie zůstává)':' and explicit deletion of allowed pages subject to ACL (history remains)';
         }
         if(in_array('wiki:media:read',$scopes,true)) {
             $access.=$cs?' a čtení, vyhledávání a stahování příloh podle ACL':' and reading, searching and downloading attachments subject to ACL';

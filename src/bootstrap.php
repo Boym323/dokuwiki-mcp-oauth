@@ -63,6 +63,12 @@ function config(): array {
             if(!is_string($page)||$page===''||str_contains($page,'*')||cleanID($page)!==$page) throw new \RuntimeException('Invalid write page');
         }
     }
+    $c['delete_pages']=$c['delete_pages']??[];
+    $c['page_delete_epoch']=$c['page_delete_epoch']??'';
+    if(!ToolPolicy::validDeletePages($c['delete_pages'],$c['enable_writes'],$c['write_pages'])||
+        !is_string($c['page_delete_epoch'])||
+        ($c['page_delete_epoch']!==''&&!preg_match('/^[a-f0-9]{64}$/D',$c['page_delete_epoch']))||
+        ($c['delete_pages']&&$c['page_delete_epoch']==='')) throw new \RuntimeException('Invalid page deletion policy');
     $c['media_write_ids']=$c['media_write_ids']??[];
     $c['media_write_acl_all']=$c['media_write_acl_all']??false;
     $c['media_write_epoch']=$c['media_write_epoch']??'';
@@ -108,6 +114,7 @@ function checkRequestOrigin(array $c,bool $browserConsent=false): void {
 function supportedScopes(array $c): array {
     $scopes=['wiki:read'];
     if($c['enable_writes']) $scopes[]='wiki:write';
+    if($c['enable_writes']&&!empty($c['delete_pages'])) $scopes[]='wiki:delete';
     $scopes[]='wiki:media:read';
     if(MediaMutation::destinationsConfigured($c)) $scopes[]='wiki:media:write';
     return $scopes;

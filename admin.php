@@ -207,6 +207,8 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 $writes=self::field('enable_writes')==='yes';
                 $pages=preg_split('/\R/u',self::field('write_pages'),-1,PREG_SPLIT_NO_EMPTY)?:[];
                 $pages=array_values(array_filter(array_map('trim',$pages),fn($p)=>$p!==''));
+                $deletePages=preg_split('/\R/u',self::field('delete_pages'),-1,PREG_SPLIT_NO_EMPTY)?:[];
+                $deletePages=array_values(array_filter(array_map('trim',$deletePages),fn($p)=>$p!==''));
                 $mediaIds=preg_split('/\R/u',self::field('media_write_ids'),-1,PREG_SPLIT_NO_EMPTY)?:[];
                 $mediaIds=array_values(array_filter(array_map('trim',$mediaIds),fn($p)=>$p!==''));
                 $fileHosts=preg_split('/\R/u',self::field('media_file_hosts'),-1,PREG_SPLIT_NO_EMPTY)?:[];
@@ -218,7 +220,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
                    ($seconds!==''&&!preg_match('/^\d{1,3}$/D',$seconds)))
                     throw new RuntimeException('Invalid streaming media settings.');
                 $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds,$fileHosts,$mode==='public',self::field('media_write_acl_all')==='yes',
-                    $mib===''?null:(int)$mib,$seconds===''?null:(int)$seconds);
+                    $mib===''?null:(int)$mib,$seconds===''?null:(int)$seconds,$deletePages);
                 $this->message=$this->t('completed');
             } else throw new RuntimeException('Unknown action.');
             $this->success=true;
@@ -498,6 +500,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<fieldset><legend>'.$this->e('page_settings').'</legend>';
         echo '<p><label><input type="checkbox" name="enable_writes" value="yes"'.($c['enable_writes']?' checked':'').'> '.$this->e('enable_writes').'</label></p>';
         echo '<p><label>'.$this->e('pages').'<br><textarea name="write_pages" rows="4" cols="55">'.self::esc(implode("\n",$c['write_pages'])).'</textarea></label></p>';
+        echo '<p><label>'.$this->e('delete_pages').'<br><textarea name="delete_pages" rows="3" cols="55">'.self::esc(implode("\n",$c['delete_pages']??[])).'</textarea></label></p><p>'.$this->e('delete_pages_help').'</p>';
         echo '</fieldset><fieldset><legend>'.$this->e('media_settings').'</legend>';
         echo '<p><label><input type="checkbox" name="media_write_acl_all" value="yes"'.(($c['media_write_acl_all']??false)===true?' checked':'').'> '.$this->e('media_acl_all').'</label></p><p>'.$this->e('media_acl_all_help').'</p>';
         echo '<p><label>'.$this->e('media_ids').'<br><textarea name="media_write_ids" rows="8" cols="72">'.self::esc(implode("\n",$c['media_write_ids']??[])).'</textarea></label></p>';

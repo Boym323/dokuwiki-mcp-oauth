@@ -60,6 +60,7 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
         if(($this->cfg['media_write_acl_all']??false)===true) $binding[]=['media_acl_all',true];
         if(!empty($this->cfg['media_file_hosts'])) $binding[]=['file_hosts',$this->cfg['media_file_hosts']];
         if(($this->cfg['media_file_public_https']??false)===true) $binding[]=['public_https',true];
+        if(!empty($this->cfg['page_delete_epoch'])) $binding[]=['page_delete',$this->cfg['page_delete_epoch'],$this->cfg['delete_pages']??[]];
         return hash('sha256',json_encode($binding,JSON_THROW_ON_ERROR));
     }
     private function persist(string $kind, object $entity): void {
@@ -89,13 +90,14 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
             $clientSecret!==null && password_verify($clientSecret,$this->cfg['client_secret_hash']);
     }
     public function getScopeEntityByIdentifier(string $identifier): ?E\ScopeEntityInterface {
-        return in_array($identifier,['wiki:read','wiki:write','wiki:media:read','wiki:media:write'],true) ? new Scope($identifier) : null;
+        return in_array($identifier,['wiki:read','wiki:write','wiki:media:read','wiki:media:write','wiki:delete'],true) ? new Scope($identifier) : null;
     }
     public function finalizeScopes(array $scopes,string $grantType,E\ClientEntityInterface $clientEntity,
         ?string $userIdentifier=null,?string $authCodeId=null): array {
         if ($userIdentifier!==$this->cfg['user']) return [];
         return array_values(array_filter($scopes,fn($s)=>in_array($s->getIdentifier(),['wiki:read','wiki:media:read'],true) ||
             ($s->getIdentifier()==='wiki:write' && $this->cfg['enable_writes']===true) ||
+            ($s->getIdentifier()==='wiki:delete' && $this->cfg['enable_writes']===true && !empty($this->cfg['delete_pages'])) ||
             ($s->getIdentifier()==='wiki:media:write' && (($this->cfg['media_write_acl_all']??false)===true || !empty($this->cfg['media_write_ids'])))));
     }
     public function getNewToken(E\ClientEntityInterface $clientEntity,array $scopes,?string $userIdentifier=null): E\AccessTokenEntityInterface {

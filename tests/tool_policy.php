@@ -18,7 +18,21 @@ $file=(object)['download_url'=>'https://example.com/file','file_id'=>'file_fixtu
 $batch=['media_ids'=>['ppstudio:a.pdf','ppstudio:b.pdf'],'files'=>[$file,$file]];
 $links=['page'=>'ppstudio:test','media_ids'=>['ppstudio:a.pdf','ppstudio:b.pdf'],'expected_revision'=>123,'expected_hash'=>str_repeat('a',32)];
 $linkScopes=['wiki:read','wiki:write','wiki:media:read'];
+$delete=['page'=>'playground:test','expected_revision'=>123,'expected_hash'=>str_repeat('a',32),'confirm'=>true];
+$deleteScopes=['wiki:read','wiki:write','wiki:delete'];
 $cases = [
+    ['explicit delete valid',$call('core_deletePage',$delete),$deleteScopes,true],
+    ['delete denied without delete scope',$call('core_deletePage',$delete),$write,false],
+    ['delete denied without write scope',$call('core_deletePage',$delete),['wiki:read','wiki:delete'],false],
+    ['delete denied without read scope',$call('core_deletePage',$delete),['wiki:write','wiki:delete'],false],
+    ['delete confirmation required',$call('core_deletePage',array_replace($delete,['confirm'=>false])),$deleteScopes,false],
+    ['delete revision zero denied',$call('core_deletePage',array_replace($delete,['expected_revision'=>0])),$deleteScopes,false],
+    ['delete malformed hash denied',$call('core_deletePage',array_replace($delete,['expected_hash'=>''])),$deleteScopes,false],
+    ['delete wildcard denied',$call('core_deletePage',array_replace($delete,['page'=>'*'])),$deleteScopes,false],
+    ['delete traversal denied',$call('core_deletePage',array_replace($delete,['page'=>'../test'])),$deleteScopes,false],
+    ['delete cannot supply text',$call('core_deletePage',$delete+['text'=>'']),$deleteScopes,false],
+    ['blank save valid preconditions denied',$call('core_savePage',['page'=>'playground:test','text'=>'','expected_revision'=>123,'expected_hash'=>str_repeat('a',32)]),$deleteScopes,false],
+    ['whitespace save valid preconditions denied',$call('core_savePage',['page'=>'playground:test','text'=>" \n",'expected_revision'=>123,'expected_hash'=>str_repeat('a',32)]),$deleteScopes,false],
     ['batch upload valid',$call('core_uploadMediaFiles',$batch),$mediaWrite,true],
     ['batch denied without media write',$call('core_uploadMediaFiles',$batch),$read,false],
     ['batch mismatched counts',$call('core_uploadMediaFiles',array_replace($batch,['files'=>[$file]])),$mediaWrite,false],

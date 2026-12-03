@@ -64,9 +64,23 @@ final class ToolPolicy
         'core_replaceMedia'=>['media','base64','sha256','expected_revision','expected_sha256'],
         'core_deleteMedia'=>['media','expected_revision','expected_sha256'],
         'core_restoreMedia'=>['media','source_revision','source_sha256','expected_revision','expected_sha256'],
+        'core_deletePage'=>['page','expected_revision','expected_hash','confirm'],
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
+    // Deletion has an independent, exact-ID policy; wildcard writes never grant deletion.
+    public static function validDeletePageId(mixed $id): bool {
+        return is_string($id)&&strlen($id)<=255&&
+            preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*$/D',$id)===1;
+    }
+    public static function validDeletePages(mixed $ids,bool $writes,array $writePages): bool {
+        if(!is_array($ids)||!array_is_list($ids)||count($ids)>100||($ids&&!$writes)) return false;
+        foreach($ids as $id) {
+            if(!self::validDeletePageId($id)||cleanID($id)!==$id||
+                ($writePages!==['*']&&!in_array($id,$writePages,true))) return false;
+        }
+        return count(array_unique($ids))===count($ids);
+    }
     private const LIFECYCLE = ['initialize', 'ping', 'notifications/initialized', 'notifications/cancelled', 'tools/list'];
 
     /** @param list<string> $scopes Verified scopes, never client-supplied. */
@@ -78,6 +92,7 @@ final class ToolPolicy
         $tools=self::READ;
         if(in_array('wiki:media:read',$scopes,true)) $tools=array_merge($tools,self::MEDIA_READ);
         if(in_array('wiki:write',$scopes,true)) $tools=array_merge($tools,self::WRITE);
+        if(in_array('wiki:write',$scopes,true)&&in_array('wiki:delete',$scopes,true)) $tools[]='core_deletePage';
         if(in_array('wiki:media:write',$scopes,true)) $tools=array_merge($tools,self::MEDIA_WRITE,['core_uploadMediaFiles']);
         if(in_array('wiki:write',$scopes,true)&&in_array('wiki:media:read',$scopes,true)) $tools[]='core_appendMediaLinks';
         return $tools;
@@ -85,6 +100,7 @@ final class ToolPolicy
 
     /** Scopes advertised for a configured tool, not a grant. */
     public static function requiredScopes(string $name): array {
+        if($name==='core_deletePage') return ['wiki:read','wiki:write','wiki:delete'];
         if(self::isMediaLink($name)) return ['wiki:read','wiki:write','wiki:media:read'];
         if(self::isMediaWrite($name)) return ['wiki:read','wiki:media:write'];
         if(self::isMediaRead($name)) return ['wiki:read','wiki:media:read'];
@@ -219,6 +235,14 @@ final class ToolPolicy
             if($name==='core_restoreMedia'&&(!is_int($arguments->source_revision??null)||
                 $arguments->source_revision<=0||!$hash($arguments->source_sha256??null)))
                 throw new DomainException('Invalid historical media revision or SHA-256');
+        }
+        if ($name==='core_deletePage') {
+            if($privateIntent || !self::validDeletePageId($arguments->page??null) ||
+                ($arguments->confirm??null)!==true ||
+                !is_int($arguments->expected_revision??null)||$arguments->expected_revision<1 ||
+                !is_string($arguments->expected_hash??null)||!preg_match('/^[a-f0-9]{32}$/D',$arguments->expected_hash))
+                throw new DomainException('Invalid explicit page deletion');
+            return;
         }
         if (in_array($name, self::WRITE, true)) {
             $page = $arguments->page ?? null;

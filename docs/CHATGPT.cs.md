@@ -84,3 +84,7 @@ Pokud první kliknutí na Povolit zdánlivě nic neudělá a druhé vrátí `con
 ## 6. Přílohy a rozsahy
 
 Ověřte core_getAccessStatus: granted_scopes jsou skutečně udělené rozsahy, configured_scopes serverová konfigurace. wiki:read je základ, wiki:write zápis stránek, wiki:media:read čtení příloh a wiki:media:write jejich zápis. Při chybějícím scope potvrďte nový OAuth souhlas. Ověřte malý testovací upload, SHA-256 a zamítnutí zakázaného cíle. Skutečné fileParams a picker/export závisejí na klientovi; testujte s reálnou přílohou. [Správa příloh](MEDIA.cs.md).
+
+### Výslovné mazání stránek (kandidát následujícího vydání)
+
+Výchozí stav je vypnuto. Správce uvede jednotlivá přesná ID ve zvláštním seznamu pro mazání, který musí být podmnožinou povoleného zápisu (nebo zápis celé wiki). Uložení odvolá tokeny. Po novém souhlasu `wiki:delete` spolu s `wiki:read` a `wiki:write` je dostupný `core_deletePage` s aktuální revizí, MD5 a `confirm: true`. Běžný prázdný zápis zůstává zakázán. Operace kontroluje ACL, zámek a viditelné indexované zpětné odkazy; index může být neúplný, správce musí předem zkontrolovat i ostatní odkazy. Historie zůstává, nejde o bezpečné vymazání tajemství. Po nejednoznačném výsledku znovu načtěte stav, neopakujte automaticky.

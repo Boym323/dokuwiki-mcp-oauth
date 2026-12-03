@@ -77,6 +77,7 @@ try {
     denied(fn()=>$exchange($rb+['scope'=>'wiki:read wiki:write']),'refresh scope escalation');
     denied(fn()=>$exchange($rb+['scope'=>'wiki:read wiki:media:read']),'refresh cannot add media read');
     denied(fn()=>$exchange($rb+['scope'=>'wiki:read wiki:media:write']),'refresh cannot add media write');
+    denied(fn()=>$exchange($rb+['scope'=>'wiki:read wiki:write wiki:delete']),'refresh cannot add deletion scope');
     $new=$exchange($rb);
     denied(fn()=>$authenticate($tokens['access_token']),'old access token revoked');
     check($authenticate($new['access_token'])->getAttribute('oauth_user_id')===$cfg['user'],'refresh succeeds');

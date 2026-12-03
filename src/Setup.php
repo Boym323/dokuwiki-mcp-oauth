@@ -124,7 +124,7 @@ final class Setup
     }
 
     /** Change an existing managed config without replacing keys or native token. */
-    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null,?bool $mediaAclAll=null,?int $streamMib=null,?int $streamTimeout=null): ?string {
+    public static function update(string $action,?string $callback=null,bool $writes=false,array $pages=[],?array $mediaIds=null,?array $fileHosts=null,?bool $publicHttps=null,?bool $mediaAclAll=null,?int $streamMib=null,?int $streamTimeout=null,?array $deletePages=null): ?string {
         self::checkEnvironment();
         $cfg=config();
         $dir=$cfg['state_dir'];
@@ -158,6 +158,10 @@ final class Setup
                 if($writes&&!$pages) throw new RuntimeException('Write mode requires an explicit page allowlist.');
                 $cfg['enable_writes']=$writes;
                 $cfg['write_pages']=array_values(array_unique($pages));
+                $deletes=$deletePages??($cfg['delete_pages']??[]);
+                if(!ToolPolicy::validDeletePages($deletes,$writes,$cfg['write_pages'])) throw new RuntimeException('Invalid page deletion policy.');
+                if($deletes!==($cfg['delete_pages']??[])) $cfg['page_delete_epoch']=bin2hex(random_bytes(32));
+                $cfg['delete_pages']=$deletes;
                 if($mediaAclAll!==null && $mediaAclAll!==($cfg['media_write_acl_all']??false)) {
                     $cfg['media_write_acl_all']=$mediaAclAll;
                     $cfg['media_write_epoch']=bin2hex(random_bytes(32));
