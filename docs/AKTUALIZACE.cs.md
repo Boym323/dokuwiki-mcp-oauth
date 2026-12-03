@@ -53,3 +53,7 @@ Po instalaci restartujte PHP workery. Ověřte ruční náhled na DSM, včetně 
 ## Přechod v0.5.6 → v0.6.0
 
 Diskový režim výchozí vypnutý, po restartu PHP ověřte stav a aktivujte pouze záměrně. Otestujte 32 MiB před vyššími limity. Rollback kódu ani snížení limitu nemaže přílohy, ale velké přílohy mohou vyžadovat nativní správu. [Přenosy a limity](MEDIA.cs.md).
+
+## Přechod v0.6.0 → v0.6.1
+
+Stávající nastavení streamu zůstává. Aktivní režim nově zahrnuje 3MF, s dalšími limity rozbalených dat a XML; vypnutý režim beze změny. Restartujte PHP a ověřte diagnostiku a přenos. Při rollbacku mohou velké 3MF vyžadovat nativní správu. Viz [limity 3MF](MEDIA.cs.md).

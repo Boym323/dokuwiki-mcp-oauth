@@ -78,3 +78,5 @@ Aktuální omezení: připojení ChatGPT a řízený zápis byly ověřeny na je
 Na DSM může `stat` spuštěný jako root hlásit 0770 a `sudo -u http stat` 0777 u stejného souboru. Diagnostika uvádí pohled PHP, ne efektivní ACL. Od v0.5.6 je ruční náhled v obou případech čtecí a nezapisuje; pro skutečnou změnu postupujte dle [správy příloh](MEDIA.cs.md).
 
 Diskový přenos: stream_busy znamená obsazenou lane nebo nedávný osiřelý staging; stream_disk_space nedostatečnou rezervu, stream_storage_unsafe nevyhovující privátní soubor. Při timeoutu nejdřív načtěte stav a digest. Neodstraňujte zámek ani aktivní staging. [Přenosy](MEDIA.cs.md).
+
+3MF při diskovém režimu: media_mime_denied znamená nevyhovující ZIP, CRC, OPC/XML či limit dekomprese; media_validation_timeout překročení času validace. Viz [limity 3MF](MEDIA.cs.md). Samotná vyšší velikostní konfigurace bezpečnostní limity ZIP/XML nezvyšuje.

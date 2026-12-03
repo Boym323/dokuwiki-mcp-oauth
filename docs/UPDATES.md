@@ -53,3 +53,7 @@ Restart PHP workers after installation. Verify manual preview on DSM, including 
 ## Upgrade v0.5.6 → v0.6.0
 
 Disk streaming defaults to off. Restart PHP, verify status, opt in only deliberately. Test 32 MiB before higher limits. Code rollback/lower limits do not delete attachments, but large files may require native management. [Transfer limits](MEDIA.md).
+
+## Upgrade v0.6.0 → v0.6.1
+
+Existing stream settings remain. Opt-in mode now includes 3MF, subject to expanded ZIP/XML bounds; off mode unchanged. Restart PHP and check diagnostics and transfer. On rollback large 3MF may need native management. See [3MF limits](MEDIA.md).
