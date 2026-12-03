@@ -8,7 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.6.4 – 2026-12-03
+
 - Volitelný režim mazání celé wiki: samotná `*` v seznamu `delete_pages` pouze se zápisem celé wiki (`write_pages=['*']`). Výchozí zákaz, samostatný OAuth scope a revokace při změně, přesné ID jednotlivého cíle, nativní ACL, preconditions, viditelné indexované zpětné odkazy a historie beze změny. Nový diagnostický příznak `page_delete_acl_all`; žádné hromadné mazání ani automatické povolení při aktualizaci.
+
+## v0.6.3 – 2026-12-03
+
+- Zkrácení výhradního mediálního zámku: při streamovaném uploadu/náhradě 3MF se náročná ZIP/XML validace provádí v privátní fázi proxy; nativní jednorázový intent nese důkaz vázaný na velikost/SHA-256 a MIME, po převzetí stage se znovu ověří hash, současná MIME politika, identita, ACL, revize a bezpečný zápis. Restore a ostatní operace zachovávají dosavadní validaci. Sdílený zámek čeká nejvýše přibližně 750 ms, výhradní konverze 1500 ms; bezpečná obnova sdíleného zámku při neúspěšné konverzi. Opakování pouze získání zámku, nikoli nejednoznačného zápisu. Srozumitelné HTTP 503 pro HTML GET/HEAD, JSON API zachováno, Retry-After 5. Diagnostika limitů a doby zamčení/validace v logu bez obsahu nebo URL.
 
 ## v0.6.2 – 2026-12-03
 

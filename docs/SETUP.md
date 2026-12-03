@@ -1,14 +1,14 @@
-# v0.6.2 setup wizard without SSH
+# v0.6.3 setup wizard without SSH
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
 [Home](../README.en.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Guide for v0.6.2; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
+Guide for v0.6.3; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
 
 ## 1. Installation
 
-- Download **mcpoauth-v0.6.2.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download **mcpoauth-v0.6.3.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 

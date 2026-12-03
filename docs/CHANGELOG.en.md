@@ -8,7 +8,13 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.6.4 – 2026-12-03
+
 - Optional wiki-wide page deletion: `*` alone in `delete_pages` only with wiki-wide writes (`write_pages=['*']`). Default deny, independent OAuth scope and revocation on policy changes, exact individual target IDs, native ACL, preconditions, visible indexed backlinks and history unchanged. New `page_delete_acl_all` diagnostic flag; no bulk deletion or implicit enablement on upgrade.
+
+## v0.6.3 – 2026-12-03
+
+- Shorter exclusive media guard: streamed 3MF upload/replace performs expensive ZIP/XML validation in private proxy staging; the one-time native intent carries a size/SHA-256/MIME-bound receipt. Native claim rechecks hash, current MIME policy, identity, ACL, revision and safe save. Restore and other operations retain existing validation. Shared acquisition waits approximately 750 ms, exclusive conversion 1500 ms; restore shared coordination on failed conversion. Retry acquisition only, never ambiguous writes. Friendly HTTP 503 for HTML GET/HEAD; API JSON and Retry-After 5 retained. Wait limits in diagnostics and guard/validation timing in logs without payloads or URLs.
 
 ## v0.6.2 – 2026-12-03
 

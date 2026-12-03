@@ -1,4 +1,4 @@
-# Attachment management – v0.6.2
+# Attachment management – v0.6.3
 
 [Čeština](MEDIA.cs.md) | **English**
 
@@ -66,3 +66,7 @@ Rollback to v0.5.4 leaves the MIME file and changes intact; code rollback is not
 ### Large 3MF since v0.6.1
 
 When streaming is enabled, the configured compressed attachment limit also applies to 3MF. Original bytes including slicer settings are preserved. Preflight ZIP: max 4096 entries, 8 MiB central directory, ordinary single-disk ZIP (no ZIP64 directory), STORE/DEFLATE, no encryption, unsafe paths, case-insensitive duplicate entries, links or known active components. Expanded bounds: 512 MiB per model, 768 MiB total, 32 MiB per other entry, 256 KiB required OPC metadata; ratio max 200:1 except entries up to 1 MiB. Actual size and CRC checked by chunks. 3D/3dmodel.model, content type and root relationship required. XMLReader reads UTF-8 XML/model/rels directly from ZIP stream, no DTD, entities, external relationships, extraction, DOM or LIBXML_PARSEHUGE; 30 million nodes total, depth 128, 64 attributes per node, native timeout minus 10 seconds for validation. Not full geometry or 3MF specification validation; some variants may be rejected. Streaming off retains legacy validation and 8 MiB limit. After rollback to 0.6.0, large 3MF may require native management. Production acceptance requires real ChatGPT 3MF transfer, matching SHA-256 and DSM time/RSS measurement.
+
+### Shorter exclusive lock since v0.6.3
+
+Streamed 3MF upload/replace validates ZIP/XML in the private proxy phase before native dispatch, without the wiki-wide exclusive guard. The one-time intent carries an internal validation receipt bound to exact size, SHA-256 and MIME. Native claim rechecks hash before and after taking ownership, current MIME, identity, ACL, revision and save. The receipt is not a client argument. Restore, digest, delete and other formats retain their previous guard scope. Total client operation time may include download, validation and native save, not one timeout. Shared acquisition waits about 750 ms, exclusive conversion 1500 ms; failed conversion restores the shared lock or ends the request with 503. Longer contention can still produce 503. Only lock acquisition is retried, never the write. Reread target and digest after ambiguous results. Never delete or replace the live lock inode.

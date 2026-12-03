@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.6.2. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.6.3. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -89,3 +89,7 @@ From v0.5.6 manual preview also works with PHP-reported 0777 on DSM; compare bot
 ### Opt-in disk transfer since v0.6.0
 
 Off after upgrade. In Settings → Import files from ChatGPT select 32/64/128/256/512 MiB for binary STL, PDF, ZIP, archives, database files, PCAP and RouterOS backup. Per-phase timeout 25–180 s. Private staging with SHA-256, free-space and concurrency checks, without whole-file Base64 between PHP processes. From v0.6.1, opt-in disk streaming also supports 3MF with bounded ZIP/XML validation and no extraction to disk. Other formats, large ASCII STL, inline content and picker export retain legacy limits. Client or DSM capacity is not guaranteed. Test the host before enabling or raising the limit; [details and rollback](docs/MEDIA.md).
+
+### Media guard since v0.6.3
+
+Expensive streamed 3MF upload/replace validation runs outside the exclusive guard; native save preserves ACL, revision, MIME and SHA-256. Shared acquisition waits approximately 750 ms, exclusive conversion 1500 ms. Longer contention may still return HTTP 503; re-read state after ambiguous writes rather than blindly retrying. See [troubleshooting](docs/TROUBLESHOOTING.md).

@@ -61,3 +61,7 @@ Existing stream settings remain. Opt-in mode now includes 3MF, subject to expand
 ## Upgrade v0.6.1 → v0.6.2
 
 Page deletion remains disabled after upgrade. Existing OAuth tokens do not gain the new scope. If deletion is needed, review references and history, enter exact allowed IDs in administration, save (revokes tokens), and grant new OAuth consent. Verify `page_delete_configured` and `page_delete_authorized` through `core_getAccessStatus` and test a disposable page. Before rolling back disable deletion and revoke tokens; rolling back code does not restore deleted pages. Historical revisions remain. [Procedure](CHATGPT.md).
+
+## Upgrade v0.6.2 → v0.6.3
+
+Guard and internal intent changes require the usual drain and PHP worker restart. Preserve existing media-lock inode/ACL, settings and data. Check version, wait limits, 3MF upload and concurrent web navigation. Code rollback supported; do not change lock file or media history. Page deletion remains opt-in as in v0.6.2.
