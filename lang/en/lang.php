@@ -292,3 +292,17 @@ $lang['error_stream_settings'] = 'Invalid disk streaming settings.';
 
 $lang['delete_pages'] = 'Pages allowed for deletion (exact IDs or * alone for wiki-wide mode)';
 $lang['delete_pages_help'] = 'An empty list disables deletion. * alone permits wiki-wide deletion only with wiki-wide writes (*). Do not mix * with IDs. Each deletion requires a concrete ID, confirmation, current revision, MD5, ACL and wiki:delete consent. Review references and history before each deletion. Saving revokes tokens. Historical revisions remain.';
+$lang['monitor_title']='MCP monitoring';
+$lang['monitor_help']='Authenticated MCP requests only. JSON bytes are not total network or media transfer. Best-effort collection may omit events during contention or when the cap is reached.';
+$lang['monitor_unavailable']='Monitoring temporarily unavailable.';
+$lang['monitor_disabled']='Monitoring disabled.';
+$lang['monitor_window']='Summary for %d UTC days, retention %d days.';
+$lang['monitor_count']='Requests';
+$lang['monitor_errors']='Error responses';
+$lang['monitor_guard_busy']='media_guard_busy responses';
+$lang['monitor_in']='Received JSON bytes';
+$lang['monitor_out']='Sent JSON bytes';
+$lang['monitor_max_ms']='Maximum latency (ms)';
+$lang['monitor_full_days']='Days near log cap';
+$lang['monitor_avg']='Mean latency (ms)';
+$lang['monitor_operation']='Operation';

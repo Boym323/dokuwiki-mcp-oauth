@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- První iterace monitoringu autentizovaných MCP operací: omezený metadatový audit, JSON bajty, latence, chybové odpovědi a přehled v diagnostice. Retence v privátní konfiguraci; bez obsahu a tajných údajů.
+
 ## v0.7.3 – 2026-12-03
 
 - Oprava výpisu archivovaných revizí přílohy po smazání nebo přesunu: nativní chráněná alternativa pro chybějící aktuální ID, kontrola identity, READ ACL, guardu, cest a limitů; bez zápisu changelogu a bez osobních údajů. Stávající historie aktuálních souborů nezměněna.

@@ -292,3 +292,17 @@ $lang['error_stream_settings'] = 'Neplatné nastavení diskového přenosu.';
 
 $lang['delete_pages'] = 'Povolené stránky pro mazání (přesná ID, nebo samotná * pro celou wiki)';
 $lang['delete_pages_help'] = 'Prázdný seznam zakazuje mazání. Samotná * povolí mazání v celé wiki pouze při zápisu celé wiki (*). Nekombinujte * s ID. Každé smazání vyžaduje konkrétní ID, potvrzení, aktuální revizi, MD5, ACL a souhlas wiki:delete. Před každým smazáním zkontrolujte odkazy a historii. Uložení odvolá tokeny. Historické revize zůstávají.';
+$lang['monitor_title']='Monitoring MCP';
+$lang['monitor_help']='Přehled pouze autentizovaných MCP požadavků. Bajty JSON nejsou celkový síťový ani mediální přenos. Sběr je best-effort, při souběhu či dosažení limitu mohou záznamy chybět.';
+$lang['monitor_unavailable']='Monitoring dočasně nedostupný.';
+$lang['monitor_disabled']='Monitoring vypnutý.';
+$lang['monitor_window']='Přehled za %d UTC dnů, retence %d dnů.';
+$lang['monitor_count']='Požadavky';
+$lang['monitor_errors']='Chybové odpovědi';
+$lang['monitor_guard_busy']='Odpovědi media_guard_busy';
+$lang['monitor_in']='Přijaté JSON bajty';
+$lang['monitor_out']='Odeslané JSON bajty';
+$lang['monitor_max_ms']='Maximální latence (ms)';
+$lang['monitor_full_days']='Dny poblíž limitu logu';
+$lang['monitor_avg']='Průměrná latence (ms)';
+$lang['monitor_operation']='Operace';

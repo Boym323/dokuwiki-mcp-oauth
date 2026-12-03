@@ -19,6 +19,7 @@ require_once __DIR__.'/src/MediaAudit.php';
 require_once __DIR__.'/src/FileShape.php';
 require_once __DIR__.'/src/Upstream.php';
 
+$monitorStarted=hrtime(true);
 try {
     $c=config();
     checkRequestOrigin($c);
@@ -28,6 +29,7 @@ try {
         if($request->getAttribute('oauth_client_id')!==$c['client_id']||
            $request->getAttribute('oauth_user_id')!==$c['user']) throw new RuntimeException('Token identity mismatch');
     } catch(Throwable) {json(['error'=>'invalid_token'],401,challenge($c));}
+    \DokuWikiMcpOAuth\Monitoring::begin($c,$monitorStarted);
     $scopes=$request->getAttribute('oauth_scopes',[]);
     $configuredScopes=supportedScopes($c);
     // Never infer media:read from a legacy wiki:read grant. Existing tokens
@@ -37,10 +39,12 @@ try {
     header('Cache-Control: no-store');
     if($_SERVER['REQUEST_METHOD']!=='POST') json(['error'=>'method_not_allowed'],405,['Allow'=>'POST']);
     $body=file_get_contents('php://input',false,null,0,2*1024*1024+1);
+    \DokuWikiMcpOAuth\Monitoring::input(is_string($body)?strlen($body):0);
     if(!is_string($body)||strlen($body)>2*1024*1024) json(['error'=>'request_too_large'],413);
     try {$rpc=json_decode($body,false,128,JSON_THROW_ON_ERROR);} catch(JsonException) {
         json(['jsonrpc'=>'2.0','id'=>null,'error'=>['code'=>-32700,'message'=>'Parse error']]);
     }
+    \DokuWikiMcpOAuth\Monitoring::input(strlen($body),$rpc,ToolPolicy::allowedTools($configuredScopes));
     $id=($rpc instanceof stdClass)?($rpc->id??null):null;
     if(!is_string($id)&&!is_int($id)) $id=null;
     try {
@@ -65,6 +69,7 @@ try {
     }
     $method=$rpc->method;
     if(in_array($method,['notifications/initialized','notifications/cancelled'],true)) {
+        \DokuWikiMcpOAuth\Monitoring::finish([],202,0);
         http_response_code(202);exit;
     }
     if($id===null) json(['error'=>'id_required'],400);

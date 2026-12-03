@@ -8,6 +8,7 @@ require_once __DIR__.'/ToolPolicy.php';
 require_once __DIR__.'/MediaGuard.php';
 require_once __DIR__.'/MediaMutation.php';
 require_once __DIR__.'/FileImport.php';
+require_once __DIR__.'/Monitoring.php';
 
 function emit(ResponseInterface $response): never {
     http_response_code($response->getStatusCode());
@@ -15,7 +16,9 @@ function emit(ResponseInterface $response): never {
     echo (string)$response->getBody(); exit;
 }
 function json(array $data,int $status=200,array $headers=[]): never {
-    emit(new Response($status,['Content-Type'=>'application/json','Cache-Control'=>'no-store']+$headers,json_encode($data,JSON_THROW_ON_ERROR)));
+    $encoded=json_encode($data,JSON_THROW_ON_ERROR);
+    Monitoring::finish($data,$status,strlen($encoded));
+    emit(new Response($status,['Content-Type'=>'application/json','Cache-Control'=>'no-store']+$headers,$encoded));
 }
 function config(): array {
     umask(0077);
