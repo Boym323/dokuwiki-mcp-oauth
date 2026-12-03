@@ -273,10 +273,34 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
+  artifact_roundtrip:
+    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcpoauth-candidate
+          path: candidate
+      - name: Validate downloaded candidate without publishing
+        run: |
+          set -euo pipefail
+          cd candidate
+          test -s mcpoauth-candidate.zip
+          test -s mcpoauth-candidate.zip.sha256
+          test -s release-notes.md
+          sha256sum -c mcpoauth-candidate.zip.sha256
+          unzip -tq mcpoauth-candidate.zip
+          unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          echo "PASS candidate upload/download round trip and SHA-256"
+
   release-v080-stable:
     # Publish only from the original repository's main branch after full validation.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
-    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.artifact_roundtrip.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
+    needs: [verify, artifact_roundtrip]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -284,7 +308,7 @@ jobs:
       group: mcpoauth-v0.8.0
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: mcpoauth-candidate
           path: release
