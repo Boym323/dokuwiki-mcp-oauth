@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.5.6. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.6.0. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -39,7 +39,7 @@ The administration interface follows the wiki's Czech or English language; other
 - Upload one or a batch of 1–3 real attachments to destinations allowed by ACL and configured attachment policy; batch uploads never overwrite and are not atomic. After partial failure, re-read destinations before retrying.
 - Append 1–3 links to existing readable attachments after reading the current page revision and MD5. Linking does not alter media ACL; filenames may become visible to page readers.
 - Export a readable attachment into ChatGPT via the picker after explicit consent and SHA-256 verification, max 1 MiB. File library availability depends on the client; larger files use native ACL-aware download links.
-- Import PDF, ZIP and selected images up to 12 MiB only with a finite PHP memory_limit and at least 192 MiB remaining in both PHP processes; otherwise 8 MiB. Other formats remain at 8 MiB, model Base64 at 64 KiB. Not streaming or a host RAM guarantee. After rollback to v0.5.0, attachments above 8 MiB may require native media management.
+- Import PDF, ZIP and selected images up to 12 MiB only with a finite PHP memory_limit and at least 192 MiB remaining in both PHP processes; otherwise 8 MiB. Other formats remain at 8 MiB, model Base64 at 64 KiB. This is the legacy buffered path, not a host RAM guarantee. After rollback to v0.5.0, attachments above 8 MiB may require native media management.
 - Admin overview groups saved exact destinations by namespace without broadening permissions.
 
 ## Architecture and security
@@ -74,7 +74,7 @@ Enable **Allow attachment writes according to DokuWiki ACL (no ID list required)
 
 ### Technical attachments (from v0.5.3)
 
-Expanded validated catalog and MIME diagnostics; see [example local MIME configuration](docs/mime.technical.conf). Merge only needed mappings into DokuWiki's conf/mime.local.conf; all new types require forced download. Store sensitive configuration and backups in protected namespaces only. Text UTF-8 checks, structured JSON/XML checks, bounded Office/3MF ZIP metadata checks and binary signatures do not constitute malware scanning or restore verification. RouterOS backup headers are based on the community format documentation at https://github.com/BigNerd95/RouterOS-Backup-Tools#header-structure; encrypted content is never decrypted. Before rollback to 0.5.2 remove new IDs from the exact list, not the files. New formats are limited to 8 MiB.
+Expanded validated catalog and MIME diagnostics; see [example local MIME configuration](docs/mime.technical.conf). Merge only needed mappings into DokuWiki's conf/mime.local.conf; all new types require forced download. Store sensitive configuration and backups in protected namespaces only. Text UTF-8 checks, structured JSON/XML checks, bounded Office/3MF ZIP metadata checks and binary signatures do not constitute malware scanning or restore verification. RouterOS backup headers are based on the community format documentation at https://github.com/BigNerd95/RouterOS-Backup-Tools#header-structure; encrypted content is never decrypted. Before rollback to 0.5.2 remove new IDs from the exact list, not the files. New formats have a legacy 8 MiB limit unless reviewed for disk streaming.
 
 ### Local MIME management (v0.5.4)
 
@@ -82,6 +82,10 @@ Administration can preview and explicitly apply individual or all missing catalo
 
 ### Administration and Synology DSM (v0.5.6)
 
-Dashboard cards, section navigation, format groups and filter. MIME management previews selected missing formats and applies them with a private backup if the safety checks pass (since v0.5.4). v0.5.6 explains the specific blocked file, mode and UID/GID and provides a manual preview. On DSM with inherited ACLs it does not change ownership, permissions or bypass automatic-write checks. See [attachment management](docs/MEDIA.md). Automatic replacement preserving extended DSM ACLs is not verified. Transfer limits and OAuth permissions are unchanged.
+Dashboard cards, section navigation, format groups and filter. MIME management previews selected missing formats and applies them with a private backup if the safety checks pass (since v0.5.4). v0.5.6 explains the specific blocked file, mode and UID/GID and provides a manual preview. On DSM with inherited ACLs it does not change ownership, permissions or bypass automatic-write checks. See [attachment management](docs/MEDIA.md). Automatic replacement preserving extended DSM ACLs is not verified. OAuth permissions were unchanged by that administration revision.
 
 From v0.5.6 manual preview also works with PHP-reported 0777 on DSM; compare both SHA-256 hashes before manual editing. Automatic mutation still rejects group/world-write modes. Groups start collapsed with a missing-only filter.
+
+### Opt-in disk transfer since v0.6.0
+
+Off after upgrade. In Settings → Import files from ChatGPT select 32/64/128/256/512 MiB for binary STL, PDF, ZIP, archives, database files, PCAP and RouterOS backup. Per-phase timeout 25–180 s. Private staging with SHA-256, free-space and concurrency checks, without whole-file Base64 between PHP processes. Other formats, large ASCII STL, inline content and picker export retain legacy limits. Client or DSM capacity is not guaranteed. Test the host before enabling or raising the limit; [details and rollback](docs/MEDIA.md).

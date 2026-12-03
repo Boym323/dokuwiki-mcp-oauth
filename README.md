@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.5.6. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.6.0. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -39,7 +39,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 - Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do cílů podle ACL a nastaveného režimu příloh; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.
 - Vložení 1–3 odkazů na existující čitelné přílohy do stránky po načtení její aktuální revize a MD5. Odkaz nemění ACL médií; názvy mohou být viditelné čtenářům stránky.
 - Export čitelné přílohy do ChatGPT pomocí pickeru s výslovným souhlasem a ověřením SHA-256, max 1 MiB. Knihovna souborů závisí na podpoře klienta; větší přílohy lze stáhnout nativním ACL odkazem.
-- Import PDF, ZIP a vybraných obrázků až 12 MiB pouze při konečném PHP memory_limit a nejméně 192 MiB volné rezervy v každém z obou PHP procesů; jinak 8 MiB. Ostatní formáty 8 MiB, modelové Base64 64 KiB. Nejde o streamování ani záruku RAM celého hostu. Při rollbacku do v0.5.0 mohou přílohy nad 8 MiB vyžadovat nativní správu médií.
+- Import PDF, ZIP a vybraných obrázků až 12 MiB pouze při konečném PHP memory_limit a nejméně 192 MiB volné rezervy v každém z obou PHP procesů; jinak 8 MiB. Ostatní formáty 8 MiB, modelové Base64 64 KiB. Jde o původní bufferovanou cestu; nejde o záruku RAM celého hostu. Při rollbacku do v0.5.0 mohou přílohy nad 8 MiB vyžadovat nativní správu médií.
 - Přehled uložených přesných cílů podle namespace v administraci bez rozšiřování oprávnění. [Podrobný postup](docs/MEDIA.cs.md).
 
 ## Architektura a bezpečnost
@@ -78,6 +78,10 @@ Rozšířený katalog a MIME diagnostika: viz [technické přílohy](docs/MEDIA.
 
 ### Administrace a Synology DSM (v0.5.6)
 
-Přehledové karty, navigace sekcí, skupiny formátů a filtr. V sekci MIME lze vybrat nepřipravené formáty, zobrazit náhled a potvrdit bezpečný zápis s privátní zálohou (od v0.5.4). Pokud soubor nevyhovuje bezpečnostním kontrolám, v0.5.6 zobrazí konkrétní důvod, režim a UID/GID a nabídne ruční náhled. Na DSM s dědičnými ACL nemění vlastníka ani oprávnění a neobchází automatickou kontrolu. Ruční postup viz [správa příloh](docs/MEDIA.cs.md). Automatická výměna souborů s rozšířenými DSM ACL dosud není ověřena. Limity a OAuth oprávnění se nemění.
+Přehledové karty, navigace sekcí, skupiny formátů a filtr. V sekci MIME lze vybrat nepřipravené formáty, zobrazit náhled a potvrdit bezpečný zápis s privátní zálohou (od v0.5.4). Pokud soubor nevyhovuje bezpečnostním kontrolám, v0.5.6 zobrazí konkrétní důvod, režim a UID/GID a nabídne ruční náhled. Na DSM s dědičnými ACL nemění vlastníka ani oprávnění a neobchází automatickou kontrolu. Ruční postup viz [správa příloh](docs/MEDIA.cs.md). Automatická výměna souborů s rozšířenými DSM ACL dosud není ověřena. V této revizi administrace zůstala OAuth oprávnění nezměněna.
 
 Od v0.5.6 ruční náhled funguje i při 0777 hlášeném PHP na DSM; před ruční úpravou ověřte oba SHA-256. Automatická mutace nadále odmítá skupinový i world-write režim. Kategorie jsou sbalené a výchozí filtr zobrazuje chybějící typy.
+
+### Diskový přenos od v0.6.0 (opt-in)
+
+Po aktualizaci je vypnutý. V administraci Nastavení → Import souborů z ChatGPT lze povolit 32/64/128/256/512 MiB pro binární STL, PDF, ZIP, archivy, databázové soubory, PCAP a RouterOS backup. Čas každé fáze 25–180 s. Staging je privátní, s kontrolou SHA-256, diskové rezervy a souběhu; bez Base64 celého velkého souboru mezi PHP procesy. Ostatní formáty, velké ASCII STL, inline a picker export zůstávají na dosavadních limitech. Nejde o garantovaný limit klienta nebo DSM. Před nasazením a zvýšením limitu otestujte hostitele; [podrobnosti a rollback](docs/MEDIA.cs.md).
