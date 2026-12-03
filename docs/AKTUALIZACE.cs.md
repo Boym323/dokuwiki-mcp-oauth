@@ -97,3 +97,7 @@ Monitor využívá stávající chráněný state_dir; nevyžaduje migraci OAuth
 ### Připravovaný přechod mezi hlavními verzemi závislostí
 
 Nativní instalátor DokuWiki přepisuje soubory, ale bez seznamu deleted.files neodstraní staré soubory. Starší aktualizátory správně odmítají odlišný strom souborů. Připravovaný mezikrok ponechává PSR-7 2.x a přidává bezpečné odstranění pouze nadbytečných souborů vendor, jejichž obsah odpovídá ověřené záloze. Při jakékoli jiné odchylce obnoví zálohu. Přímý upgrade na PSR-7 3.x ze starého updateru zatím není podporovaný ani ověřený. Před nasazením mezikroku a následného vydání musí projít migrační testy. Držte provoz odstavený do restartu všech PHP workerů a ověření.
+
+## Přechod v0.8.0 → v0.8.1
+
+Kompatibilní mezikrok zachovává PSR-7 2.13.6 a uzamyká všech 17 produkčních balíčků. Zálohujte kód, konfiguraci, data i privátní OAuth stav. Použijte pouze publikovaný ZIP v0.8.1 s ověřeným SHA-256; pokud není dostupný, neinstalujte kandidáta ani zdrojový ZIP. Aktualizaci provádějte při odstaveném MCP provozu, poté restartujte všechny PHP workery a ověřte verzi, stav OAuth, čtení, oprávnění a diagnostiku. Rollback ověřuje přesný původní strom kódu. PSR-7 3.x není součástí tohoto vydání; před jeho nasazením musí být samostatně ověřena migrace a návrat. Tento mezikrok není nezávislým bezpečnostním auditem ani vydáním v1.0.0.
