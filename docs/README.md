@@ -1,6 +1,6 @@
 # Documentation / Dokumentace
 
-Code target: v0.8.2. Published baseline before this release is v0.8.1; check Releases for current availability. Install only the [verified release ZIP](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), not an automatic source archive.
+Published baseline: v0.8.2 (3 December 2026); main may contain unreleased changes. Check Releases for current availability. Install only the [verified release ZIP](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), not an automatic source archive.
 
 | Oblast / Topic | Čeština | English |
 |---|---|---|
@@ -14,8 +14,15 @@ Code target: v0.8.2. Published baseline before this release is v0.8.1; check Rel
 | Update and rollback | [Aktualizace](AKTUALIZACE.cs.md) | [Updates](UPDATES.md) |
 | Catalogue | [Katalog](CATALOG.cs.md) | [Catalogue](CATALOG.md) |
 | Release readiness | [Připravenost](RELEASE_READINESS.cs.md) | [Readiness](RELEASE_READINESS.en.md) |
+| Architecture | [Architektura](ARCHITECTURE.cs.md) | [Architecture](ARCHITECTURE.en.md) |
+| MCP API | [Rozhraní](API.cs.md) | [API](API.en.md) |
+| Compatibility | [Kompatibilita](COMPATIBILITY.cs.md) | [Compatibility](COMPATIBILITY.en.md) |
+| Testing | [Testování](TESTING.cs.md) | [Testing](TESTING.en.md) |
+| Release procedure | [Vydávání](RELEASING.cs.md) | [Releasing](RELEASING.en.md) |
+| Threat model | [Model hrozeb](THREAT_MODEL.cs.md) | [Threat model](THREAT_MODEL.en.md) |
+| Roadmap | [Plán](ROADMAP.cs.md) | [Roadmap](ROADMAP.en.md) |
 | Changelog | [Změny](CHANGELOG.md) | [Changes](CHANGELOG.en.md) |
 
-Project policies: [Contributing](../CONTRIBUTING.md) · [Support](../SUPPORT.md) · [Security](../SECURITY.md) · [Code of conduct](../CODE_OF_CONDUCT.md).
+Project policies: [Repository instructions](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md) · [Contributing](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CONTRIBUTING.md) · [Support](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SUPPORT.md) · [Security](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Code of conduct](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CODE_OF_CONDUCT.md).
 
 Maintainer checklist: [GitHub repository configuration](GITHUB_CONFIGURATION.md). This records proposed settings, not proof they are enabled.

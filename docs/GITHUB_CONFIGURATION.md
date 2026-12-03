@@ -1,6 +1,6 @@
 # GitHub repository configuration / Nastavení GitHubu
 
-Public repository: Boym323/dokuwiki-mcp-oauth. Suggested values below are **not claims of applied account-level settings**. The repository files provide community documentation and templates once merged; Settings/General, Security, rulesets and About require the maintainer's GitHub UI or an authorized repository-administration API.
+Public repository: Boym323/dokuwiki-mcp-oauth. Suggested values below are **not claims of applied account-level settings**. Community files and templates are present in main since PR #42; their actual GitHub UI behaviour and Dependabot activity require verification; Settings/General, Security, rulesets and About require the maintainer's GitHub UI or an authorized repository-administration API.
 
 ## About
 
@@ -25,6 +25,10 @@ Public repository: Boym323/dokuwiki-mcp-oauth. Suggested values below are **not 
 | Funding | Not configured: no verified funding destination or sponsor consent. |
 | Social preview | Use public plugin logo or anonymized screenshot; no production data. |
 | Pages | Optional; repository documentation already provides public guides. No duplicate publishing without decision. |
+
+## Required check names
+
+Use the actual successful run to select required checks: E2E verify for PHP 8.4 and 8.5, PHP compatibility for both versions, and candidate artifact round-trip. Do not require release-only or scheduled recovery jobs on PRs (they are intentionally skipped). Before enforcing a ruleset, test it on a disposable PR and confirm the single-maintainer approval/recovery workflow. Enable private vulnerability reporting and confirm the private channel works; do not assume configuration from SECURITY.md alone.
 
 ## Ověření
 

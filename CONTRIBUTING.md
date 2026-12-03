@@ -4,7 +4,9 @@ Thank you for helping improve DokuWiki MCP OAuth. Read the [documentation index]
 
 ## Development
 
-- Use PHP 8.4 with Composer 2 and the extensions listed in composer.json. PHP 8.5 has unit/library CI coverage; full DokuWiki compatibility is not yet asserted.
+Follow the mandatory [repository instructions](AGENTS.md), [test methodology](docs/TESTING.en.md) and [release procedure](docs/RELEASING.en.md).
+
+- Use PHP 8.4 with Composer 2 and the extensions listed in composer.json. PHP 8.5 has unit/library and full isolated CLI-server E2E coverage in PR #51; this does not assert production PHP-FPM compatibility.
 - Install dependencies with `composer install --no-interaction --no-dev --prefer-dist`. Do not commit vendor, private configuration, credentials or fixture state.
 - Run `composer audit --no-dev`, `php tests/tool_policy.php`, `php tests/api_contract.php`, `php tests/monitoring.php`, `php tests/monitoring_load.php`, `php tests/oauth_flow.php` and `python3 tests/check_docs.py`. The authoritative full test procedure is in the CI workflows; the end-to-end harness needs a disposable Linux environment, local HTTPS fixture and pinned migration assets. Do not execute its host-network setup on production.
 - Create a focused feature branch and PR. Include reproduction, tests, compatibility and security effects, rollback considerations, and both changelogs for functional changes. Do not change VERSION or release assets without an approved release decision.
