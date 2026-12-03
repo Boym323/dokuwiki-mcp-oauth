@@ -44,6 +44,7 @@ def php_string(value):
 
 class Proxy(http.server.BaseHTTPRequestHandler):
     deny_data = False
+    native_intent_hook = None
     def log_message(self, *_):
         pass
     def do_GET(self):
@@ -71,6 +72,11 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             path = "/lib/plugins/mcpoauth/oauth.php?action=resource-metadata"
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n) if n else None
+        hook=type(self).native_intent_hook
+        if hook is not None and body and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
+            payload=json.loads(body)
+            if payload.get("params",{}).get("name")=="plugin_mcpoauth_executeMediaIntent":
+                hook(payload["params"]["arguments"]["nonce"])
         headers = {k:v for k,v in self.headers.items()
                    if k.lower() not in ("connection", "transfer-encoding", "host")}
         headers.update({"Host":"localhost:18443","X-Forwarded-Proto":"https"})
@@ -251,8 +257,9 @@ $conf['mediarevisions']=1;
                 ctx=ssl.create_default_context(cafile=str(cert))
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-                def req(url,data=None,token=None,origin=None):
+                def req(url,data=None,token=None,origin=None,accept=None):
                     headers={}
+                    if accept is not None: headers["Accept"]=accept
                     if origin is not None:headers["Origin"]=origin
                     if token:headers["Authorization"]="Bearer "+token
                     if isinstance(data,dict):
@@ -747,10 +754,33 @@ $conf['mediarevisions']=1;
                     assert not mfile.exists()
                     fcntl.flock(held,fcntl.LOCK_UN)
                     fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                    status(rpc(UPSTREAM,"tools/list",token=native),503,"native API blocked during exclusive media mutation")
-                    status(req(BASE+"/doku.php?id=nodered"),503,"web UI blocked during exclusive media mutation")
-                    fcntl.flock(held,fcntl.LOCK_UN)
-                created=result(tool("core_uploadMedia",a,mt))
+                    blocked=status(rpc(UPSTREAM,"tools/list",token=native),503,"native API blocked during exclusive media mutation")
+                    assert js(blocked)=={"error":"media_guard_busy"} and blocked[1]["Retry-After"]=="5"
+                    blocked=status(req(BASE+"/doku.php?id=nodered"),503,"web UI JSON for non-browser request")
+                    assert js(blocked)=={"error":"media_guard_busy"}
+                    friendly=status(req(BASE+"/doku.php?id=nodered",accept="text/html"),503,"browser receives friendly busy page")
+                    assert "dočasně obsazená".encode() in friendly[2] and friendly[1]["Retry-After"]=="5"
+                    blocked=status(rpc(MCP,"tools/list",token=mt),503,"OAuth proxy preserves native busy status")
+                    assert js(blocked)=={"error":"media_guard_busy"}
+                    timer=threading.Timer(.25,lambda:fcntl.flock(held,fcntl.LOCK_UN))
+                    timer.start()
+                    status(req(BASE+"/doku.php?id=nodered"),200,"short exclusive contention clears without HTTP 503")
+                    timer.join()
+                # Release a competing native reader only after the actual
+                # mutation dispatch, proving the exclusive conversion retries.
+                with guard.open("r+b") as held:
+                    fcntl.flock(held,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                    timers=[]
+                    def release_reader(nonce):
+                        timer=threading.Timer(.35,lambda:fcntl.flock(held,fcntl.LOCK_UN))
+                        timers.append(timer);timer.start()
+                    Proxy.native_intent_hook=release_reader
+                    try: created=result(tool("core_uploadMedia",a,mt))
+                    finally:
+                        Proxy.native_intent_hook=None
+                        for timer in timers:timer.join()
+                    assert len(timers)==1
+                    print("PASS bounded exclusive conversion retries acquisition without replaying mutation",flush=True)
                 assert created["ok"] and mfile.read_bytes()==first and created["sha256"]==a["sha256"]
                 rejected(tool("core_uploadMedia",upload_args(mid,second),mt),"media creation cannot overwrite")
                 assert mfile.read_bytes()==first
@@ -984,7 +1014,36 @@ $conf['mediarevisions']=1;
                             rejected(tool("core_uploadMediaFile",stream_args("/"+invalid+".3mf",tid),at),"3MF invalid package "+invalid)
                             assert not tf.exists()
                         rejected(tool("core_uploadMediaFile",stream_args("/small.3mf","secret:stream-denied.3mf"),at),"3MF native ACL denied")
-                        model3=result(tool("core_uploadMediaFile",stream_args("/large.3mf",tid),at))
+                        # Observe the private receipt at the real native RPC boundary.
+                        # The proxy must have completed expensive validation before
+                        # acquiring the wiki-wide exclusive guard.
+                        observed=[]
+                        def inspect_receipt(nonce):
+                            intent=json.loads((state/("media-intent-"+nonce+".json")).read_text())
+                            rec=intent["validated"]
+                            assert rec=={"format":"3mf","mime":"application/octet-stream","download":True,
+                                         "size":original3.stat().st_size,"sha256":sha3}
+                            assert intent["stage"]=={"size":rec["size"],"sha256":rec["sha256"]}
+                            with guard.open("r+b") as held:
+                                fcntl.flock(held,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                                fcntl.flock(held,fcntl.LOCK_UN)
+                            observed.append(nonce)
+                        # Corrupt only disposable test receipt metadata to prove native rejection.
+                        def bad_receipt(nonce):
+                            path=state/("media-intent-"+nonce+".json")
+                            obj=json.loads(path.read_text())
+                            obj["validated"]["sha256"]="0"*64
+                            path.write_text(json.dumps(obj))
+                        Proxy.native_intent_hook=bad_receipt
+                        try:
+                            rejected(tool("core_uploadMediaFile",stream_args("/small.3mf",tid),at),"tampered validation receipt rejected")
+                            assert not tf.exists()
+                        finally: Proxy.native_intent_hook=None
+                        Proxy.native_intent_hook=inspect_receipt
+                        try: model3=result(tool("core_uploadMediaFile",stream_args("/large.3mf",tid),at))
+                        finally: Proxy.native_intent_hook=None
+                        assert len(observed)==1
+                        print("PASS 3MF validation receipt before native lock, exact hash and MIME binding",flush=True)
                         assert model3["size"]==original3.stat().st_size and model3["sha256"]==sha3
                         with tf.open("rb") as fp: assert hashlib.file_digest(fp,"sha256").hexdigest()==sha3
                         assert result(tool("core_getMediaDigest",{"media":tid},at))["sha256"]==sha3

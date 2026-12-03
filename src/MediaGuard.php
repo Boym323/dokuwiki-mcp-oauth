@@ -179,7 +179,7 @@ final class MediaGuard {
         $method=$_SERVER['REQUEST_METHOD']??'';
         $script=realpath($_SERVER['SCRIPT_FILENAME']??'');
         $html=in_array($method,['GET','HEAD'],true)&&
-            $script!==false&&$script===realpath(DOKU_INC.'doku.php')&&
+            defined('DOKU_INC')&&$script!==false&&$script===realpath(DOKU_INC.'doku.php')&&
             str_contains(strtolower($_SERVER['HTTP_ACCEPT']??''),'text/html');
         if($html) {
             header('Content-Type: text/html; charset=UTF-8');
