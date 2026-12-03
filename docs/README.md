@@ -1,6 +1,6 @@
 # Documentation / Dokumentace
 
-Code target: v0.8.1. Published baseline before this release is v0.8.0; check Releases for current availability. Install only the [verified release ZIP](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), not an automatic source archive.
+Code target: v0.8.2. Published baseline before this release is v0.8.1; check Releases for current availability. Install only the [verified release ZIP](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), not an automatic source archive.
 
 | Oblast / Topic | Čeština | English |
 |---|---|---|
