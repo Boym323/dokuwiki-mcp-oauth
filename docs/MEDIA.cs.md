@@ -1,4 +1,4 @@
-# Správa příloh – v0.8.0
+# Správa příloh – v0.8.1
 
 **Čeština** | [English](MEDIA.md)
 
