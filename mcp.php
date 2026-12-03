@@ -108,6 +108,8 @@ try {
             $digestAvailable=in_array('plugin_mcpoauth_mediaDigest',$native,true);
             $value=['version'=>trim(file_get_contents(__DIR__.'/VERSION')),
                 'granted_scopes'=>$scopes,'configured_scopes'=>$configuredScopes,
+                'page_delete_configured'=>in_array('wiki:delete',$configuredScopes,true),
+                'page_delete_authorized'=>in_array('wiki:delete',$scopes,true)&&in_array('wiki:write',$scopes,true),
                 'media_version_supported'=>$mediaSupported,'binary_enabled'=>$binarySupported,
                 'guard_ready'=>\DokuWikiMcpOAuth\MediaGuard::available(),
                 'media_destinations_configured'=>MediaMutation::destinationsConfigured($c),
@@ -309,10 +311,10 @@ try {
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
-        if(in_array($name,['core_savePage','core_appendPage'],true)) {
+        if(in_array($name,['core_savePage','core_appendPage','core_deletePage'],true)) {
             try {
                 $upstream->write($name,$args);
-                $result=['content'=>[['type'=>'text','text'=>'Page write confirmed. Re-read the page and its revision.']],'isError'=>false];
+                $result=['content'=>[['type'=>'text','text'=>($name==='core_deletePage'?'Page deletion confirmed. Historical revision retained.':'Page write confirmed. Re-read the page and its revision.')]],'isError'=>false];
             } catch(WikiToolException $e) {
                 $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous write failed.']],'isError'=>true];
             }
@@ -337,6 +339,18 @@ try {
             'description'=>'Read current OAuth scopes and media readiness flags; no credentials, file IDs, paths, or URLs. Does not change anything.',
             'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
             'annotations'=>(object)['readOnlyHint'=>true,'destructiveHint'=>false,'openWorldHint'=>false,'idempotentHint'=>true]];
+        if(in_array('core_deletePage',$allowed,true)) {
+            $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_deletePage'));
+            $tools[]=(object)['name'=>'core_deletePage',
+                'description'=>'Explicit destructive operation: delete one existing administrator-allowlisted page only after user authorization, current revision and MD5, native ACL and visible indexed backlink checks. History remains; not a secure purge. Review other references independently.',
+                'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
+                    'page'=>(object)['type'=>'string','maxLength'=>255],
+                    'expected_revision'=>(object)['type'=>'integer','minimum'=>1],
+                    'expected_hash'=>(object)['type'=>'string','pattern'=>'^[a-f0-9]{32}$'],
+                    'confirm'=>(object)['type'=>'boolean','enum'=>[true]]],
+                    'required'=>['page','expected_revision','expected_hash','confirm'],'additionalProperties'=>false],
+                'annotations'=>(object)['readOnlyHint'=>false,'destructiveHint'=>true,'openWorldHint'=>false,'idempotentHint'=>false]];
+        }
         if($mediaSupported && in_array('core_searchMedia',$allowed,true) &&
             in_array('core_listMedia',array_map(static fn($t)=>$t->name??null,$tools),true)) {
             $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_searchMedia'));
@@ -493,7 +507,7 @@ try {
                 unset($tool->inputSchema->properties->user,$tool->inputSchema->properties->groups);
             }
             if($write) {
-                $tool->description.=' Requires the current revision and MD5 hash from core_getPageInfo; for a new page use revision 0 and empty hash. Writes require DokuWiki ACL and either an explicitly allowed page ID or administrator-enabled wiki-wide write mode.';
+                $tool->description='Write nonempty page content only. Empty or whitespace-only text is denied; use the separately authorized delete operation if enabled. Requires the current revision and MD5 hash from core_getPageInfo; for a new page use revision 0 and empty hash. Writes require DokuWiki ACL and either an explicitly allowed page ID or administrator-enabled wiki-wide write mode.';
                 $tool->inputSchema->properties->expected_revision=(object)['type'=>'integer','description'=>'Current revision, or 0 for creation'];
                 $tool->inputSchema->properties->expected_hash=(object)['type'=>'string','description'=>'Current MD5 hash, or empty for creation'];
                 $tool->inputSchema->required=array_values(array_unique(array_merge($tool->inputSchema->required??[],['expected_revision','expected_hash'])));

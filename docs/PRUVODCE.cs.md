@@ -1,14 +1,14 @@
-# Průvodce nastavením v0.6.1 bez SSH
+# Průvodce nastavením v0.6.2 bez SSH
 
 **Čeština** | [English](SETUP.md)
 
 [Úvod](../README.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Návod pro aktuální administraci v0.6.1. Každé nové nasazení nejprve ověřte na testovací kopii wiki a začněte pouze čtením.
+Návod pro aktuální administraci v0.6.2. Každé nové nasazení nejprve ověřte na testovací kopii wiki a začněte pouze čtením.
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.6.1.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v0.6.2.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -43,7 +43,7 @@ Pokud průvodce selže, přejděte na [diagnostiku](DIAGNOSTIKA.cs.md). Ruční 
 
 Další verze lze instalovat z administrace: [aktualizace a obnova](AKTUALIZACE.cs.md).
 
-Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny stránky, ke kterým má účet MCP odpovídající ACL. Pro úpravu je nutné ACL Edit, pro vytvoření Create. Mazání zůstává zakázáno. Změna odvolá současné OAuth tokeny.
+Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny stránky, ke kterým má účet MCP odpovídající ACL. Pro úpravu je nutné ACL Edit, pro vytvoření Create. Mazání je standardně zakázáno. Od v0.6.2 lze povolit pouze konkrétní přesná ID stránek ve zvláštním seznamu pro mazání. Zkontrolujte odkazy a historii, uložte konfiguraci a udělte nový souhlas `wiki:delete` spolu s `wiki:read` a `wiki:write`. Historie revizí se nemaže. Změna odvolá současné OAuth tokeny.
 
 ## Přehled administrace od v0.5.4
 

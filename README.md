@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.6.1. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.6.2. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -49,7 +49,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 - Metadata RFC 8414 a RFC 9728, PKCE S256, jednorázové autorizační kódy, časově omezené tokeny a rotace obnovovacích tokenů s detekcí opakovaného použití.
 - Souhlas prostřednictvím existující relace DokuWiki, ochrana CSRF a kontrola identity core_whoAmI. Původní token se nepředává OAuth klientovi; platí ACL DokuWiki.
 - Klíče a stav tokenů v neveřejném externím nebo chráněném datovém adresáři, mimo repozitář. HTTPS, kontrola Host a Origin. Provozovatel musí nastavit limity požadavků a omezit citlivé logování na reverse proxy.
-- Rozsahy `wiki:read` (stránky, povinný základ), `wiki:write` (zápis stránek), `wiki:media:read` (čtení příloh) a `wiki:media:write` (zápis povolených příloh); výchozí režim pouze pro čtení. Od v0.4.7 je nutný výslovný souhlas s mediálním čtením i při upgradu ze starší verze. `core_getAccessStatus` ukazuje skutečná oprávnění aktuálního tokenu a stav mediálních předpokladů. Discovery zobrazuje konfigurované možnosti, chybějící rozsah při volání vyvolá OAuth výzvu bez provedení operace. Zápis do výslovně povolených stránek nebo celé wiki (`*`) podle ACL, s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů, přesunu a mazání. Audit zápisů bez obsahu a tajných údajů.
+- Rozsahy `wiki:read` (stránky, povinný základ), `wiki:write` (zápis stránek), `wiki:media:read` (čtení příloh) a `wiki:media:write` (zápis povolených příloh); výchozí režim pouze pro čtení. Od v0.4.7 je nutný výslovný souhlas s mediálním čtením i při upgradu ze starší verze. `core_getAccessStatus` ukazuje skutečná oprávnění aktuálního tokenu a stav mediálních předpokladů. Discovery zobrazuje konfigurované možnosti, chybějící rozsah při volání vyvolá OAuth výzvu bez provedení operace. Zápis do výslovně povolených stránek nebo celé wiki (`*`) podle ACL, s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů a přesunu. Výslovné mazání od v0.6.2 pouze přes `core_deletePage`, přesná ID schválená správcem a samostatný rozsah `wiki:delete`. Audit zápisů bez obsahu a tajných údajů.
 - Průvodce umožňuje výměnu tajného klíče, odvolání současných tokenů a lokální diagnostiku.
 
 ## Ověření a podmínky nasazení
@@ -66,7 +66,7 @@ Každé nové nasazení vyžaduje vlastní kontrolu ACL, HTTPS, ochrany úloži�
 - [Specifikace MCP autorizace](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [Referenční fork (není bezpečný pro nasazení bez úprav)](https://github.com/NFAcz/dokuwiki-plugin-mcp)
 
-Režim zápisu do celé wiki: povolte omezený zápis a zadejte samotnou `*` do seznamu stránek. Nadále platí ACL účtu MCP a zákaz mazání. Změna odvolá současné OAuth tokeny.
+Režim zápisu do celé wiki: povolte omezený zápis a zadejte samotnou `*` do seznamu stránek. Nadále platí ACL účtu MCP. Samotné `*` mazání nepovoluje; vyžaduje samostatný seznam přesných ID, nový OAuth souhlas a explicitní potvrzení. Historie zůstává. Změna odvolá současné OAuth tokeny.
 
 ### Režim příloh bez seznamu ID (od v0.5.2)
 

@@ -14,6 +14,10 @@ return [
     'enable_writes' => false,
     // Exact canonical IDs only. Start with a dedicated staging/test page.
     'write_pages' => ['playground:mcpoauth_test'],
+    // Explicit deletion targets (subset of write_pages); empty disables wiki:delete.
+    // Rotate epoch to a fresh random 64-hex value whenever changing these targets.
+    'delete_pages' => [],
+    'page_delete_epoch' => '',
     // Media writes require explicit ACL mode or exact IDs, a fresh epoch and a prepared guard.
     'media_write_acl_all' => false,
     'media_write_ids' => [],

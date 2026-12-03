@@ -452,6 +452,7 @@ $conf['mediarevisions']=1;
                 tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
+                assert "core_deletePage" not in names, "Deletion must be disabled by default"
                 assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
                 assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & names)
                 assert {"core_uploadMedia","core_uploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=names
@@ -1052,6 +1053,107 @@ $conf['mediarevisions']=1;
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                     print("PASS empty disabled policy after ACL-only opt-out",flush=True)
 
+                # Explicit page deletion: real native savePage with separate admin policy
+                # and OAuth scope. Only synthetic fixture pages are ever removed.
+                assert "wiki:delete" not in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion disabled by default"))["scopes_supported"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                du=BASE+"/doku.php?id=start&do=admin&page=mcpoauth"
+                dp=status(req(du),200,"page deletion policy form")
+                assert b'name="delete_pages"' in dp[2]
+                dcsrf=re.search(rb'name="sectok" value="([^"]+)"',dp[2]).group(1).decode()
+                target="playground:delete_fixture"
+                refpage="playground:delete_reference"
+                dsave={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
+                       "callback":CALLBACK,"enable_writes":"yes",
+                       "write_pages":"playground:mcpoauth_fixture\nnodered\n"+target+"\n"+refpage+"\nsecret:private",
+                       "delete_pages":target+"\nsecret:private","media_write_ids":"","media_file_hosts":"",
+                       "media_file_mode":"exact","media_stream_mib":"0","change_confirm":"yes","sectok":dcsrf}
+                status(req(du,{**dsave,"delete_pages":"*"}),200,"wildcard deletion rejected")
+                cfg_before=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert not cfg_before.get("delete_pages",[])
+                status(req(du,{**dsave,"delete_pages":"start"}),200,"deletion outside write allowlist rejected")
+                cfg_before=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert not cfg_before.get("delete_pages",[])
+                status(req(du,dsave),200,"administrator enables exact page deletion targets")
+                cfg_after=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert cfg_after["delete_pages"]==[target,"secret:private"]
+                assert len(cfg_after["page_delete_epoch"])==64
+                assert "wiki:delete" in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion scope configured"))["scopes_supported"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                def page_delete_token(scope):
+                    v=secrets.token_urlsafe(64)
+                    dq={**q,"scope":scope,"state":secrets.token_hex(24),
+                        "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).decode().rstrip("=")}
+                    consent=status(req(url(dq)),200,"page policy OAuth consent")
+                    if "wiki:delete" in scope:
+                        assert b"wiki:delete" in consent[2]
+                    csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
+                    grant=status(req(url(dq),{"csrf":csrf,"approve":"yes"}),302,"page policy OAuth grant")
+                    code=urllib.parse.parse_qs(urllib.parse.urlparse(grant[1]["Location"]).query)["code"][0]
+                    return js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))["access_token"]
+                wt=page_delete_token("wiki:read wiki:write")
+                ds=result(tool("core_getAccessStatus",token=wt))
+                assert ds["page_delete_configured"] and not ds["page_delete_authorized"]
+                result(tool("core_savePage",{"page":target,"text":"====== Deletion fixture ======\nOriginal content","expected_revision":0,"expected_hash":""},wt))
+                di=result(tool("core_getPageInfo",{"page":target},wt))
+                pre={"page":target,"expected_revision":di["revision"],"expected_hash":di["hash"],"confirm":True}
+                denied=tool("core_deletePage",pre,wt)
+                assert denied["result"]["isError"] and "wiki:delete" in denied["result"]["_meta"]["mcp/www_authenticate"][0]
+                dt=page_delete_token("wiki:read wiki:write wiki:delete")
+                ds=result(tool("core_getAccessStatus",token=dt))
+                assert ds["page_delete_authorized"]
+                descriptors=js(status(rpc(MCP,"tools/list",token=dt),200,"delete descriptor"))["result"]["tools"]
+                dd=next(d for d in descriptors if d["name"]=="core_deletePage")
+                assert dd["annotations"]["destructiveHint"] and not dd["annotations"]["readOnlyHint"]
+                assert dd["securitySchemes"]==[{"type":"oauth2","scopes":["wiki:read","wiki:write","wiki:delete"]}]
+                rejected(tool("core_savePage",{k:v for k,v in pre.items() if k!="confirm"}|{"text":""},dt),"blank ordinary save still denied with delete scope")
+                rejected(tool("core_deletePage",{**pre,"confirm":False},dt),"deletion needs explicit confirmation")
+                rejected(tool("core_deletePage",{**pre,"expected_hash":"0"*32},dt),"stale delete hash denied")
+                rejected(tool("core_deletePage",{**pre,"expected_revision":di["revision"]-1},dt),"stale delete revision denied")
+                ni=result(tool("core_getPageInfo",{"page":"nodered"},dt))
+                rejected(tool("core_deletePage",{**pre,"page":"nodered","expected_revision":ni["revision"],"expected_hash":ni["hash"]},dt),"ordinary write allowlist cannot grant deletion")
+                rejected(tool("core_deletePage",{**pre,"page":"secret:private"},dt),"native ACL denies deletion")
+                result(tool("core_savePage",{"page":refpage,"text":"[["+":"+target+"]]","expected_revision":0,"expected_hash":""},dt))
+                time.sleep(1.1)
+                # Reindex explicitly to exercise native indexed backlink checking.
+                command("php",str(wiki/"bin/indexer.php"),"-c")
+                assert refpage in result(tool("core_getPageBackLinks",{"page":target},native,url=UPSTREAM))
+                denied=tool("core_deletePage",pre,dt)
+                assert denied["result"]["isError"] and "delete_page_referenced" in denied["result"]["content"][0]["text"]
+                ri=result(tool("core_getPageInfo",{"page":refpage},dt))
+                time.sleep(1.1)
+                result(tool("core_savePage",{"page":refpage,"text":"Reference removed","expected_revision":ri["revision"],"expected_hash":ri["hash"]},dt))
+                command("php",str(wiki/"bin/indexer.php"),"-c")
+                assert not result(tool("core_getPageBackLinks",{"page":target},native,url=UPSTREAM))
+                result(tool("core_deletePage",pre,dt))
+                rejected(tool("core_getPageInfo",{"page":target},dt),"deleted page absent")
+                old=result(tool("core_getPageInfo",{"page":target,"rev":di["revision"]},dt))
+                assert old["hash"]==di["hash"]
+                assert "Original content" in result(tool("core_getPage",{"page":target,"rev":di["revision"]},dt))
+                assert not (wiki/"data/pages/playground/delete_fixture.txt").exists()
+                assert result(tool("core_getPageInfo",{"page":"nodered"},dt))["hash"]==ni["hash"]
+                rejected(tool("core_deletePage",pre,dt),"repeat deletion rejected")
+                print("PASS native page deletion, independent OAuth, exact allowlist, ACL, stale revision, backlink and retained history",flush=True)
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                dp=status(req(du),200,"page deletion disable form")
+                dcsrf=re.search(rb'name="sectok" value="([^"]+)"',dp[2]).group(1).decode()
+                status(req(du,{**dsave,"delete_pages":"","sectok":dcsrf}),200,"disable page deletion")
+                cfg_disabled=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert cfg_disabled["delete_pages"]==[] and cfg_disabled["page_delete_epoch"]!=cfg_after["page_delete_epoch"]
+                status(rpc(MCP,"tools/list",token=dt),401,"deletion policy change revokes old token")
+                assert "wiki:delete" not in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion scope removed"))["scopes_supported"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                print("PASS deletion opt-out and token revocation",flush=True)
+
                 # Admin wizard: exercise a clean install in the same disposable wiki.
                 (wiki/"conf/mcpoauth.path").unlink()
                 managed=tmp/"managed-state"
@@ -1276,7 +1378,7 @@ $conf['mediarevisions']=1;
                 cz=status(req(admin_url),200,"Czech administration")
                 assert "Místní diagnostika".encode() in cz[2], f"locale page: {re.findall(rb'<html[^>]*>|<h[12][^>]*>.*?</h[12]>',cz[2])[:12]!r}; admin-required={b'Administrator browser login required' in cz[2]}; invalid-config={b'Existing configuration is invalid' in cz[2]}; translated-invalid={'Existující konfigurace je neplatná'.encode() in cz[2]}"
                 assert "Povolit zápis wiki stránek podle ACL".encode() in cz[2]
-                assert "Nainstalovaná verze 0.6.1".encode() in cz[2] and "Verze 0.6.1 (předběžná)".encode() not in cz[2]
+                assert "Nainstalovaná verze 0.6.2".encode() in cz[2] and "Verze 0.6.2 (předběžná)".encode() not in cz[2]
                 assert "Přehled provozu".encode() in cz[2] and b'id="mcpoauth-tokens"' in cz[2]
                 assert "Odvolat všechny současné tokeny".encode() in cz[2]
                 assert b"wiki:read wiki:write" in cz[2] and b"client_secret_basic" in cz[2]
@@ -1288,7 +1390,7 @@ $conf['mediarevisions']=1;
                 switch_locale("de")
                 fallback=status(req(admin_url),200,"English plugin fallback in German wiki")
                 assert b"Local diagnostics" in fallback[2]
-                assert b"Installed version 0.6.1" in fallback[2] and b"Version 0.6.1 (preview)" not in fallback[2]
+                assert b"Installed version 0.6.2" in fallback[2] and b"Version 0.6.2 (preview)" not in fallback[2]
                 assert b"Operational overview" in fallback[2] and b"OAuth token management" in fallback[2]
                 assert b'id="mcpoauth-media-targets"' in fallback[2] and b"Saved destinations:" in fallback[2]
                 print("PASS Czech localization and English fallback preserve settings",flush=True)
@@ -1481,7 +1583,7 @@ $conf['mediarevisions']=1;
                 assert b"Enter a valid version" in invalid_tag[2]
                 old_tag=status(req(admin_url,{**tag_form,"update_tag":"0.4.6"}),200,"older tag denied by admin")
                 assert b"requested version is not newer" in old_tag[2]
-                no_fingerprint=status(req(admin_url,{**tag_form,"mcpoauth_action":"update_apply","update_version":"0.6.2","update_confirm":"yes"}),200,"missing confirmation fingerprint denied")
+                no_fingerprint=status(req(admin_url,{**tag_form,"mcpoauth_action":"update_apply","update_version":"0.6.3","update_confirm":"yes"}),200,"missing confirmation fingerprint denied")
                 assert b"Release selection changed" in no_fingerprint[2]
                 assert not (moved/"conf/mcpoauth-update.pending").exists()
                 # Reject update actions without explicit confirmation or CSRF,
@@ -1501,7 +1603,7 @@ $conf['mediarevisions']=1;
                 status(rpc(MCP,"tools/list",token=token),503,"MCP blocked after interrupted update")
                 marker.unlink()
                 archive=tmp/"verified-fixture-update.zip"
-                for action,expected in [("install","0.6.2"),("rollback","0.6.1")]:
+                for action,expected in [("install","0.6.3"),("rollback","0.6.2")]:
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_transaction.php"),
                         str(moved),action,str(archive)],cwd=str(moved),check=True,timeout=120)
                     assert (moved/"lib/plugins/mcpoauth/VERSION").read_text().strip()==expected
@@ -1600,7 +1702,11 @@ $conf['mediarevisions']=1;
                     assert hashlib.sha256(stable060_zip.read_bytes()).hexdigest()=="3145effc9cb189831e8a7f3c3855465e57cb23a1f6c143d4c7943feed11511ea"
                     with zipfile.ZipFile(stable060_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.6.0"
-                    candidate_zip=tmp/"candidate-0.6.1.zip"
+                    stable061_zip=Path(os.environ["MCP_STABLE_061_ZIP"]).resolve()
+                    assert hashlib.sha256(stable061_zip.read_bytes()).hexdigest()=="7a3040395cf3ff7f70bb9f2af8c26dc3d0baa2254518068aca49569d78ed044e"
+                    with zipfile.ZipFile(stable061_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.6.1"
+                    candidate_zip=tmp/"candidate-0.6.2.zip"
                     with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             z.write(ROOT/f,"mcpoauth/"+f)
@@ -1626,62 +1732,65 @@ $conf['mediarevisions']=1;
                     assert result(tool("core_whoAmI",token=token))["login"]==USER
                     legacy_token=None
                     for mode,from_v,to_v,package in [
-                        ("deny","0.3.0","0.6.1",candidate_zip),
+                        ("deny","0.3.0","0.6.2",candidate_zip),
                         ("install","0.3.0","0.3.1",bridge_zip),
-                        ("install","0.3.1","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.3.1",candidate_zip),
+                        ("install","0.3.1","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.3.1",candidate_zip),
                         ("install","0.3.1","0.4.0",preview_zip),
-                        ("install","0.4.0","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.0",candidate_zip),
+                        ("install","0.4.0","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.0",candidate_zip),
                         ("install","0.4.0","0.4.1",previous_zip),
-                        ("install","0.4.1","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.1",candidate_zip),
+                        ("install","0.4.1","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.1",candidate_zip),
                         ("install","0.4.1","0.4.2",diagnostic_zip),
-                        ("install","0.4.2","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.2",candidate_zip),
+                        ("install","0.4.2","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.2",candidate_zip),
                         ("install","0.4.2","0.4.3",compat_zip),
-                        ("install","0.4.3","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.3",candidate_zip),
+                        ("install","0.4.3","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.3",candidate_zip),
                         ("install","0.4.3","0.4.4",public_zip),
-                        ("install","0.4.4","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.4",candidate_zip),
+                        ("install","0.4.4","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.4",candidate_zip),
                         ("install","0.4.4","0.4.5",guard_zip),
-                        ("install","0.4.5","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.5",candidate_zip),
+                        ("install","0.4.5","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.5",candidate_zip),
                         ("install","0.4.5","0.4.6",acl_zip),
-                        ("install","0.4.6","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.6",candidate_zip),
+                        ("install","0.4.6","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.6",candidate_zip),
                         ("install","0.4.6","0.4.7",scope_zip),
-                        ("install","0.4.7","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.7",candidate_zip),
+                        ("install","0.4.7","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.7",candidate_zip),
                         ("install","0.4.7","0.4.8",updater_zip),
-                        ("install","0.4.8","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.4.8",candidate_zip),
+                        ("install","0.4.8","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.4.8",candidate_zip),
                         ("install","0.4.8","0.5.0",stable050_zip),
-                        ("install","0.5.0","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.0",candidate_zip),
+                        ("install","0.5.0","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.0",candidate_zip),
                         ("install","0.5.0","0.5.1",stable051_zip),
-                        ("install","0.5.1","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.1",candidate_zip),
+                        ("install","0.5.1","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.1",candidate_zip),
                         ("install","0.5.1","0.5.2",stable052_zip),
-                        ("install","0.5.2","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.2",candidate_zip),
+                        ("install","0.5.2","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.2",candidate_zip),
                         ("install","0.5.2","0.5.3",stable053_zip),
-                        ("install","0.5.3","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.3",candidate_zip),
+                        ("install","0.5.3","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.3",candidate_zip),
                         ("install","0.5.3","0.5.4",stable054_zip),
-                        ("install","0.5.4","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.4",candidate_zip),
+                        ("install","0.5.4","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.4",candidate_zip),
                         ("install","0.5.4","0.5.5",stable055_zip),
-                        ("install","0.5.5","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.5",candidate_zip),
+                        ("install","0.5.5","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.5",candidate_zip),
                         ("install","0.5.5","0.5.6",stable056_zip),
-                        ("install","0.5.6","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.5.6",candidate_zip),
+                        ("install","0.5.6","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.5.6",candidate_zip),
                         ("install","0.5.6","0.6.0",stable060_zip),
-                        ("install","0.6.0","0.6.1",candidate_zip),
-                        ("rollback","0.6.1","0.6.0",candidate_zip),
-                        ("install","0.6.0","0.6.1",candidate_zip),
+                        ("install","0.6.0","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.6.0",candidate_zip),
+                        ("install","0.6.0","0.6.1",stable061_zip),
+                        ("install","0.6.1","0.6.2",candidate_zip),
+                        ("rollback","0.6.2","0.6.1",candidate_zip),
+                        ("install","0.6.1","0.6.2",candidate_zip),
                     ]:
                         subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                             str(moved),mode,from_v,to_v,str(package)],cwd=str(moved),check=True,timeout=120)
@@ -1705,16 +1814,17 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_whoAmI",token=token))["login"]==USER
                         assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
                         ns={t["name"] for t in js(status(rpc(MCP,"tools/list",token=token),200,"migration tools list after restart"))["result"]["tools"]}
-                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1")), (expected,sorted(ns))
-                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
-                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
-                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
+                        assert ("core_listMedia" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2")), (expected,sorted(ns))
+                        assert ("core_probeMediaFile" in ns)==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
+                        assert ("core_openMediaPicker" in ns)==(expected in ("0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
+                        assert ("core_inspectMediaFile" in ns)==(expected in ("0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
                         assert not ({"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles"} & ns)
-                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
-                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
-                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
-                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
-                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"))
+                        assert "core_deletePage" not in ns, "Upgrade must not enable page deletion"
+                        assert ("core_pickerExportMedia" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
+                        assert ("core_appendMediaLinks" in ns)==(expected in ("0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
+                        assert ("core_getAccessStatus" in ns)==(expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
+                        assert (root/"action.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
+                        assert (root/"remote.php").exists()==(expected in ("0.4.0","0.4.1","0.4.2","0.4.3","0.4.4","0.4.5","0.4.6","0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"))
                         if expected=="0.4.6" and mode=="install":
                             # Obtain a real legacy access token from the published v0.4.6,
                             # not a mocked token or one minted with the new implementation.
@@ -1731,41 +1841,42 @@ $conf['mediarevisions']=1;
                             legacy_token=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":pcfg["client_id"],
                                 "client_secret":ps,"redirect_uri":CALLBACK,"code":lcode,"code_verifier":lv,"resource":MCP}),200,"published legacy token"))["access_token"]
                             assert result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token))["id"]=="mediaopen:sample.txt"
-                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1") and legacy_token is not None:
+                        if expected in ("0.4.7","0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2") and legacy_token is not None:
                             legacy_status=result(tool("core_getAccessStatus",token=legacy_token))
                             assert set(legacy_status["granted_scopes"])=={"wiki:read","wiki:write"}
                             assert "After migration" in result(tool("core_getPage",{"page":ppage},legacy_token))
                             legacy_denied=tool("core_getMediaInfo",{"media":"mediaopen:sample.txt"},legacy_token)
                             assert legacy_denied["result"]["isError"] and "wiki:media:read" in legacy_denied["result"]["_meta"]["mcp/www_authenticate"][0]
-                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1"):
+                            if expected in ("0.4.8","0.5.0","0.5.1","0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.6.0","0.6.1","0.6.2"):
                                 lr=js(status(rpc(MCP,"resources/list",token=legacy_token),200,"legacy token resource discovery after upgrade"))["result"]["resources"]
                                 assert [r["uri"] for r in lr]==["ui://mcpoauth/media-picker.html"]
                                 lc=js(status(rpc(MCP,"resources/read",{"uri":lr[0]["uri"]},legacy_token),200,"legacy token static template after upgrade"))["result"]["contents"][0]
-                                if expected=="0.6.1":
+                                if expected=="0.6.2":
                                     assert lc["text"]==(ROOT/"src/media-picker.html").read_text()
                                 else:
-                                    with zipfile.ZipFile(stable060_zip if expected=="0.6.0" else stable056_zip if expected=="0.5.6" else stable055_zip if expected=="0.5.5" else stable054_zip if expected=="0.5.4" else stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
+                                    with zipfile.ZipFile(stable061_zip if expected=="0.6.1" else stable060_zip if expected=="0.6.0" else stable056_zip if expected=="0.5.6" else stable055_zip if expected=="0.5.5" else stable054_zip if expected=="0.5.4" else stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
                                         assert lc["text"]==z.read("mcpoauth/src/media-picker.html").decode()
                             print("PASS real v0.4.6 access token survives upgrade without implicit media-read escalation",flush=True)
                         print("PASS runtime discovery and code layout after mandatory PHP restart",expected,flush=True)
                     print("PASS actual pinned v0.3.0 to bridge to candidate and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.0 to v0.6.1 and rollback with existing token and picker discovery",flush=True)
-                    print("PASS actual published v0.4.1 to v0.6.1 and rollback with existing token and diagnostic discovery",flush=True)
-                    print("PASS actual published v0.4.2 to v0.6.1 and rollback with existing token",flush=True)
-                    print("PASS actual published v0.4.3 to v0.6.1 and rollback with existing token in exact mode",flush=True)
-                    print("PASS actual published v0.4.4 to v0.6.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.5 to v0.6.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.6 to v0.6.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.7 to v0.6.1 and rollback",flush=True)
-                    print("PASS actual published v0.4.8 to v0.6.1 and rollback",flush=True)
-                    print("PASS actual published v0.5.0 to v0.6.1 and rollback",flush=True)
-                    print("PASS actual published v0.5.1 to v0.6.1 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.2 to v0.6.1 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.3 to v0.6.1 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.4 to v0.6.1 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.5 to v0.6.1 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.5.6 to v0.6.1 and rollback with legacy defaults",flush=True)
-                    print("PASS actual published v0.6.0 to v0.6.1 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.4.0 to v0.6.2 and rollback with existing token and picker discovery",flush=True)
+                    print("PASS actual published v0.4.1 to v0.6.2 and rollback with existing token and diagnostic discovery",flush=True)
+                    print("PASS actual published v0.4.2 to v0.6.2 and rollback with existing token",flush=True)
+                    print("PASS actual published v0.4.3 to v0.6.2 and rollback with existing token in exact mode",flush=True)
+                    print("PASS actual published v0.4.4 to v0.6.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.5 to v0.6.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.6 to v0.6.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.7 to v0.6.2 and rollback",flush=True)
+                    print("PASS actual published v0.4.8 to v0.6.2 and rollback",flush=True)
+                    print("PASS actual published v0.5.0 to v0.6.2 and rollback",flush=True)
+                    print("PASS actual published v0.5.1 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.2 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.3 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.4 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.5 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.5.6 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.6.0 to v0.6.2 and rollback with legacy defaults",flush=True)
+                    print("PASS actual published v0.6.1 to v0.6.2 and rollback with deletion disabled",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.

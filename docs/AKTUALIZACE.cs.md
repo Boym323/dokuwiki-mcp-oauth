@@ -57,3 +57,7 @@ Diskový režim výchozí vypnutý, po restartu PHP ověřte stav a aktivujte po
 ## Přechod v0.6.0 → v0.6.1
 
 Stávající nastavení streamu zůstává. Aktivní režim nově zahrnuje 3MF, s dalšími limity rozbalených dat a XML; vypnutý režim beze změny. Restartujte PHP a ověřte diagnostiku a přenos. Při rollbacku mohou velké 3MF vyžadovat nativní správu. Viz [limity 3MF](MEDIA.cs.md).
+
+## Přechod v0.6.1 → v0.6.2
+
+Mazání stránek zůstává po aktualizaci vypnuto. Stávající OAuth tokeny nezískají nové oprávnění. Pokud potřebujete mazání, prověřte odkazy a historii a v administraci uveďte přesná povolená ID; uložení odvolá tokeny, následuje nový OAuth souhlas. Ověřte `page_delete_configured` a `page_delete_authorized` přes `core_getAccessStatus` a testujte na postradatelné stránce. Před návratem ke starší verzi vypněte mazání a odvolejte tokeny; návrat kódu neobnovuje smazané stránky. Historické revize zůstávají. [Postup](CHATGPT.cs.md).

@@ -289,3 +289,6 @@ $lang['limit_stream'] = 'Disk import (selected binary formats)';
 $lang['stream_timeout'] = 'Timeout for each transfer phase (s)';
 $lang['stream_help'] = 'Off by default. Opt-in raises limits for binary STL, 3MF, PDF, ZIP, archives, databases, PCAP and RouterOS backup; large text, images, Office and ASCII STL retain legacy limits. One import at a time, minimum 64 MiB disk reserve, native ACL-checked save. Higher limits do not guarantee client, PHP-FPM or reverse proxy support. 3MF also has expanded ZIP and XML bounds. Test the host first; lowering the limit may require native management of existing large attachments.';
 $lang['error_stream_settings'] = 'Invalid disk streaming settings.';
+
+$lang['delete_pages'] = 'Explicit page IDs allowed for deletion (one per line, no *)';
+$lang['delete_pages_help'] = 'An empty list disables deletion. Enter only pages whose references and history you have reviewed. Requires separate wiki:delete consent, write access and ACL. Saving revokes tokens. Historical revisions remain.';

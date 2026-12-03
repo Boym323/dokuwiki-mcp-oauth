@@ -26,12 +26,12 @@ type       : admin
 lastupdate : 2026-12-03
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
-downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.6.1/mcpoauth-v0.6.1.zip
+downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.6.2/mcpoauth-v0.6.2.zip
 sourcerepo : https://github.com/Boym323/dokuwiki-mcp-oauth
 bugtracker : https://github.com/Boym323/dokuwiki-mcp-oauth/issues
 ----
 
-Guide for v0.6.1; verify the published stable release before installation. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
+Guide for v0.6.2; verify the published stable release before installation. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
 
 Documentation: [[https://github.com/Boym323/dokuwiki-mcp-oauth|Čeština]] · [[https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/README.en.md|English]]
 ```

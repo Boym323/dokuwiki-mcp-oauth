@@ -84,6 +84,13 @@ final class Upstream {
     /** A single fixed non-admin account, explicit page allowlist or wiki-wide ACL mode, optimistic precondition + wiki lock. */
     public function write(string $name,array $args): void {
         $page=$args['page'];
+        $delete=$name==='core_deletePage';
+        if($delete&&(!ToolPolicy::validDeletePageId($page)||
+            !in_array($page,$this->c['delete_pages']??[],true)||
+            ($args['confirm']??null)!==true||
+            !is_int($args['expected_revision']??null)||$args['expected_revision']<1||
+            !is_string($args['expected_hash']??null)||!preg_match('/^[a-f0-9]{32}$/D',$args['expected_hash'])))
+            throw new WikiToolException('delete_page_denied');
         if(!$this->c['enable_writes']||($this->c['write_pages']!==['*']&&!in_array($page,$this->c['write_pages'],true))||
             !is_string($page)||$page===''||str_contains($page,'*')||cleanID($page)!==$page) throw new WikiToolException('write_page_denied');
         $revision=$args['expected_revision']; $hash=$args['expected_hash'];
@@ -107,6 +114,31 @@ final class Upstream {
             if($revision===0 ? $info!==null : (!is_array($info)||($info['revision']??null)!==$revision||
                 !is_string($info['hash']??null)||!hash_equals($hash,$info['hash']))) {
                 throw new WikiToolException('revision_conflict');
+            }
+            if($delete) {
+                // Refuse ambiguous same-second history and visible indexed backlinks.
+                // Native backlinks are ACL-filtered and the index may lag: the administrator
+                // must independently review other references before authorizing an exact ID.
+                if($revision>=time()) throw new WikiToolException('delete_revision_too_recent');
+                $refs=$this->call('core_getPageBackLinks',['page'=>$page]);
+                if(!is_array($refs)||!array_is_list($refs)) throw new WikiToolException('delete_reference_check_failed');
+                foreach($refs as $ref) if(!is_string($ref)||$ref!==$page)
+                    throw new WikiToolException('delete_page_referenced');
+                // Fixed native operation; no caller-supplied text or summary.
+                if($this->call('core_savePage',['page'=>$page,'text'=>'','summary'=>'MCP: explicit page deletion','isminor'=>false])!==1)
+                    throw new WikiToolException('delete_not_confirmed');
+                try {
+                    $this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);
+                    throw new WikiToolException('delete_confirmation_failed');
+                } catch(WikiToolException $e) {
+                    if($e->getMessage()!=='missing_page') throw $e;
+                }
+                $old=$this->call('core_getPageInfo',['page'=>$page,'rev'=>$revision,'hash'=>true]);
+                if(!is_array($old)||($old['revision']??null)!==$revision||
+                    !is_string($old['hash']??null)||!hash_equals($hash,$old['hash']))
+                    throw new WikiToolException('delete_history_not_confirmed');
+                error_log('mcpoauth: delete confirmed page='.$page.' archived_revision='.$revision);
+                return;
             }
             $args['summary']='MCP: '.substr($args['summary']??'documentation update',0,200);
             if($this->call($name,$args)!==1) throw new WikiToolException('write_not_confirmed');
