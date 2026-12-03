@@ -27,8 +27,10 @@ jobs:
       - name: PHP and locked dependencies
         run: |
           php -v
-          composer validate --no-check-lock
+          test -s composer.lock
+          composer validate --no-check-publish
           composer install --no-interaction --no-dev --prefer-dist
+          git diff --exit-code -- composer.lock
           composer check-platform-reqs --no-dev
           composer audit --no-dev
           find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l

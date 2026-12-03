@@ -245,6 +245,38 @@ final class Updater
         ksort($expected);ksort($actual);
         if($actual!==$expected) throw new UpdateException('update_install');
     }
+    /** Native DokuWiki updates overlay files. A dependency upgrade may remove
+     * files; prune only obsolete vendor files whose exact bytes were backed up
+     * in this transaction. Never accept unknown files or change the manifest.
+     * Called under the exclusive lock with the pending marker set. */
+    private static function pruneObsoleteVendor(string $root,string $dir,array $p,array $expected): void {
+        if(!UpdateLock::exclusive()||!UpdateLock::pending()) throw new UpdateException('update_busy');
+        $backup=$dir.'/'.$p['backup'];
+        if(is_link($backup)||is_link($backup.'/manifest.json')) throw new UpdateException('update_backup');
+        $raw=file_get_contents($backup.'/manifest.json');
+        if(!is_string($raw)||!hash_equals($p['manifest_hash'],hash('sha256',$raw))) throw new UpdateException('update_backup');
+        $previous=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+        if(!is_array($previous)||self::tree($backup.'/code')!==$previous) throw new UpdateException('update_backup');
+        $actual=self::tree($root);
+        // Reject incomplete/modified new files and all unexpected new extras
+        // before any removal. Root manager.dat is native installer metadata.
+        foreach($expected as $rel=>$hash) {
+            if(($actual[$rel]??null)!==$hash) throw new UpdateException('update_install');
+        }
+        $obsolete=[];
+        foreach(array_diff_key($actual,$expected) as $rel=>$hash) {
+            if($rel==='manager.dat') continue;
+            if(!str_starts_with($rel,'vendor/')||($previous[$rel]??null)!==$hash)
+                throw new UpdateException('update_install');
+            $obsolete[$rel]=$hash;
+        }
+        foreach($obsolete as $rel=>$hash) {
+            $file=$root.'/'.$rel;
+            if(is_link($file)||!is_file($file)||!hash_equals($hash,(string)hash_file('sha256',$file))||!@unlink($file))
+                throw new UpdateException('update_install');
+        }
+        clearstatcache(true);
+    }
     private static function mkdir(string $path): void {
         if(is_link($path)||(!is_dir($path)&&!@mkdir($path,0700))||!is_dir($path)||!is_writable($path)) throw new UpdateException('update_backup');
     }
@@ -366,6 +398,7 @@ final class Updater
                 $native->installFromArchive($archive,'mcpoauth');
                 if(($native->getProcessed()['mcpoauth']??null)!==Installer::STATUS_UPDATED) throw new UpdateException('update_install');
             }
+            self::pruneObsoleteVendor($root,$dir,$p,$manifest);
             self::verifyInstalled($manifest,self::tree($root));
             if(self::version($root)!==$version) throw new UpdateException('update_install');
             // Best effort only: the administrator must restart/drain all PHP pools.

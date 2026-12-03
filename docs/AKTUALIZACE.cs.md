@@ -93,3 +93,7 @@ Oprava seznamu historie odstraněného média nemění OAuth ani ACL. Po instala
 ## Přechod v0.7.3 → v0.8.0
 
 Monitor využívá stávající chráněný state_dir; nevyžaduje migraci OAuth databáze nebo nový souhlas. Před nasazením zálohujte privátní data. Při rollbacku zůstanou monitorovací soubory v state_dir a starší kód je nebude spravovat; případné odstranění musí provést správce. Viz [Monitoring](MONITORING.cs.md).
+
+### Připravovaný přechod mezi hlavními verzemi závislostí
+
+Nativní instalátor DokuWiki přepisuje soubory, ale bez seznamu deleted.files neodstraní staré soubory. Starší aktualizátory správně odmítají odlišný strom souborů. Připravovaný mezikrok ponechává PSR-7 2.x a přidává bezpečné odstranění pouze nadbytečných souborů vendor, jejichž obsah odpovídá ověřené záloze. Při jakékoli jiné odchylce obnoví zálohu. Přímý upgrade na PSR-7 3.x ze starého updateru zatím není podporovaný ani ověřený. Před nasazením mezikroku a následného vydání musí projít migrační testy. Držte provoz odstavený do restartu všech PHP workerů a ověření.

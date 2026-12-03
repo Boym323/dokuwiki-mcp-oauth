@@ -8,6 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Verzování ověřeného Composer lockfile se zachováním kompatibilní sady PSR-7 2.13.6 a kontrolou neměnnosti při CI instalaci.
+
+- Příprava bezpečného přechodu závislostí: aktualizátor po nativní instalaci odstraní pouze nadbytečné soubory vendor s přesným hashem v ověřené záloze; striktní kontrola celého balíčku a rollback zachovány. PSR-7 2.x zůstává pro kompatibilní mezikrok.
+
 - Omezený retry auditního zápisu při souběhu (plánovaný rozpočet 5 ms, neblokující flock), regresní test trvale drženého zámku a měření p50/p95/p99/max pro 1, 4 a 8 zapisovačů. Bez změny ACL, OAuth a mediálního guardu.
 
 - Doplněny komunitní dokumenty, šablony hlášení a PR, CODEOWNERS, týdenní Dependabot konfigurace a veřejný dokumentační rozcestník; nastavení repozitáře evidováno jako návrh, licence zůstává k rozhodnutí.
