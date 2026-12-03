@@ -689,7 +689,20 @@ $conf['mediarevisions']=1;
                 ed=next(t for t in mtools if t["name"]=="core_pickerExportMedia")
                 assert ed["_meta"]["ui"]["visibility"]==["app"]
                 rejected(tool("core_pickerExportMedia",{"media":"secret:hidden.txt"},mt),"private export ACL")
+                # Guarded export is larger only with the configured finite memory budget.
+                (wiki/"data/media/mediaopen/export-large.txt").write_bytes(b"e"*(2*1048576))
+                (wiki/"data/media/mediaopen/export-over.txt").write_bytes(b"o"*(4*1048576+1))
+                est=result(tool("core_getAccessStatus",token=mt))
+                assert est["picker_guarded_export_available"] and est["picker_export_max_bytes"]==4*1048576
+                extended_export=tool("core_pickerExportMedia",{"media":"mediaopen:export-large.txt"},mt)["result"]
+                assert extended_export["isError"] is False and "structuredContent" not in extended_export
+                private=extended_export["_meta"]["attachment"]
+                assert private["size"]==2*1048576 and base64.b64decode(private["data"])==b"e"*(2*1048576)
+                assert private["sha256"]==hashlib.sha256(b"e"*(2*1048576)).hexdigest()
+                rejected(tool("core_pickerExportMedia",{"media":"mediaopen:export-over.txt"},mt),"guarded export hard bound")
+                rejected(tool("plugin_mcpoauth_mediaExport",{"media":"mediaopen:export-large.txt"},mt),"native export not exposed through OAuth")
                 print("PASS private export bytes, digest and scope/ACL separation",flush=True)
+                print("PASS guarded 2 MiB private export and 4 MiB bound",flush=True)
                 print("PASS file input descriptor, blocked external URL, large digest and ACL-aware browser link",flush=True)
                 if attachment is not None:
                     batch_ids=["mediawrite:batch-a.png","mediawrite:batch-b.png"]

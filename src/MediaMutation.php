@@ -240,6 +240,30 @@ final class MediaMutation {
         if($rev!==0) $value['revision']=$rev;
         return ['ok'=>true,'id'=>$id]+$value;
     }
+    /** Bounded bytes for the private picker; native debug logging must be off. */
+    public static function export(string $id,int $rev,array $c,int $maxBytes): array {
+        global $conf;
+        if(!in_array($maxBytes,[Upstream::MEDIA_EXPORT_LIMIT,Upstream::MEDIA_EXPORT_MAX],true)||
+            \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging())
+            self::denied('media_export_denied');
+        $limit=min($maxBytes,Upstream::exportLimit());
+        $info=self::digest($id,$rev,$c,$limit);
+        $file=mediaFN($id);
+        self::safePath($file,$conf['mediadir']);
+        clearstatcache(true,$file);
+        if($rev!==0&&(!is_file($file)||filemtime($file)!==$info['revision'])) {
+            $file=mediaFN($id,$info['revision']);
+            self::safePath($file,$conf['mediaolddir']);
+        }
+        $bytes=@file_get_contents($file,false,null,0,$limit+1);
+        if(!is_string($bytes)||strlen($bytes)!==$info['size']||
+            !hash_equals($info['sha256'],hash('sha256',$bytes))) self::denied('media_changed');
+        self::refreshNativeIdentity($c);
+        if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||
+            \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging())
+            self::denied('media_export_denied');
+        return $info+['encoding'=>'base64','data'=>base64_encode($bytes)];
+    }
     private static function matchExpected(?array $current,int $revision,string $hash): void {
         if($revision===0) {
             if($current!==null||$hash!=='') self::denied('revision_conflict');

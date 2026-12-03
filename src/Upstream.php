@@ -46,6 +46,29 @@ final class Upstream {
     // Limit inline content rather than treating the RPC response cap as a file limit.
     public const MEDIA_INLINE_LIMIT=65536;
     public const MEDIA_EXPORT_LIMIT=1048576;
+    public const MEDIA_EXPORT_MAX=4194304;
+    public static function exportLimit(): int {
+        $limit=ini_parse_quantity((string)ini_get('memory_limit'));
+        return $limit>0&&$limit-memory_get_usage(true)>=96*1048576?self::MEDIA_EXPORT_MAX:self::MEDIA_EXPORT_LIMIT;
+    }
+    /** Private picker only: native guard limits actual read before encoding. */
+    public function readExport(array $args): array {
+        $limit=self::exportLimit();
+        $media=$args['media'];$rev=$args['rev']??0;
+        $value=$this->call('plugin_mcpoauth_mediaExport',['media'=>$media,'rev'=>$rev,'maxBytes'=>$limit]);
+        if(!is_array($value)||($value['ok']??false)!==true||($value['id']??null)!==$media||
+            !is_int($value['revision']??null)||$value['revision']<1||($rev!==0&&$value['revision']!==$rev)||
+            !is_int($value['size']??null)||$value['size']<1||$value['size']>$limit||
+            ($value['encoding']??null)!=='base64'||!is_string($value['data']??null)||
+            strlen($value['data'])>4*(int)ceil($limit/3)||
+            !is_string($value['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$value['sha256']))
+            throw new WikiToolException('media_export_unavailable');
+        $bytes=base64_decode($value['data'],true);
+        if(!is_string($bytes)||strlen($bytes)!==$value['size']||base64_encode($bytes)!==$value['data']||
+            !hash_equals($value['sha256'],hash('sha256',$bytes))) throw new WikiToolException('media_changed');
+        unset($bytes);
+        return array_intersect_key($value,array_flip(['id','revision','size','sha256','encoding','data']));
+    }
     public function readMedia(array $args,int $limit=self::MEDIA_INLINE_LIMIT): array {
         if(!in_array($limit,[self::MEDIA_INLINE_LIMIT,self::MEDIA_EXPORT_LIMIT],true)) throw new WikiToolException('invalid_media_limit');
         $media=$args['media'];

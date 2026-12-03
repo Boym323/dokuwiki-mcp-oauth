@@ -54,4 +54,32 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
             return ['ok'=>false,'error'=>$e->getMessage()];
         } catch(\Throwable) {return ['ok'=>false,'error'=>'media_read_failed'];}
     }
+    /**
+     * Guarded bounded bytes for the private OAuth picker. Never available through public OAuth passthrough.
+     *
+     * @param string $media Canonical media ID
+     * @param int $rev Revision timestamp, zero for current
+     * @param int $maxBytes Requested export cap, 1 or 4 MiB
+     * @return array Export metadata and encoded bytes
+     */
+    public function mediaExport(string $media,int $rev=0,int $maxBytes=1048576): array {
+        require_once __DIR__.'/vendor/autoload.php';
+        require_once __DIR__.'/src/bootstrap.php';
+        require_once __DIR__.'/src/ToolPolicy.php';
+        require_once __DIR__.'/src/Upstream.php';
+        require_once __DIR__.'/src/UpdateLock.php';
+        try {
+            \DokuWikiMcpOAuth\UpdateLock::acquire();
+            $c=\DokuWikiMcpOAuth\config();
+            global $INPUT,$USERINFO,$conf;
+            if(empty($conf['useacl'])||$INPUT->server->str('REMOTE_USER')!==$c['user']||
+                !in_array('mcp',(array)($USERINFO['grps']??[]),true)||auth_isadmin()||auth_ismanager()||
+                \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging())
+                return ['ok'=>false,'error'=>'media_export_denied'];
+            return MediaMutation::export($media,$rev,$c,$maxBytes);
+        } catch(\DokuWikiMcpOAuth\MediaMutationException $e) {
+            return ['ok'=>false,'error'=>$e->getMessage()];
+        } catch(\Throwable) {return ['ok'=>false,'error'=>'media_export_unavailable'];}
+    }
+
 }

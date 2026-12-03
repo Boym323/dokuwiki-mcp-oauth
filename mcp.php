@@ -109,6 +109,7 @@ try {
             } catch(Throwable) {error_log('mcpoauth: native media discovery unavailable');}
             $intentAvailable=in_array('plugin_mcpoauth_executeMediaIntent',$native,true);
             $digestAvailable=in_array('plugin_mcpoauth_mediaDigest',$native,true);
+            $exportAvailable=in_array('plugin_mcpoauth_mediaExport',$native,true)&&\DokuWikiMcpOAuth\MediaGuard::available();
             $value=['version'=>trim(file_get_contents(__DIR__.'/VERSION')),
                 'granted_scopes'=>$scopes,'configured_scopes'=>$configuredScopes,
                 'page_delete_configured'=>in_array('wiki:delete',$configuredScopes,true),
@@ -131,7 +132,8 @@ try {
                 'stream_timeout_seconds'=>StreamMedia::timeout($c),
                 'media_guard_shared_wait_ms'=>\DokuWikiMcpOAuth\MediaGuard::SHARED_WAIT_MS,
                 'media_guard_exclusive_wait_ms'=>\DokuWikiMcpOAuth\MediaGuard::EXCLUSIVE_WAIT_MS,
-                'picker_export_max_bytes'=>Upstream::MEDIA_EXPORT_LIMIT];
+                'picker_export_max_bytes'=>$exportAvailable?Upstream::exportLimit():Upstream::MEDIA_EXPORT_LIMIT,
+                'picker_guarded_export_available'=>$exportAvailable];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
         if($name==='core_inspectMediaFile') {
@@ -143,7 +145,8 @@ try {
             if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment picker unavailable.']],'isError'=>true]]);
             $ready=$mutationSupported&&\DokuWikiMcpOAuth\FileImport::enabled($c);
             $result=['content'=>[['type'=>'text','text'=>'Select a non-sensitive file using the attachment picker. No transfer to the wiki occurs until you explicitly request it.']],
-                'structuredContent'=>['writeConfigured'=>$ready,'legacyMaxBytes'=>MediaMutation::transferLimit('fixture:file.pdf'),'streamMaxBytes'=>StreamMedia::limit($c,'fixture:file.stl')],'isError'=>false];
+                'structuredContent'=>['writeConfigured'=>$ready,'legacyMaxBytes'=>MediaMutation::transferLimit('fixture:file.pdf'),'streamMaxBytes'=>StreamMedia::limit($c,'fixture:file.stl'),
+                    'exportMaxBytes'=>\DokuWikiMcpOAuth\MediaGuard::available()?Upstream::exportLimit():Upstream::MEDIA_EXPORT_LIMIT],'isError'=>false];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
         if(in_array($name,['core_probeMediaFile','core_pickerProbeMediaFile'],true)) {
@@ -319,7 +322,7 @@ try {
         if($name==='core_pickerExportMedia') {
             try {
                 if(!$binarySupported||!MediaMutation::allowedId($args['media'])) throw new WikiToolException('media_export_denied');
-                $value=$upstream->readMedia($args,Upstream::MEDIA_EXPORT_LIMIT);
+                $value=\DokuWikiMcpOAuth\MediaGuard::available()?$upstream->readExport($args):$upstream->readMedia($args,Upstream::MEDIA_EXPORT_LIMIT);
                 // Only the user-controlled component receives the bytes.
                 // Never place file content in model-visible text/structuredContent.
                 $result=['content'=>[['type'=>'text','text'=>'Attachment ready for explicit export in the component.']],'_meta'=>['attachment'=>$value],'isError'=>false];
@@ -501,16 +504,18 @@ try {
         }
         if($binarySupported&&in_array('core_pickerExportMedia',$allowed,true)) {
             $tools[]=(object)['name'=>'core_pickerExportMedia',
-                'description'=>'Read up to 1 MiB of an authorized attachment revision into the private export component; no public URL, no page or media mutation. Only explicit user action in the component may save it to ChatGPT.',
+                'description'=>'Read up to 4 MiB of an authorized attachment revision with native guard and sufficient memory in both workers (otherwise 1 MiB); private export component only; no public URL, no page or media mutation. Only explicit user action in the component may save it to ChatGPT.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'media'=>(object)['type'=>'string'],'rev'=>(object)['type'=>'integer','minimum'=>0,'default'=>0]],
                     'required'=>['media'],'additionalProperties'=>false],
                 '_meta'=>(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']];
         }
         if($binarySupported&&in_array('core_openMediaPicker',$allowed,true)) {
-            $tools[]=(object)['name'=>'core_openMediaPicker','title'=>'DokuWiki: vybrat přílohu','description'=>'Open an interactive user-controlled attachment picker. Use when automatic fileParams resolution does not work. The picker can diagnose the origin, upload an explicitly selected file if configured, or export a readable attachment up to 1 MiB to ChatGPT after user confirmation.',
+            $tools[]=(object)['name'=>'core_openMediaPicker','title'=>'DokuWiki: vybrat přílohu','description'=>'Open an interactive user-controlled attachment picker. Use when automatic fileParams resolution does not work. The picker can diagnose the origin, upload an explicitly selected file if configured, or export a readable attachment up to 4 MiB with native guard and memory budget, after user confirmation.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[],'additionalProperties'=>false],
-                'outputSchema'=>(object)['type'=>'object','properties'=>(object)['writeConfigured'=>(object)['type'=>'boolean']],'required'=>['writeConfigured'],'additionalProperties'=>false],
+                'outputSchema'=>(object)['type'=>'object','properties'=>(object)['writeConfigured'=>(object)['type'=>'boolean'],
+                    'legacyMaxBytes'=>(object)['type'=>'integer'],'streamMaxBytes'=>(object)['type'=>'integer'],
+                    'exportMaxBytes'=>(object)['type'=>'integer']],'required'=>['writeConfigured','legacyMaxBytes','streamMaxBytes','exportMaxBytes'],'additionalProperties'=>false],
                 '_meta'=>(object)['ui'=>(object)['resourceUri'=>ToolPolicy::PICKER_URI],'openai/outputTemplate'=>ToolPolicy::PICKER_URI]];
         }
         if($binarySupported&&in_array('core_inspectMediaFile',$allowed,true)) {
