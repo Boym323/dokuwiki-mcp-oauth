@@ -76,3 +76,5 @@ Current limits: ChatGPT connectivity and controlled writes were verified on one 
 [Attachment management](MEDIA.md).
 
 On DSM, `stat` run as root can report 0770 while `sudo -u http stat` reports 0777 for the same file. Diagnostics report PHP's view, not effective ACLs. From v0.5.6 manual preview is read-only under both modes; follow [attachment management](MEDIA.md) for actual edits.
+
+Disk transfer: stream_busy indicates a held lane or recent orphan stage; stream_disk_space indicates insufficient reserve; stream_storage_unsafe means private storage failed validation. After timeout reread target and digest. Do not remove lock or live stages. [Transfers](MEDIA.md).

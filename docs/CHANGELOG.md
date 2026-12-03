@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.6.0 – 2026-12-03
+
 - Volitelný diskový přenos vybraných binárních příloh s privátním nonce stagingem, průběžným SHA-256, omezením souběhu, kontrolou velikosti a volného místa, nativním ACL a revizemi. Výchozí režim beze změny. Konfigurovatelný limit 32–512 MiB a časový limit 25–180 s pro jednotlivé fáze. Velké texty, Office, obrázky a ASCII STL nad dosavadní limity nejsou v této iteraci podporovány. Export a inline limity beze změny. Skutečné klientské a DSM limity vyžadují měření.
 
 ## v0.5.6 – 2026-12-03

@@ -1,4 +1,4 @@
-# Správa příloh – v0.5.6
+# Správa příloh – v0.6.0
 
 **Čeština** | [English](MEDIA.md)
 
@@ -32,13 +32,22 @@ Automatická záloha mime-backup-*.json obsahuje exists, mode, uid, gid, base64,
 | Operace | Limit |
 |---|---|
 | Import jednotlivého souboru | 8 MiB; vybrané PNG/JPEG/GIF/WebP, PDF a ZIP až 12 MiB při konečném PHP memory_limit a min. 192 MiB volné rezervy v obou PHP procesech |
-| STL a ostatní technické typy | 8 MiB |
-| Dávka core_uploadMediaFiles | 1–3 soubory, max 8 MiB každý, neatomická |
+| STL a ostatní technické typy v původním režimu | 8 MiB |
+| Diskový import vybraných binárních typů | výchozí vypnuto, volitelně 32/64/128/256/512 MiB |
+| Dávka core_uploadMediaFiles | 1–3 soubory, jednotlivý limit dle formátu/režimu, neatomická |
 | Inline Base64 | 64 KiB |
 | Picker export | 1 MiB |
 | Stažení z HTTPS | connect 5 s, transfer 25 s |
 
-Nejde o streamování ani garanci RAM hostu. Před opakováním částečně neúspěšné dávky načtěte skutečné cíle. Export do ChatGPT vyžaduje uživatelský souhlas a podporu klienta; větší přílohy stahujte nativním ACL odkazem. Import ze schválených přesných HTTPS domén nebo explicitně z veřejných HTTPS zdrojů kontroluje veřejnou IPv4, TLS, zakazuje proxy a redirecty. Veřejný režim vyžaduje nezávislou egress ochranu; nevkládejte signed URL do dokumentace.
+Původní paměťová cesta není streamování ani garance RAM hostu. Před opakováním částečně neúspěšné dávky načtěte skutečné cíle. Export do ChatGPT vyžaduje uživatelský souhlas a podporu klienta; větší přílohy stahujte nativním ACL odkazem. Import ze schválených přesných HTTPS domén nebo explicitně z veřejných HTTPS zdrojů kontroluje veřejnou IPv4, TLS, zakazuje proxy a redirecty. Veřejný režim vyžaduje nezávislou egress ochranu; nevkládejte signed URL do dokumentace.
+
+### Diskový import (v0.6.0)
+
+V nastavení zvolte limit 32, 64, 128, 256 nebo 512 MiB a časový limit 25–180 s pro každou z fází (stahování a nativní uložení; celkový čas může být delší). Hodnota 0 = původní režim. Uložení konfigurace odvolává tokeny stejně jako dříve. Podporované vyšší limity: binární STL, PDF, ZIP, TAR/GZ/TGZ/BZ2/XZ/7Z/RAR, SQLite/SQLite3/DB, PCAP/PCAPNG a RouterOS BACKUP. ASCII STL nad 8 MiB, obrázky, Office/3MF a textové formáty zůstávají na původních limitech; nativní MIME musí vyhovovat, zejména nucené stažení. Obsahové kontroly binárních souborů jsou kontrolou typu/hlaviček, nikoli antivirem nebo zárukou obnovitelnosti zálohy.
+
+Každý přenos z autorizované HTTPS URL zachovává kontrolu originu, připnutí veřejné IPv4, TLS a zákaz redirectů. Bytes se ukládají do soukromého souboru s náhodným nonce, hash se počítá po blocích. Nativní jednorázový intent neobsahuje velký Base64 ani URL, pouze očekávanou velikost/hash a cílové ID. Nativní proces znovu ověří hash, identitu, ACL, guard, revizi a typ a uloží pomocí media_save na stejném filesystemu; neexistující cíl nepřepíše. Velký restore kopíruje historickou revizi po blocích. Předem vyžaduje volné místo na stagingu (limit + 64 MiB), během stahování opakovaně kontroluje rezervu a před archivací velké revize kontroluje volné místo v mediaolddir. Jde o konzervativní kontrolu, ne rezervaci disku nebo kvótu hostitele. Jedna streamovaná proxy operace současně přes privátní lock, nativní mutace stále pod společným výhradním guardem. Nedokončený incoming se odstraní při běžné chybě; osiřelý incoming po 15 minutách při dalším streamu, nativní stage při další nativní streamované mutaci pod výhradním guardem. Neodstraňujte zámky ručně za provozu. Při nejednoznačném timeoutu nejprve ověřte skutečný cíl a digest, neopakujte slepě.
+
+Ověřte core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stream_timeout_seconds. 128 MiB je ověřená cílová hodnota v izolovaném TLS testu (CI 47080332904, před finálním verzováním), 512 MiB je konfigurační strop, ne potvrzená kapacita klienta, DSM, reverse proxy ani PHP-FPM. Doporučený začátek na skutečném hostu 32 MiB, poté měřit 64 a 128 MiB. Sledujte peak RSS obou PHP workerů, dobu, volný disk, logy a historické revize. Export pickerem zůstává 1 MiB, přímá Base64 64 KiB, počet souborů 1–3. Před rollbackem nebo snížením limitu evidujte velké přílohy; soubory zůstávají, ale starší MCP nemusí umět jejich digest/nahrazení/obnovu/smazání. Použijte nativní správu s ACL, nemažte data.
 
 ## 4. Nástroje a akceptační test
 

@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.6.0 – 2026-12-03
+
 - Opt-in disk transfer for selected binary attachments with private nonce staging, incremental SHA-256, concurrency and size/disk checks, native ACL and revisions. Default mode unchanged. Configurable 32–512 MiB and per-phase 25–180 s timeout. Large text, Office, images and ASCII STL beyond legacy limits are not supported in this iteration. Export and inline limits unchanged. Actual client/DSM limits require measurement.
 
 ## v0.5.6 – 2026-12-03
