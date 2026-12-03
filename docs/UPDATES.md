@@ -89,3 +89,7 @@ The reviewed WRAP 2026-06-02 exception changes neither ACL nor OAuth settings. I
 ## Upgrade v0.7.2 → v0.7.3
 
 The deleted media history fix changes neither OAuth nor ACL. After installation, check `core_getAccessStatus` (native_deleted_media_history_available), history of the previously deleted test source, and its archived revision/digest. No new authorization is needed.
+
+## Upgrade v0.7.3 → v0.8.0
+
+Monitoring uses the existing protected state directory; no OAuth database migration or reconsent is intended. Back up private state before deployment. Rollback retains monitoring files in state_dir, where older code does not manage them; removal is an administrator task. See [Monitoring](MONITORING.en.md).

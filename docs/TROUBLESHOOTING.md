@@ -94,3 +94,7 @@ On the tested DSM host, PHP `mcpoauth:` messages were recorded in `/volume1/@app
 
 
 In v0.7.3, `native_deleted_media_history_available` indicates the guarded native fallback. `Media history unavailable.` can indicate inaccessible IDs, absent/oversized changelog, guard, mediarevisions settings or invalid paths. Do not bypass ACL; retained revision history is not a backup or inventory of deleted files.
+
+## MCP monitoring (v0.8.0)
+
+Admin → MCP OAuth → Diagnostics: up to seven UTC days of request, error, byte and lock statistics; 0–90 day retention. Best-effort metrics do not cover all HTTP traffic. See [Monitoring and diagnostics](MONITORING.en.md).
