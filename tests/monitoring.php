@@ -46,4 +46,14 @@ try {
     check(!Monitoring::record($c,$r)&&filesize($p)===Monitoring::MAX_DAY_BYTES,'daily cap enforced');
     unlink($p);file_put_contents($p,'');chmod($p,0644);
     check(!Monitoring::record($c,$r),'reject permissive existing file');
+    unlink($p);
+    check(Monitoring::record($c,$r),'record before interrupted append');
+    file_put_contents($p,'{"ts":',FILE_APPEND);
+    check(Monitoring::record($c,$r),'append after interrupted record');
+    $recovered=Monitoring::summary($c);
+    check($recovered['count']===2&&$recovered['errors']===2,'partial tail cannot swallow next record');
+    $other=$dir.'/other';
+    link($p,$other);
+    check(!Monitoring::record($c,$r),'reject hardlinked audit file');
+    unlink($other);
 } finally {foreach(glob($dir.'/*')?:[] as $p) unlink($p);rmdir($dir);}
