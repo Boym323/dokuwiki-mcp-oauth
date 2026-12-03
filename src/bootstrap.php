@@ -81,6 +81,10 @@ function config(): array {
         ($c['media_file_hosts']&&!MediaMutation::destinationsConfigured($c))) throw new \RuntimeException('Invalid media file host policy');
     foreach($c['media_file_hosts'] as $host) if(!is_string($host)||!FileImport::validHost($host))
         throw new \RuntimeException('Invalid media file host');
+    $c['media_stream_mib']=$c['media_stream_mib']??0;
+    $c['media_stream_timeout']=$c['media_stream_timeout']??StreamMedia::DEFAULT_TIMEOUT;
+    if(!StreamMedia::validSettings($c['media_stream_mib'],$c['media_stream_timeout']))
+        throw new \RuntimeException('Invalid streaming media settings.');
     if($portable) Storage::verify($dir,substr($c['issuer'],0,-strlen('/lib/plugins/mcpoauth')));
     $c['state_dir']=$dir;
     return $c;

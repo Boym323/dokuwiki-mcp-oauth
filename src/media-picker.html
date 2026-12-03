@@ -8,7 +8,7 @@
 <label>Soubor z disku <input id="local" type="file"></label><p id="chosen">Soubor není vybrán.</p>
 <button id="probe" type="button" disabled>Ověřit hostitele</button>
 <fieldset id="writes" hidden><legend>Nahrání / náhrada přílohy</legend>
-<small>Maximálně 8 MiB, u vybraných binárních formátů až 12 MiB podle paměti PHP; pouze povolené ID a formát. Pro náhradu je nutná aktuální revize a SHA-256. Výběr souboru sám o sobě nezapisuje do wiki.</small>
+<small>Běžný limit 8/12 MiB; u vybraných binárních formátů může správce povolit diskový přenos až 512 MiB. Platí také limit klienta, serveru, konkrétního formátu a ACL. Pro náhradu je nutná aktuální revize a SHA-256. Výběr souboru sám o sobě nezapisuje do wiki.</small>
 <label>ID cílové přílohy<input id="media" type="text" maxlength="255" placeholder="playground:mcpoauth-test.png"></label>
 <label>Operace<select id="op"><option value="upload">Vytvořit novou přílohu</option><option value="replace">Nahradit existující přílohu</option></select></label>
 <div id="preconditions" hidden><label>Aktuální revize<input id="revision" type="number" min="1" step="1"></label><label>Aktuální SHA-256<input id="sha" type="text" maxlength="64"></label></div>
@@ -74,7 +74,9 @@ $("library").addEventListener("click",()=>run(async()=>{
 $("local").addEventListener("change",()=>run(async()=>{
   selected=null;$("chosen").textContent="Soubor není vybrán.";$("confirm").checked=false;
   const f=$("local").files?.[0];if(!f)return;
-  if(f.size<1||f.size>12582912){say("Soubor musí mít 1 B až 12 MiB; server může vyžadovat nižší limit.");return;}
+  const meta=api()?.toolOutput??{};
+  const max=Math.min(536870912,Math.max(12582912,Number(meta.streamMaxBytes)||0));
+  if(f.size<1||f.size>max){say("Soubor přesahuje horní hranici dostupného režimu; konkrétní formát a limit ověří server.");return;}
   const r=await api().uploadFile(f);choose({fileId:r?.fileId,fileName:f.name,mimeType:f.type});say("Soubor je připraven v ChatGPT; do wiki nebyl zapsán.");
 }));
 $("probe").addEventListener("click",()=>run(async()=>{

@@ -1,4 +1,4 @@
-# Attachment management – v0.5.6
+# Attachment management – v0.6.0
 
 [Čeština](MEDIA.cs.md) | **English**
 
@@ -32,13 +32,22 @@ Automatic mime-backup-*.json contains exists, mode, uid, gid, base64, sha256, re
 | Operation | Limit |
 |---|---|
 | Single-file import | 8 MiB; selected PNG/JPEG/GIF/WebP, PDF and ZIP up to 12 MiB only with finite PHP memory_limit and at least 192 MiB remaining in both PHP processes |
-| STL and other technical types | 8 MiB |
-| core_uploadMediaFiles batch | 1–3 files, max 8 MiB each, non-atomic |
+| STL and other technical types (legacy) | 8 MiB |
+| Disk import of reviewed binary formats | off by default; 32/64/128/256/512 MiB opt-in |
+| core_uploadMediaFiles batch | 1–3 files, per-format/mode limit, non-atomic |
 | Inline Base64 | 64 KiB |
 | Picker export | 1 MiB |
 | HTTPS download | 5 s connect, 25 s transfer |
 
-Not streaming or a host RAM guarantee. Re-read destinations after partial batch failure before retrying. ChatGPT export requires explicit consent and client support; larger files use native ACL links. Imports from exact approved HTTPS hosts or explicitly public HTTPS origins validate public IPv4 and TLS, prohibit redirects/proxies. Public mode needs independent egress protection; never document signed URLs.
+The legacy buffered path is not streaming or a host RAM guarantee. Re-read destinations after partial batch failure before retrying. ChatGPT export requires explicit consent and client support; larger files use native ACL links. Imports from exact approved HTTPS hosts or explicitly public HTTPS origins validate public IPv4 and TLS, prohibit redirects/proxies. Public mode needs independent egress protection; never document signed URLs.
+
+### Disk import (v0.6.0)
+
+Select 32, 64, 128, 256 or 512 MiB and per-phase timeout 25–180 s (download and native save; total time may be longer). Zero retains legacy mode. Saving settings revokes tokens as before. Higher limits apply to binary STL, PDF, ZIP, TAR/GZ/TGZ/BZ2/XZ/7Z/RAR, SQLite/SQLite3/DB, PCAP/PCAPNG and RouterOS BACKUP. ASCII STL above 8 MiB, images, Office/3MF and text retain legacy limits; native MIME must match, including forced download. Binary validators check type/signatures, not malware or restore correctness.
+
+Authorized HTTPS downloads keep origin checks, pinned public IPv4, TLS and no redirects. Bytes enter a private nonce file and are hashed incrementally. Native one-time intent contains no large Base64 or URL, only size/hash and destination. Native worker rechecks hash, identity, ACL, guard, revision and type and saves through media_save on the same filesystem without clobbering new destinations. Large restore copies historical bytes in chunks. Initial staging free space must exceed limit + 64 MiB; reserve is rechecked during download and before archiving large revisions on mediaolddir. This is a conservative check, not a reserved disk quota. One proxy stream at a time through a private lock, native mutations under the common exclusive guard. Ordinary failures remove incoming files; stale incoming remnants are reaped after 15 minutes on next stream and native stages on the next native stream mutation under exclusive guard. Never remove lock files while serving requests. On ambiguous timeout reread the target and digest before retrying.
+
+Check core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stream_timeout_seconds. 128 MiB is the verified isolated TLS test target (CI 47080332904 before final version metadata); 512 MiB is a configuration ceiling, not proven client, DSM, reverse proxy or PHP-FPM capacity. Start at 32 MiB on the real host, then measure 64 and 128 MiB. Observe both workers' peak RSS, elapsed time, free disk, logs and historical revisions. Picker export remains 1 MiB, inline Base64 64 KiB, batch 1–3. Before lowering limits or rolling back, inventory large attachments: files remain, but older MCP may not support digest/replace/restore/delete. Use native ACL-aware media management; do not delete data.
 
 ## 4. Tools and acceptance tests
 

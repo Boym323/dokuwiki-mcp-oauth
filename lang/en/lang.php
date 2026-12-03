@@ -33,7 +33,7 @@ $lang['authorize'] = 'Authorization URL';
 $lang['token'] = 'Token URL';
 $lang['scopes'] = 'Server-enabled scopes (not current OAuth token)';
 $lang['media_ids_summary'] = 'Saved destinations: %d exact IDs in %d namespaces';
-$lang['media_transfer_limit'] = 'Current memory estimate: up to %d MiB for PDF, ZIP and selected images. Other formats are capped at 8 MiB; the transfer checks memory again. The overview does not change permissions.';
+$lang['media_transfer_limit'] = 'Legacy buffered mode: up to %d MiB for PDF, ZIP and selected images, other formats 8 MiB. Configure disk streaming for reviewed types below. The overview does not change permissions.';
 $lang['media_acl_all'] = 'Allow attachment writes according to DokuWiki ACL (no ID list required)';
 $lang['media_acl_all_help'] = 'Expands destinations to all supported canonical attachments permitted by the MCP account. Uncheck to return to the list below; an empty list then disables writes. Changes revoke tokens.';
 $lang['media_ids'] = 'Exact attachment IDs (one per line, no wildcard; used when ACL mode is off)';
@@ -284,3 +284,8 @@ $lang['nav_tokens'] = 'OAuth tokens';
 $lang['nav_diagnostics'] = 'Diagnostics';
 $lang['mime_diag_acl_caveat'] = 'Reported POSIX bits are PHP\'s view. On Synology DSM they can differ from root and do not establish effective ACLs. Automatic writing stays blocked for group or world write bits. Manual preview changes nothing.';
 $lang['mime_manual_hash_help'] = 'Before manual editing compare both current file SHA-256 hashes with this preview (sha256sum); regenerate if they differ. These hashes do not establish safe ACLs.';
+
+$lang['limit_stream'] = 'Disk import (selected binary formats)';
+$lang['stream_timeout'] = 'Timeout for each transfer phase (s)';
+$lang['stream_help'] = 'Off by default. Opt-in raises limits for binary STL, PDF, ZIP, archives, databases, PCAP and RouterOS backup; large text, images, Office and ASCII STL retain legacy limits. One import at a time, minimum 64 MiB disk reserve, native ACL-checked save. Higher limits do not guarantee client, PHP-FPM or reverse proxy support. Test the host first; lowering the limit may require native management of existing large attachments.';
+$lang['error_stream_settings'] = 'Invalid disk streaming settings.';

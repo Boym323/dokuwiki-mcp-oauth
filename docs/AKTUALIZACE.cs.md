@@ -49,3 +49,7 @@ Po instalaci restartujte PHP workery a ověřte verzi a core_getAccessStatus. Zk
 ## Přechod v0.5.5 → v0.5.6
 
 Po instalaci restartujte PHP workery. Ověřte ruční náhled na DSM, včetně režimu 0777 hlášeného PHP. Porovnejte oba SHA-256 před ručním zásahem. Automatický zápis při těchto oprávněních zůstává zakázán; rollback kódu nemění MIME konfiguraci ani ACL. Limity beze změny. Viz [správa příloh](MEDIA.cs.md).
+
+## Přechod v0.5.6 → v0.6.0
+
+Diskový režim výchozí vypnutý, po restartu PHP ověřte stav a aktivujte pouze záměrně. Otestujte 32 MiB před vyššími limity. Rollback kódu ani snížení limitu nemaže přílohy, ale velké přílohy mohou vyžadovat nativní správu. [Přenosy a limity](MEDIA.cs.md).

@@ -7,14 +7,15 @@ final class WikiToolException extends \RuntimeException {}
 /** Fixed HTTPS upstream; no client-supplied URL, cookies, headers or redirects. */
 final class Upstream {
     public function __construct(private array $c) {}
-    public function rpc(array $request): array {
+    public function rpc(array $request,int $timeout=25): array {
+        if($timeout<25||$timeout>180) throw new \RuntimeException('Invalid upstream timeout');
         $curl=curl_init($this->c['upstream']);
         $out='';
         curl_setopt_array($curl,[
             CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($request,JSON_THROW_ON_ERROR),
             CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$this->c['upstream_token'],'Content-Type: application/json','Accept: application/json'],
             CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
-            CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,
+            CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>$timeout,
             CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$out): int {
                 if(strlen($out)+strlen($chunk)>16*1024*1024) return 0;
                 $out.=$chunk; return strlen($chunk);
@@ -29,8 +30,8 @@ final class Upstream {
             ($data->id??null)!==($request['id']??null)) throw new \RuntimeException('Invalid upstream response');
         return (array)$data;
     }
-    public function call(string $name,array $args=[]): mixed {
-        $r=$this->rpc(['jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>(object)$args]]);
+    public function call(string $name,array $args=[],int $timeout=25): mixed {
+        $r=$this->rpc(['jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call','params'=>['name'=>$name,'arguments'=>(object)$args]],$timeout);
         $result=$r['result']??null;
         $text=$result->content[0]->text??null;
         if(!is_string($text)) throw new \RuntimeException('Invalid wiki response');

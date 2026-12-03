@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use dokuwiki\Extension\AdminPlugin;
-use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard,MediaMutation,MimeConfig,MimeConfigException};
+use DokuWikiMcpOAuth\{Setup,Updater,UpdateLock,UpdateException,MediaGuard,MediaMutation,StreamMedia,MimeConfig,MimeConfigException};
 use function DokuWikiMcpOAuth\config;
 
 if(!defined('DOKU_INC')) die();
@@ -101,6 +101,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
             'Cannot create media guard file.'=>'error_media_create',
             'Cannot secure media guard file.'=>'error_media_permissions',
             'Invalid media guard file.'=>'error_media_guard_invalid',
+             'Invalid streaming media settings.'=>'error_stream_settings',
             'Media guard preparation required.'=>'error_media_prepare_first',
             'Media guard activation busy.'=>'error_media_busy',
             'Cannot activate media guard.'=>'error_media_activate',
@@ -212,7 +213,12 @@ class admin_plugin_mcpoauth extends AdminPlugin
                 $fileHosts=array_values(array_filter(array_map('trim',$fileHosts),fn($p)=>$p!==''));
                 $mode=self::field('media_file_mode');
                 if(!in_array($mode,['','exact','public'],true)) throw new RuntimeException('Invalid attachment origin mode.');
-                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds,$fileHosts,$mode==='public',self::field('media_write_acl_all')==='yes');
+                $mib=self::field('media_stream_mib');$seconds=self::field('media_stream_timeout');
+                if(($mib!==''&&!preg_match('/^\d{1,3}$/D',$mib))||
+                   ($seconds!==''&&!preg_match('/^\d{1,3}$/D',$seconds)))
+                    throw new RuntimeException('Invalid streaming media settings.');
+                $this->newSecret=Setup::update($action,self::field('callback'),$writes,$pages,$mediaIds,$fileHosts,$mode==='public',self::field('media_write_acl_all')==='yes',
+                    $mib===''?null:(int)$mib,$seconds===''?null:(int)$seconds);
                 $this->message=$this->t('completed');
             } else throw new RuntimeException('Unknown action.');
             $this->success=true;
@@ -254,6 +260,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
             'import_settings'=>$this->t(!$mediaEnabled||!$source?'state_off':(($c['media_file_public_https']??false)?'state_public':'state_hosts')),
             'media_guard'=>$this->t($guard?'state_ready':'state_blocked'),
             'limit_import'=>sprintf('%d MiB / %d MiB',(int)(MediaMutation::LEGACY_LIMIT/1048576),(int)(MediaMutation::transferLimit('fixture:file.pdf')/1048576)),
+            'limit_stream'=>($c['media_stream_mib']??0)>0?(string)$c['media_stream_mib'].' MiB':$this->t('state_off'),
             'limit_inline'=>'64 KiB',
             'limit_export'=>sprintf('%d MiB',(int)(\DokuWikiMcpOAuth\Upstream::MEDIA_EXPORT_LIMIT/1048576)),
         ];
@@ -347,7 +354,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $this->button('update_check',$this->t('update_check'));
         echo '</form>';
         $this->formStart();
-        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.5.6" required></label></p>';
+        echo '<p><label>'.$this->e('update_tag_label').'<br><input class="edit" type="text" name="update_tag" maxlength="20" placeholder="0.6.0" required></label></p>';
         $this->button('update_check_tag',$this->t('update_check_tag'));
         echo '</form>';
         if($this->updateChecked) {
@@ -515,6 +522,10 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<p><label>'.$this->e('media_file_mode').' <select name="media_file_mode"><option value="exact"'.(!$public?' selected':'').'>'.$this->e('media_file_exact').'</option><option value="public"'.($public?' selected':'').'>'.$this->e('media_file_public').'</option></select></label></p>';
         echo '<p>'.$this->e('media_file_warning').'</p>';
         echo '<p><label>'.$this->e('media_file_hosts').'<br><textarea name="media_file_hosts" rows="3" cols="55">'.self::esc(implode("\n",$c['media_file_hosts']??[])).'</textarea></label></p>';
+        echo '<p><label>'.$this->e('limit_stream').' <select name="media_stream_mib">';
+        foreach(StreamMedia::LIMITS as $n)
+            echo '<option value="'.$n.'"'.($n===($c['media_stream_mib']??0)?' selected':'').'>'.self::esc($n===0?$this->t('state_off'):$n.' MiB').'</option>';
+        echo '</select></label></p><p><label>'.$this->e('stream_timeout').' <input type="number" min="25" max="180" step="1" name="media_stream_timeout" value="'.($c['media_stream_timeout']??StreamMedia::DEFAULT_TIMEOUT).'" required></label></p><p>'.$this->e('stream_help').'</p>';
         echo '</fieldset><p><label><input type="checkbox" name="change_confirm" value="yes" required> '.$this->e('revoke_confirm').'</label></p>';
         $this->button('save',$this->t('save'));echo '</form>';
         echo '</section><section class="mcp-panel" data-mcp-pane="mime">';$this->mimePanel();

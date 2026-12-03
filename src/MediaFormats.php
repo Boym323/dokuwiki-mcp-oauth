@@ -19,6 +19,39 @@ final class MediaFormats {
     public static function extensions(): array {
         return array_merge(['png','jpg','jpeg','gif','webp','pdf','zip','stl'],self::TEXT,array_keys(self::OFFICE),self::BINARY);
     }
+    public static function streamable(string $ext): bool {
+        return in_array($ext,['stl','pdf','zip',...self::BINARY],true);
+    }
+    /** Same signature/MIME policy as the legacy binary validators.
+     * Large ASCII STL, text, images and Office are intentionally excluded
+     * from the higher limit until full-file/native validation is reviewed. */
+    public static function validateStream(string $ext,string $mime,bool $download,string $path,int $size): void {
+        if(!self::streamable($ext)||!self::nativeMimeAllowed($ext,$mime,$download)||!class_exists(\finfo::class)) self::deny();
+        $head=@file_get_contents($path,false,null,0,4096);
+        if(!is_string($head)||strlen($head)!==min(4096,$size)) self::deny();
+        if($ext==='stl') {
+            $n=$size>=84?unpack('V',substr($head,80,4))[1]:-1;
+            if($n<0||$n>intdiv($size-84,50)||$size!==84+50*$n) self::deny();
+            return;
+        }
+        $actual=(new \finfo(FILEINFO_MIME_TYPE))->file($path);
+        $ok=match($ext) {
+            'pdf'=>$actual==='application/pdf'&&str_starts_with($head,'%PDF-'),
+            'zip'=>in_array($actual,['application/zip','application/x-zip'],true),
+            'backup'=>$size>=9&&self::routerBackupHeader($head,$size),
+            'tar'=>$size>=1024&&$size%512===0&&in_array($actual,['application/x-tar','application/x-gtar'],true),
+            'gz','tgz'=>$size>=18&&str_starts_with($head,"\x1f\x8b\x08")&&in_array($actual,['application/gzip','application/x-gzip'],true),
+            'bz2'=>$size>=14&&preg_match('/^BZh[1-9]/D',$head)&&$actual==='application/x-bzip2',
+            'xz'=>$size>=32&&str_starts_with($head,"\xfd7zXZ\x00")&&$actual==='application/x-xz',
+            '7z'=>$size>=32&&str_starts_with($head,"7z\xbc\xaf\x27\x1c")&&$actual==='application/x-7z-compressed',
+            'rar'=>$size>=20&&str_starts_with($head,"Rar!\x1a\x07")&&in_array($actual,['application/x-rar','application/vnd.rar','application/x-rar-compressed'],true),
+            'sqlite','sqlite3','db'=>$size>=512&&str_starts_with($head,"SQLite format 3\x00")&&in_array($actual,['application/vnd.sqlite3','application/x-sqlite3'],true),
+            'pcap'=>$size>=24&&in_array(substr($head,0,4),["\xd4\xc3\xb2\xa1","\xa1\xb2\xc3\xd4","\x4d\x3c\xb2\xa1","\xa1\xb2\x3c\x4d"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcap'],true),
+            'pcapng'=>$size>=28&&str_starts_with($head,"\x0a\x0d\x0d\x0a")&&in_array(substr($head,8,4),["\x1a\x2b\x3c\x4d","\x4d\x3c\x2b\x1a"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcapng'],true),
+            default=>false
+        };
+        if(!$ok) self::deny();
+    }
     public static function validId(string $id): bool {
         return strlen($id)<=255 && preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/D',$id)===1;
     }
@@ -128,13 +161,16 @@ final class MediaFormats {
         } finally {if($opened)$zip->close();@unlink($path);}
     }
     private static function routerBackup(string $bytes): bool {
-        if(strlen($bytes)<9) return false;
+        return self::routerBackupHeader($bytes,strlen($bytes));
+    }
+    private static function routerBackupHeader(string $bytes,int $size): bool {
+        if($size<9||strlen($bytes)<8) return false;
         $h=unpack('Vmagic/Vsize',substr($bytes,0,8));
-        if(!$h||$h['size']!==strlen($bytes)) return false;
+        if(!$h||$h['size']!==$size) return false;
         return match($h['magic']) {
-            0xB1A1AC88=>strlen($bytes)>8,
-            0x7291A8EF=>strlen($bytes)>44,
-            0x7391A8EF=>strlen($bytes)>76,
+            0xB1A1AC88=>$size>8,
+            0x7291A8EF=>$size>44,
+            0x7391A8EF=>$size>76,
             default=>false
         };
     }

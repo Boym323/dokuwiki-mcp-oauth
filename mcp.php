@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException,MediaMutation,MediaMutationException};
+use DokuWikiMcpOAuth\{Store,ToolPolicy,Upstream,WikiToolException,MediaMutation,MediaMutationException,StreamMedia};
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\ResourceServer;
 use function DokuWikiMcpOAuth\{config,json,challenge,scopeChallenge,supportedScopes,checkRequestOrigin};
@@ -120,6 +120,9 @@ try {
                 'media_write_authorized'=>$mutationSupported&&$intentAvailable,
                 'file_upload_authorized'=>$mutationSupported&&$intentAvailable&&\DokuWikiMcpOAuth\FileImport::enabled($c),
                 'binary_upload_max_bytes'=>MediaMutation::transferLimit('fixture:file.pdf'),
+                'stream_upload_max_bytes'=>StreamMedia::limit($c,'fixture:file.stl'),
+                'stream_upload_formats'=>array_values(array_filter(\DokuWikiMcpOAuth\MediaFormats::extensions(),[\DokuWikiMcpOAuth\MediaFormats::class,'streamable'])),
+                'stream_timeout_seconds'=>StreamMedia::timeout($c),
                 'picker_export_max_bytes'=>Upstream::MEDIA_EXPORT_LIMIT];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
@@ -132,7 +135,7 @@ try {
             if(!$binarySupported) json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Attachment picker unavailable.']],'isError'=>true]]);
             $ready=$mutationSupported&&\DokuWikiMcpOAuth\FileImport::enabled($c);
             $result=['content'=>[['type'=>'text','text'=>'Select a non-sensitive file using the attachment picker. No transfer to the wiki occurs until you explicitly request it.']],
-                'structuredContent'=>['writeConfigured'=>$ready],'isError'=>false];
+                'structuredContent'=>['writeConfigured'=>$ready,'legacyMaxBytes'=>MediaMutation::transferLimit('fixture:file.pdf'),'streamMaxBytes'=>StreamMedia::limit($c,'fixture:file.stl')],'isError'=>false];
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
         if(in_array($name,['core_probeMediaFile','core_pickerProbeMediaFile'],true)) {
@@ -177,7 +180,7 @@ try {
                 if($failed) {$items[]=['id'=>$media,'status'=>'not_attempted'];continue;}
                 try {
                     $value=MediaMutation::request($c,$upstream,'core_uploadMediaFile',['media'=>$media,'file'=>$args['files'][$i]]);
-                    if(($value['ok']??false)!==true||($value['id']??null)!==$media||!is_int($value['revision']??null)||$value['revision']<=0||!is_int($value['size']??null)||$value['size']<1||$value['size']>MediaMutation::LIMIT||!is_string($value['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new MediaMutationException('media_operation_unconfirmed');
+                    if(($value['ok']??false)!==true||($value['id']??null)!==$media||!is_int($value['revision']??null)||$value['revision']<=0||!is_int($value['size']??null)||$value['size']<1||$value['size']>MediaMutation::snapshotLimit($c,$media)||!is_string($value['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new MediaMutationException('media_operation_unconfirmed');
                     $items[]=['id'=>$media,'status'=>'confirmed','revision'=>$value['revision'],'size'=>$value['size'],'sha256'=>$value['sha256']];
                 } catch(Throwable) {
                     $failed=true;
@@ -224,7 +227,7 @@ try {
             try {
                 if($name==='core_getMediaDigest') {
                     if(!\DokuWikiMcpOAuth\MediaGuard::available()) throw new WikiToolException('media_guard_unavailable');
-                    $value=$upstream->call('plugin_mcpoauth_mediaDigest',['media'=>$args['media'],'rev'=>$args['rev']??0]);
+                    $value=$upstream->call('plugin_mcpoauth_mediaDigest',['media'=>$args['media'],'rev'=>$args['rev']??0],StreamMedia::limit($c,$args['media'])>0?StreamMedia::timeout($c):25);
                     if(!is_array($value)||($value['ok']??false)!==true||($value['id']??null)!==$args['media']||
                         !is_int($value['size']??null)||!is_int($value['revision']??null)||!is_string($value['sha256']??null)||
                         !preg_match('/^[a-f0-9]{64}$/D',$value['sha256'])) throw new WikiToolException('media_digest_unavailable');
@@ -382,7 +385,7 @@ try {
                     $properties['expected_revision']=(object)['type'=>'integer','minimum'=>1];
                     $properties['expected_sha256']=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
                 }
-                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to a wiki attachment permitted by policy and ACL (max 8 MiB, up to 12 MiB for selected binary formats with sufficient PHP memory). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
+                $tools[]=(object)['name'=>$name,'description'=>'Transfer an authorized ChatGPT file to a wiki attachment permitted by policy and ACL (legacy 8/12 MiB, opt-in disk streaming up to the configured per-format limit; check core_getAccessStatus). '.(in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'Never overwrites.':'Requires current revision and SHA-256; replaces existing file.'),
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false],
                     '_meta'=>str_starts_with($name,'core_picker')?(object)['ui'=>(object)['visibility'=>['app']],'openai/widgetAccessible'=>true,'openai/visibility'=>'private']:(object)['openai/fileParams'=>['file']]];
@@ -391,7 +394,7 @@ try {
         if($mutationConfigured && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('core_uploadMediaFiles',$allowed,true) && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $tools[]=(object)['name'=>'core_uploadMediaFiles',
-                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of media IDs permitted by policy and ACL in matching order. Max 8 MiB each, up to 12 MiB for selected binary formats with sufficient PHP memory; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
+                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of media IDs permitted by policy and ACL in matching order. Legacy 8/12 MiB each or configured per-format stream limit; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>3],
                     'files'=>(object)['type'=>'array','items'=>$file,'minItems'=>1,'maxItems'=>3]],
@@ -448,7 +451,7 @@ try {
             $readDefs=['core_getMediaDownloadLink'=>'Returns a native wiki download URL for a readable media revision. The browser must independently satisfy wiki ACL; no credentials or public access are granted.'];
             if(\DokuWikiMcpOAuth\MediaGuard::available() && in_array('plugin_mcpoauth_mediaDigest',
                 array_map(static fn($t)=>$t->name??null,$response['result']->tools),true))
-                $readDefs['core_getMediaDigest']='Get SHA-256, revision and size without returning file bytes (max 12 MiB; requires native request guard).';
+                $readDefs['core_getMediaDigest']='Get SHA-256, revision and size without returning file bytes (legacy max 12 MiB or configured per-format stream limit; requires native request guard).';
             foreach($readDefs as $name=>$description) if(in_array($name,$allowed,true)) {
                 $tools[]=(object)['name'=>$name,'description'=>$description,
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)[

@@ -8,6 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.6.0 – 2026-12-03
+
+- Volitelný diskový přenos vybraných binárních příloh s privátním nonce stagingem, průběžným SHA-256, omezením souběhu, kontrolou velikosti a volného místa, nativním ACL a revizemi. Výchozí režim beze změny. Konfigurovatelný limit 32–512 MiB a časový limit 25–180 s pro jednotlivé fáze. Velké texty, Office, obrázky a ASCII STL nad dosavadní limity nejsou v této iteraci podporovány. Export a inline limity beze změny. Skutečné klientské a DSM limity vyžadují měření.
+
 ## v0.5.6 – 2026-12-03
 
 - Opraven ruční MIME náhled na DSM, kde PHP může hlásit 0777, zatímco root hlásí 0770. Zápisová bezpečnostní pravidla se nemění; ruční náhled ověřuje běžný soubor, jeden odkaz, limit, konzistenci a kontrolní součty obou zdrojů, nevytváří zápisové oprávnění. Přesná interpretace ACL a automatické zachování DSM ACL nejsou ověřeny. Sbalené kategorie, výchozí filtr nepřipravených, hlavní akce nahoře, kratší navigace a stabilní šířky MIME tabulek.

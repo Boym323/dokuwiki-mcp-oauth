@@ -49,3 +49,7 @@ Restart PHP workers, verify installed version and core_getAccessStatus. Check na
 ## Upgrade v0.5.5 → v0.5.6
 
 Restart PHP workers after installation. Verify manual preview on DSM, including PHP-reported 0777. Compare both SHA-256 hashes before manual editing. Automatic writes under these modes remain denied; code rollback does not change MIME configuration or ACLs. Limits unchanged. See [attachment management](MEDIA.md).
+
+## Upgrade v0.5.6 → v0.6.0
+
+Disk streaming defaults to off. Restart PHP, verify status, opt in only deliberately. Test 32 MiB before higher limits. Code rollback/lower limits do not delete attachments, but large files may require native management. [Transfer limits](MEDIA.md).
