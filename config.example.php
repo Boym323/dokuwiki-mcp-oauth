@@ -14,7 +14,8 @@ return [
     'enable_writes' => false,
     // Exact canonical IDs only. Start with a dedicated staging/test page.
     'write_pages' => ['playground:mcpoauth_test'],
-    // Explicit deletion targets (subset of write_pages); empty disables wiki:delete.
+    // Deletion targets: exact IDs within write_pages or ['*'] only when write_pages is ['*'].
+    // Empty disables wiki:delete. Never pass '*' as a tool argument.
     // Rotate epoch to a fresh random 64-hex value whenever changing these targets.
     'delete_pages' => [],
     'page_delete_epoch' => '',

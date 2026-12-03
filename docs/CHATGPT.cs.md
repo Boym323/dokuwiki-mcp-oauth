@@ -4,7 +4,7 @@
 
 [Úvod](../README.md) · [Průvodce](PRUVODCE.cs.md) · [Instalace](INSTALACE.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Návod pro aktuální kód v0.6.3; dostupnost ověřeného balíčku kontrolujte v Releases. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
+Návod pro aktuální kód v0.6.4; dostupnost ověřeného balíčku kontrolujte v Releases. Dostupnost vlastních MCP pluginů a možností zápisu závisí na účtu/klientovi ChatGPT. Zobrazení konfiguračního formuláře samo o sobě nepotvrzuje funkční připojení ani možnost zápisu.
 
 ## 1. Získání callback URL
 
@@ -85,6 +85,6 @@ Pokud první kliknutí na Povolit zdánlivě nic neudělá a druhé vrátí `con
 
 Ověřte core_getAccessStatus: granted_scopes jsou skutečně udělené rozsahy, configured_scopes serverová konfigurace. wiki:read je základ, wiki:write zápis stránek, wiki:media:read čtení příloh a wiki:media:write jejich zápis. Při chybějícím scope potvrďte nový OAuth souhlas. Ověřte malý testovací upload, SHA-256 a zamítnutí zakázaného cíle. Skutečné fileParams a picker/export závisejí na klientovi; testujte s reálnou přílohou. [Správa příloh](MEDIA.cs.md).
 
-### Výslovné mazání stránek (od v0.6.3)
+### Výslovné mazání stránek (od v0.6.2; wildcard od v0.6.4)
 
-Výchozí stav je vypnuto. Správce uvede jednotlivá přesná ID ve zvláštním seznamu pro mazání, který musí být podmnožinou povoleného zápisu (nebo zápis celé wiki). Uložení odvolá tokeny. Po novém souhlasu `wiki:delete` spolu s `wiki:read` a `wiki:write` je dostupný `core_deletePage` s aktuální revizí, MD5 a `confirm: true`. Běžný prázdný zápis zůstává zakázán. Operace kontroluje ACL, zámek a viditelné indexované zpětné odkazy; index může být neúplný, správce musí předem zkontrolovat i ostatní odkazy. Historie zůstává, nejde o bezpečné vymazání tajemství. Po nejednoznačném výsledku znovu načtěte stav, neopakujte automaticky.
+Výchozí stav je vypnuto. Správce uvede jednotlivá přesná ID ve zvláštním seznamu pro mazání, který musí být podmnožinou povoleného zápisu. Je-li zápis povolen pro celou wiki (`*`), může správce výslovně povolit také samotnou `*` v seznamu mazání; kombinace s ID nejsou povoleny. Při každém volání je stále nutné konkrétní ID stránky, nikoliv `*`. Diagnostika `page_delete_acl_all` označuje tento režim. Uložení odvolá tokeny. Po novém souhlasu `wiki:delete` spolu s `wiki:read` a `wiki:write` je dostupný `core_deletePage` s aktuální revizí, MD5 a `confirm: true`. Běžný prázdný zápis zůstává zakázán. Operace kontroluje ACL, zámek a viditelné indexované zpětné odkazy; index může být neúplný, správce musí předem zkontrolovat i ostatní odkazy. Historie zůstává, nejde o bezpečné vymazání tajemství. Po nejednoznačném výsledku znovu načtěte stav, neopakujte automaticky.

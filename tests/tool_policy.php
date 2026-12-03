@@ -20,6 +20,35 @@ $links=['page'=>'ppstudio:test','media_ids'=>['ppstudio:a.pdf','ppstudio:b.pdf']
 $linkScopes=['wiki:read','wiki:write','wiki:media:read'];
 $delete=['page'=>'playground:test','expected_revision'=>123,'expected_hash'=>str_repeat('a',32),'confirm'=>true];
 $deleteScopes=['wiki:read','wiki:write','wiki:delete'];
+// Wildcard policy never grants scope or permits wildcard as a tool target.
+foreach([
+    [[],true,['*'],true],
+    [['*'],true,['*'],true],
+    [['*'],false,['*'],false],
+    [['*'],true,['playground:test'],false],
+    [['*','playground:test'],true,['*'],false],
+    [['playground:test','*'],true,['*'],false],
+    [['playground:*'],true,['*'],false],
+] as [$ids,$writes,$writeIds,$expected]) {
+    if(ToolPolicy::validDeletePages($ids,$writes,$writeIds)!==$expected)
+        throw new RuntimeException('Wildcard delete configuration failed');
+}
+foreach([
+    ['playground:test',true,['*'],['*'],true],
+    ['playground:test',false,['*'],['*'],false],
+    ['playground:test',true,['*'],[],false],
+    ['playground:test',true,['playground:test'],['*'],false],
+    ['playground:test',true,['*'],['other'],false],
+    ['playground:test',true,['*'],['playground:test'],true],
+    ['playground:test',true,['other'],['playground:test'],false],
+    ['playground:test',true,['*'],['*','playground:test'],false],
+    ['*',true,['*'],['*'],false],
+    ['playground:*',true,['*'],['*'],false],
+] as [$id,$enabled,$writeIds,$deleteIds,$expected]) {
+    if(ToolPolicy::deleteTargetAllowed($id,['enable_writes'=>$enabled,'write_pages'=>$writeIds,'delete_pages'=>$deleteIds])!==$expected)
+        throw new RuntimeException('Wildcard deletion target policy failed');
+}
+echo "PASS wildcard deletion configuration and independent write boundary\n";
 $cases = [
     ['explicit delete valid',$call('core_deletePage',$delete),$deleteScopes,true],
     ['delete denied without delete scope',$call('core_deletePage',$delete),$write,false],

@@ -87,8 +87,7 @@ final class Upstream {
     public function write(string $name,array $args): void {
         $page=$args['page'];
         $delete=$name==='core_deletePage';
-        if($delete&&(!ToolPolicy::validDeletePageId($page)||
-            !in_array($page,$this->c['delete_pages']??[],true)||
+        if($delete&&(!ToolPolicy::deleteTargetAllowed($page,$this->c)||
             ($args['confirm']??null)!==true||
             !is_int($args['expected_revision']??null)||$args['expected_revision']<1||
             !is_string($args['expected_hash']??null)||!preg_match('/^[a-f0-9]{32}$/D',$args['expected_hash'])))
@@ -120,7 +119,7 @@ final class Upstream {
             if($delete) {
                 // Refuse ambiguous same-second history and visible indexed backlinks.
                 // Native backlinks are ACL-filtered and the index may lag: the administrator
-                // must independently review other references before authorizing an exact ID.
+                // must independently review other references before deleting each page.
                 if($revision>=time()) throw new WikiToolException('delete_revision_too_recent');
                 $refs=$this->call('core_getPageBackLinks',['page'=>$page]);
                 if(!is_array($refs)||!array_is_list($refs)) throw new WikiToolException('delete_reference_check_failed');

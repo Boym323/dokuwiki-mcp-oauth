@@ -173,7 +173,9 @@ try {
                 ($cs?' a zápis do povolených stránek podle ACL (bez mazání)':' and writes to allowed pages subject to ACL (no deletion)');
         }
         if(in_array('wiki:delete',$scopes,true)) {
-            $access.=$cs?' a výslovné mazání povolených stránek podle ACL (historie zůstává)':' and explicit deletion of allowed pages subject to ACL (history remains)';
+            $access.=($c['delete_pages']??[])===['*']?
+                ($cs?' a výslovné mazání všech stránek podle ACL (celá wiki, historie zůstává)':' and explicit deletion of all pages subject to ACL (wiki-wide, history remains)'):
+                ($cs?' a výslovné mazání povolených stránek podle ACL (historie zůstává)':' and explicit deletion of allowed pages subject to ACL (history remains)');
         }
         if(in_array('wiki:media:read',$scopes,true)) {
             $access.=$cs?' a čtení, vyhledávání a stahování příloh podle ACL':' and reading, searching and downloading attachments subject to ACL';

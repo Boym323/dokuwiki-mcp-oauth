@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.6.3. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.6.4. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -49,7 +49,7 @@ The administration interface follows the wiki's Czech or English language; other
 - RFC 8414 and RFC 9728 metadata, PKCE S256, one-time authorization codes, time-limited tokens and refresh token rotation with replay detection.
 - Consent through an existing DokuWiki session, CSRF protection and core_whoAmI identity verification. The native token is never shared with the OAuth client; DokuWiki ACLs apply.
 - Keys and token state in a non-public external or protected data directory, outside the repository. HTTPS, Host and Origin checks. Operators must configure request limits and restrict sensitive logging at the reverse proxy.
-- Scopes `wiki:read` (pages, required base), `wiki:write` (page writes), `wiki:media:read` (attachments), and `wiki:media:write` (allowed attachment mutations); read-only by default. From v0.4.7 media reading requires explicit consent, including after upgrade. `core_getAccessStatus` reports current token grants and media readiness. Discovery describes configured capabilities; a call missing a required scope returns an OAuth challenge without performing the operation. Writes to explicitly allowed page IDs or the entire wiki (`*`) subject to ACL, with revision and hash checks. Blank writes, administrative tools and moving are blocked. Since v0.6.2, explicit deletion is available only through `core_deletePage`, exact administrator-approved IDs and separate `wiki:delete` scope. Write audit logs exclude content and secrets.
+- Scopes `wiki:read` (pages, required base), `wiki:write` (page writes), `wiki:media:read` (attachments), and `wiki:media:write` (allowed attachment mutations); read-only by default. From v0.4.7 media reading requires explicit consent, including after upgrade. `core_getAccessStatus` reports current token grants and media readiness. Discovery describes configured capabilities; a call missing a required scope returns an OAuth challenge without performing the operation. Writes to explicitly allowed page IDs or the entire wiki (`*`) subject to ACL, with revision and hash checks. Blank writes, administrative tools and moving are blocked. Explicit deletion is available only through `core_deletePage`, an independent administrator-configured deletion policy (exact IDs or explicit wiki-wide mode) and separate `wiki:delete` scope. Write audit logs exclude content and secrets.
 - The wizard supports secret rotation, revocation of current tokens and local diagnostics.
 
 ## Verification and deployment gates
@@ -66,7 +66,7 @@ Validate ACL, HTTPS, storage protection and PHP-FPM capacity for each deployment
 - [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [Reference fork (not safe to deploy unmodified)](https://github.com/NFAcz/dokuwiki-plugin-mcp)
 
-Wiki-wide write mode: enable restricted writes and enter `*` alone in the page allowlist. MCP account ACLs still apply. `*` alone never enables deletion; a separate exact-ID list, new OAuth consent and explicit confirmation are required. History remains. The change revokes existing OAuth tokens.
+Wiki-wide write mode: enable restricted writes and enter `*` alone in the page allowlist. MCP account ACLs still apply. `*` in the write list alone never enables deletion; separately configure exact deletion IDs or `*` alone in the deletion list. New OAuth consent and explicit confirmation of each page are required. History remains. The change revokes existing OAuth tokens.
 
 ### Optional ACL-only attachment destinations (from v0.5.2)
 

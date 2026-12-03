@@ -110,6 +110,7 @@ try {
             $value=['version'=>trim(file_get_contents(__DIR__.'/VERSION')),
                 'granted_scopes'=>$scopes,'configured_scopes'=>$configuredScopes,
                 'page_delete_configured'=>in_array('wiki:delete',$configuredScopes,true),
+                'page_delete_acl_all'=>($c['delete_pages']??[])===['*'],
                 'page_delete_authorized'=>in_array('wiki:delete',$scopes,true)&&in_array('wiki:write',$scopes,true),
                 'media_version_supported'=>$mediaSupported,'binary_enabled'=>$binarySupported,
                 'guard_ready'=>\DokuWikiMcpOAuth\MediaGuard::available(),
@@ -346,7 +347,7 @@ try {
         if(in_array('core_deletePage',$allowed,true)) {
             $tools=array_values(array_filter($tools,static fn($t)=>$t->name!=='core_deletePage'));
             $tools[]=(object)['name'=>'core_deletePage',
-                'description'=>'Explicit destructive operation: delete one existing administrator-allowlisted page only after user authorization, current revision and MD5, native ACL and visible indexed backlink checks. History remains; not a secure purge. Review other references independently.',
+                'description'=>'Explicit destructive operation: delete one existing canonical page within the separate administrator-configured deletion policy (exact IDs or wiki-wide ACL mode) only after user authorization, current revision and MD5, native ACL and visible indexed backlink checks. History remains; not a secure purge. Review other references independently.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'page'=>(object)['type'=>'string','maxLength'=>255],
                     'expected_revision'=>(object)['type'=>'integer','minimum'=>1],

@@ -290,5 +290,5 @@ $lang['stream_timeout'] = 'Časový limit každé fáze přenosu (s)';
 $lang['stream_help'] = 'Výchozí vypnuto. Povolení zvýší limit pro binární STL, 3MF, PDF, ZIP, archivy, databáze, PCAP a RouterOS backup; velké texty, obrázky, Office a ASCII STL zůstávají na původním limitu. Jeden import současně, minimálně 64 MiB disková rezerva, nativní uložení pod ACL. Vyšší limit není zárukou podpory klienta, PHP-FPM či reverse proxy. 3MF navíc podléhá limitům rozbaleného ZIP a XML. Před nasazením otestujte hostitele; při snížení limitu mohou velké již uložené přílohy vyžadovat nativní správu.';
 $lang['error_stream_settings'] = 'Neplatné nastavení diskového přenosu.';
 
-$lang['delete_pages'] = 'Výslovně povolená ID stránek pro mazání (jedno na řádek, bez *)';
-$lang['delete_pages_help'] = 'Prázdný seznam zakazuje mazání. Zadejte pouze stránky, které jste zkontrolovali včetně odkazů a historie. Vyžaduje samostatný souhlas wiki:delete, zápis a ACL. Uložení odvolá tokeny. Historické revize zůstávají.';
+$lang['delete_pages'] = 'Povolené stránky pro mazání (přesná ID, nebo samotná * pro celou wiki)';
+$lang['delete_pages_help'] = 'Prázdný seznam zakazuje mazání. Samotná * povolí mazání v celé wiki pouze při zápisu celé wiki (*). Nekombinujte * s ID. Každé smazání vyžaduje konkrétní ID, potvrzení, aktuální revizi, MD5, ACL a souhlas wiki:delete. Před každým smazáním zkontrolujte odkazy a historii. Uložení odvolá tokeny. Historické revize zůstávají.';

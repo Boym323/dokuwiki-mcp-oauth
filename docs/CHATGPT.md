@@ -4,7 +4,7 @@
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Guide for current v0.6.3 code; verify package availability in Releases. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
+Guide for current v0.6.4 code; verify package availability in Releases. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
 ## 1. Obtain the callback URL
 
@@ -85,6 +85,6 @@ If clicking Authorize initially appears to do nothing and a second click returns
 
 Check core_getAccessStatus: granted_scopes are actual token grants, configured_scopes are server settings. wiki:read is the base scope, wiki:write writes pages, wiki:media:read reads attachments, and wiki:media:write allows attachment mutations subject to checks. Test a small upload, SHA-256 digest and denied destination. Actual fileParams/picker export depend on the client; test with a real attachment. [Attachment management](MEDIA.md).
 
-### Explicit page deletion (since v0.6.3)
+### Explicit page deletion (since v0.6.2; wildcard since v0.6.4)
 
-Disabled by default. The administrator enters exact page IDs in the independent deletion list, within the normal write policy. Saving revokes tokens. New consent for `wiki:delete` alongside `wiki:read` and `wiki:write` enables `core_deletePage` with the current revision, MD5 and `confirm: true`. Blank ordinary writes remain denied. The operation checks ACL, locking and visible indexed backlinks; the index may be incomplete, so the administrator must independently review other references. History remains; this is not secure erasure. Re-read state after an uncertain result, never automatically retry.
+Disabled by default. The administrator enters exact page IDs in the independent deletion list, within the normal write policy. If wiki-wide writes (`*`) are enabled, the administrator may explicitly enter `*` alone in the deletion list; mixing with exact IDs is forbidden. Every call still requires a concrete page ID, never `*`. The `page_delete_acl_all` diagnostic flag indicates this mode. Saving revokes tokens. New consent for `wiki:delete` alongside `wiki:read` and `wiki:write` enables `core_deletePage` with the current revision, MD5 and `confirm: true`. Blank ordinary writes remain denied. The operation checks ACL, locking and visible indexed backlinks; the index may be incomplete, so the administrator must independently review other references. History remains; this is not secure erasure. Re-read state after an uncertain result, never automatically retry.
