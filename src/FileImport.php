@@ -107,6 +107,9 @@ final class FileImport {
             if($overflow) throw new MediaMutationException('file_too_large');
             if($ok!==true||curl_getinfo($curl,CURLINFO_RESPONSE_CODE)!==200||
                 curl_getinfo($curl,CURLINFO_PRIMARY_IP)!==$ips[0]||$count===0) throw new MediaMutationException('file_fetch_failed');
-        } finally {curl_close($curl);}
+        } finally {
+            if(class_exists(Monitoring::class,false)) Monitoring::mediaIn($count);
+            curl_close($curl);
+        }
     }
 }

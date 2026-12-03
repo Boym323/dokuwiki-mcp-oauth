@@ -196,6 +196,12 @@ class admin_plugin_mcpoauth extends AdminPlugin
                     $this->mimePlan=['changes'=>$plan['changes'],'fingerprint'=>$plan['fingerprint']];
                     $this->message=$this->t('mime_preview_ready');
                 }
+            } elseif($action==='monitor_retention') {
+                $this->load();$cfg=config();
+                $value=self::field('monitor_retention');
+                if(!preg_match('/^(0|[1-9][0-9]?)$/D',$value)||(int)$value>90) throw new RuntimeException('Invalid monitoring retention');
+                \DokuWikiMcpOAuth\Monitoring::setRetention($cfg,(int)$value);
+                $this->message=$this->t('monitor_saved');
             } elseif(in_array($action,['rotate','revoke','save'],true)) {
                 $this->load();
                 if(self::field('change_confirm')!=='yes') throw new RuntimeException('Confirm token revocation and configuration change.');
@@ -275,11 +281,15 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<h3>'.$this->e('monitor_title').'</h3><p>'.$this->e('monitor_help').'</p>';
         try {$s=\DokuWikiMcpOAuth\Monitoring::summary($c);}
         catch(Throwable) {echo '<p>'.$this->e('monitor_unavailable').'</p>';return;}
+        $this->formStart();
+        echo '<p><label>'.$this->e('monitor_retention').' <input type="number" min="0" max="90" step="1" name="monitor_retention" value="'.self::esc((string)$s['retention']).'" required></label></p><p>'.$this->e('monitor_retention_help').'</p>';
+        $this->button('monitor_retention',$this->t('monitor_save'));echo '</form>';
         if(!$s['retention']) {echo '<p>'.$this->e('monitor_disabled').'</p>';return;}
         echo '<p>'.self::esc(sprintf($this->t('monitor_window'),$s['days'],$s['retention'])).'</p><dl>';
-        foreach(['count','errors','guard_busy','in','out','max_ms','full_days'] as $key)
+        foreach(['count','errors','guard_busy','in','out','media_in','media_out','guard_hits','native_count','native_busy','native_max_wait','native_hold','max_ms','full_days'] as $key)
             echo '<dt>'.$this->e('monitor_'.$key).'</dt><dd>'.self::esc((string)$s[$key]).'</dd>';
-        echo '<dt>'.$this->e('monitor_avg').'</dt><dd>'.self::esc($s['count']?number_format($s['ms']/$s['count'],1):'0').'</dd></dl>';
+        echo '<dt>'.$this->e('monitor_avg').'</dt><dd>'.self::esc($s['count']?number_format($s['ms']/$s['count'],1):'0').'</dd>';
+        echo '<dt>'.$this->e('monitor_native_avg').'</dt><dd>'.self::esc($s['native_count']?number_format($s['native_wait']/$s['native_count'],1):'0').'</dd></dl>';
         echo '<table class="inline"><thead><tr><th>'.$this->e('monitor_operation').'</th><th>'.$this->e('monitor_count').'</th></tr></thead><tbody>';
         foreach($s['tools'] as $name=>$count) echo '<tr><td>'.self::esc($name).'</td><td>'.self::esc((string)$count).'</td></tr>';
         echo '</tbody></table>';
@@ -411,6 +421,7 @@ class admin_plugin_mcpoauth extends AdminPlugin
         $action=self::field('mcpoauth_action');
         $pane=match(true) {
             $this->newSecret!==null=>'connection',
+            str_starts_with($action,'monitor_')=>'diagnostics',
             str_starts_with($action,'mime_')=>'mime',
             str_starts_with($action,'media_')=>'guard',
             str_starts_with($action,'update_')=>'updates',

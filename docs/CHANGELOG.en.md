@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Measure accepted media bytes, verified exports, native exclusive lock wait/hold and upstream conflicts; admin retention setting does not revoke OAuth.
+
 - First iteration of authenticated MCP monitoring: bounded metadata audit, JSON byte counts, latency, error responses and diagnostics summary. Retention in private configuration; no payloads or secrets.
 
 ## v0.7.3 – 2026-12-03

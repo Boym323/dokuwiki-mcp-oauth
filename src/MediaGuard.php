@@ -148,23 +148,30 @@ final class MediaGuard {
         self::$handle=$f;
         // Hold to PHP request shutdown; never release in an event AFTER hook.
     }
-    public static function upgrade(): void {
-        if(!self::available()||!is_resource(self::$handle)||!self::sameFile(self::$handle))
+    public static function upgrade(array $c=[]): void {
+        if(!self::available()||!is_resource(self::$handle)||!self::sameFile(self::$handle)) {
+            if($c&&class_exists(Monitoring::class,false)) Monitoring::nativeGuard($c,false,0);
             throw new \RuntimeException('media_guard_busy');
+        }
         if(self::$exclusive) return;
         $start=hrtime(true);
         if(!self::waitLock(self::$handle,LOCK_EX,self::EXCLUSIVE_WAIT_MS)) {
             // flock conversion may release the original shared lock. Never
             // resume native request dispatch without restoring coordination.
-            if(!self::waitLock(self::$handle,LOCK_SH,self::SHARED_WAIT_MS)) self::busy();
+            $wait=(int)((hrtime(true)-$start)/1000000);
+            $restored=self::waitLock(self::$handle,LOCK_SH,self::SHARED_WAIT_MS);
+            if($c&&class_exists(Monitoring::class,false)) Monitoring::nativeGuard($c,false,$wait);
+            if(!$restored) self::busy();
             throw new \RuntimeException('media_guard_busy');
         }
         self::$exclusive=true;
         if(!self::available()) self::busy();
         $acquired=hrtime(true);
         $wait=(int)(($acquired-$start)/1000000);
-        register_shutdown_function(static function()use($acquired,$wait):void {
-            error_log('mcpoauth: media guard exclusive wait_ms='.$wait.' elapsed_ms='.(int)((hrtime(true)-$acquired)/1000000));
+        register_shutdown_function(static function()use($acquired,$wait,$c):void {
+            $held=(int)((hrtime(true)-$acquired)/1000000);
+            error_log('mcpoauth: media guard exclusive wait_ms='.$wait.' elapsed_ms='.$held);
+            if($c&&class_exists(Monitoring::class,false)) Monitoring::nativeGuard($c,true,$wait,$held);
         });
     }
     public static function exclusive(): bool {

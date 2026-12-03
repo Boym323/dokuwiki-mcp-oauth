@@ -61,6 +61,7 @@ final class MediaMutation {
     }
     public static function request(array $c,Upstream $upstream,string $name,array $args): array {
         if(!self::enabled($c)||!self::destinationAllowed($c,$args['media']??null)) self::denied('media_write_denied');
+        $inline=in_array($name,['core_uploadMedia','core_replaceMedia'],true);
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);
         $lane=null;$incoming=null;$stage=null;$validated=null;$created=false;
@@ -103,6 +104,7 @@ final class MediaMutation {
                 if(!is_string($error)||!preg_match('/^[a-z_]{1,60}$/D',$error)) $error='media_operation_unconfirmed';
                 self::denied($error);
             }
+            if($inline&&is_int($r['size']??null)&&$r['size']>=0&&class_exists(Monitoring::class,false)) Monitoring::mediaIn($r['size']);
             return $r;
         } finally {
             // Native claim renames the incoming path before processing; a
@@ -155,7 +157,7 @@ final class MediaMutation {
         if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
         if(isset($args['base64'])&&self::decodedSize($args['base64'])>self::LEGACY_LIMIT&&(!$largeAllowed||!self::largeFormat($args['media']))) self::denied('media_too_large_or_invalid');
         if(!self::destinationAllowed($c,$args['media'])) self::denied('media_write_denied');
-        try {MediaGuard::upgrade();}
+        try {MediaGuard::upgrade($c);}
         catch(\Throwable) {self::denied('media_guard_busy');}
         // Upgrade is not atomic; re-check current policy, native identity and ACL
         // after acquiring the exclusive guard. Another native request could have
@@ -222,7 +224,7 @@ final class MediaMutation {
         if(!ToolPolicy::supportsMediaRead(getVersion())||!self::allowedId($id)||cleanID($id)!==$id||
             auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||$rev<0||$maxBytes<0||$maxBytes>33554432)
             self::denied('media_read_denied');
-        try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
+        try {MediaGuard::upgrade($c);} catch(\Throwable) {self::denied('media_guard_busy');}
         self::refreshNativeIdentity($c);
         if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ) self::denied('media_read_denied');
         $file=mediaFN($id);
@@ -254,7 +256,7 @@ final class MediaMutation {
             str_contains($id,'..')||cleanID($id)!==$id||$first<0||$first>10000||
             auth_quickaclcheck(mediaAclPath($id))<AUTH_READ)
             self::denied('media_read_denied');
-        try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
+        try {MediaGuard::upgrade($c);} catch(\Throwable) {self::denied('media_guard_busy');}
         self::refreshNativeIdentity($c);
         if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||empty($conf['mediarevisions']))
             self::denied('media_read_denied');

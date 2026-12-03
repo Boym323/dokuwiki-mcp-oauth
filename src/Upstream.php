@@ -24,8 +24,10 @@ final class Upstream {
         $ok=curl_exec($curl);
         $status=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
         curl_close($curl);
-        if($ok!==false&&$status===503&&$out==='{"error":"media_guard_busy"}')
+        if($ok!==false&&$status===503&&$out==='{"error":"media_guard_busy"}') {
+            if(class_exists(Monitoring::class,false)) Monitoring::guardBusy();
             throw new WikiToolException('media_guard_busy');
+        }
         if($ok===false||$status!==200) throw new \RuntimeException('Upstream unavailable');
         $data=json_decode($out,false,128,JSON_THROW_ON_ERROR);
         if(!$data instanceof \stdClass||($data->jsonrpc??null)!=='2.0'||
@@ -41,6 +43,7 @@ final class Upstream {
             throw new WikiToolException($text==='The requested page (revision) does not exist'?'missing_page':'wiki_error');
         }
         $decoded=json_decode($text,true);
+        if(json_last_error()===JSON_ERROR_NONE&&is_array($decoded)&&($decoded['ok']??null)===false&&($decoded['error']??null)==='media_guard_busy'&&class_exists(Monitoring::class,false)) Monitoring::guardBusy();
         return json_last_error()===JSON_ERROR_NONE?$decoded:$text;
     }
     // Limit inline content rather than treating the RPC response cap as a file limit.
@@ -66,6 +69,7 @@ final class Upstream {
         $bytes=base64_decode($value['data'],true);
         if(!is_string($bytes)||strlen($bytes)!==$value['size']||base64_encode($bytes)!==$value['data']||
             !hash_equals($value['sha256'],hash('sha256',$bytes))) throw new WikiToolException('media_changed');
+        if(class_exists(Monitoring::class,false)) Monitoring::mediaOut(strlen($bytes));
         unset($bytes);
         return array_intersect_key($value,array_flip(['id','revision','size','sha256','encoding','data']));
     }
@@ -97,6 +101,7 @@ final class Upstream {
             ($after['size']??null)!==strlen($bytes)||($after['hash']??null)!==$checked['hash']) {
             throw new WikiToolException('media_changed');
         }
+        if(class_exists(Monitoring::class,false)) Monitoring::mediaOut(strlen($bytes));
         return ['id'=>$media,'revision'=>$rev,'size'=>strlen($bytes),
             'sha256'=>hash('sha256',$bytes),'encoding'=>'base64','data'=>$encoded];
     }

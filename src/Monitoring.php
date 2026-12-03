@@ -9,10 +9,21 @@ final class Monitoring {
     private static ?array $context=null;
     public static function retention(array $c): int {
         $n=$c['monitor_retention_days']??self::DEFAULT_DAYS;
+        // An optional separate admin setting overrides the private PHP config.
+        try {
+            $p=self::dir($c).'/monitor-retention.txt';
+            if(file_exists($p)||is_link($p)) {
+                $f=self::open($p,false);
+                if(!$f) return 0;
+                try {$raw=@fread($f,8);} finally {fclose($f);}
+                if(!is_string($raw)||!preg_match('/^(0|[1-9][0-9]?)\n$/D',$raw)) return 0;
+                $n=(int)$raw;
+            }
+        } catch(\Throwable) {return 0;}
         return is_int($n)&&$n>=0&&$n<=90?$n:0;
     }
     public static function begin(array $c,int $started): void {
-        if(self::retention($c)>0) self::$context=['config'=>$c,'started'=>$started,'method'=>'unknown','tool'=>'','in'=>0];
+        if(self::retention($c)>0) self::$context=['config'=>$c,'started'=>$started,'method'=>'unknown','tool'=>'','in'=>0,'media_in'=>0,'media_out'=>0,'guard_hits'=>0];
     }
     public static function input(int $bytes,mixed $rpc=null,array $allowed=[]): void {
         if(self::$context===null) return;
@@ -25,6 +36,22 @@ final class Monitoring {
             $name=$rpc->params->name??null;
             if(is_string($name)&&in_array($name,$allowed,true)) self::$context['tool']=$name;
         }
+    }
+    /** Numeric measurements only; no file identifiers or payloads. */
+    public static function mediaIn(int $bytes): void {
+        if(self::$context!==null&&$bytes>=0) self::$context['media_in']+=$bytes;
+    }
+    public static function mediaOut(int $bytes): void {
+        if(self::$context!==null&&$bytes>=0) self::$context['media_out']+=$bytes;
+    }
+    public static function guardBusy(): void {
+        if(self::$context!==null) self::$context['guard_hits']++;
+    }
+    public static function nativeGuard(array $c,bool $acquired,int $wait,int $held=0): void {
+        try {
+            self::record($c,['ts'=>time(),'method'=>'native_guard','tool'=>'','outcome'=>$acquired?'ok':'guard_busy',
+                'http'=>0,'in'=>0,'out'=>0,'ms'=>max(0,$wait),'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'hold_ms'=>max(0,$held)]);
+        } catch(\Throwable) {}
     }
     public static function outcome(array $data,int $status): string {
         if(($data['error']??null)==='media_guard_busy') return 'guard_busy';
@@ -48,7 +75,8 @@ final class Monitoring {
         try {
             self::record($ctx['config'],[
                 'ts'=>time(),'method'=>$ctx['method'],'tool'=>$ctx['tool'],'outcome'=>self::outcome($data,$status),
-                'http'=>$status,'in'=>$ctx['in'],'out'=>max(0,$bytes),'ms'=>max(0,(int)((hrtime(true)-$ctx['started'])/1000000))
+                'http'=>$status,'in'=>$ctx['in'],'out'=>max(0,$bytes),'ms'=>max(0,(int)((hrtime(true)-$ctx['started'])/1000000)),
+                'media_in'=>$ctx['media_in'],'media_out'=>$ctx['media_out'],'guard_hits'=>$ctx['guard_hits'],'hold_ms'=>0
             ]);
         } catch(\Throwable) { /* telemetry must not affect the response */ }
     }
@@ -86,8 +114,29 @@ final class Monitoring {
     private static function locked(string $dir) {
         $f=self::open($dir.'/monitor.lock',true);
         if(!$f) return false;
-        if(!flock($f,LOCK_EX|LOCK_NB)) {fclose($f);return false;}
+        if(!@flock($f,LOCK_EX|LOCK_NB)) {fclose($f);return false;}
         return $f;
+    }
+    /** CSRF and admin session are enforced by the caller. No OAuth rebind. */
+    public static function setRetention(array $c,int $days): void {
+        if($days<0||$days>90) throw new \RuntimeException('Monitoring retention invalid');
+        $dir=self::dir($c);$lock=self::locked($dir);
+        if(!$lock) throw new \RuntimeException('Monitoring busy');
+        $tmp=null;
+        try {
+            $p=$dir.'/monitor-retention.txt';
+            if((file_exists($p)||is_link($p))&&!self::safe($p)) throw new \RuntimeException('Monitoring storage unavailable');
+            $tmp=$dir.'/monitor-setting-'.bin2hex(random_bytes(16)).'.tmp';
+            $f=self::open($tmp,true);
+            if(!$f) throw new \RuntimeException('Monitoring storage unavailable');
+            try {
+                $v=$days."\n";
+                if(@fwrite($f,$v)!==strlen($v)||!@fflush($f)) throw new \RuntimeException('Monitoring storage unavailable');
+            } finally {fclose($f);}
+            if(!@rename($tmp,$p)) throw new \RuntimeException('Monitoring storage unavailable');
+            $tmp=null;
+            if($days>0) self::prune($dir,$days,time());
+        } finally {if($tmp!==null) @unlink($tmp);fclose($lock);}
     }
     private static function prune(string $dir,int $days,int $now): void {
         $cutoff=gmdate('Y-m-d',$now-($days-1)*86400);
@@ -96,9 +145,9 @@ final class Monitoring {
         }
     }
     private static function valid(array $r): bool {
-        if(array_keys($r)!==['ts','method','tool','outcome','http','in','out','ms']) return false;
-        foreach(['ts','http','in','out','ms'] as $k) if(!is_int($r[$k])||$r[$k]<0) return false;
-        return in_array($r['method'],['unknown','initialize','ping','notifications/initialized','notifications/cancelled','tools/list','tools/call','resources/list','resources/read'],true)&&
+        if(array_keys($r)!==['ts','method','tool','outcome','http','in','out','ms','media_in','media_out','guard_hits','hold_ms']) return false;
+        foreach(['ts','http','in','out','ms','media_in','media_out','guard_hits','hold_ms'] as $k) if(!is_int($r[$k])||$r[$k]<0) return false;
+        return in_array($r['method'],['native_guard','unknown','initialize','ping','notifications/initialized','notifications/cancelled','tools/list','tools/call','resources/list','resources/read'],true)&&
             is_string($r['tool'])&&($r['tool']===''||in_array($r['tool'],ToolPolicy::allowedTools(['wiki:read','wiki:write','wiki:delete','wiki:media:read','wiki:media:write']),true))&&
             in_array($r['outcome'],['ok','guard_busy','tool_error','http_error','rpc_error'],true)&&$r['http']<=599;
     }
@@ -119,8 +168,8 @@ final class Monitoring {
                 try {
                     $line=json_encode($r,JSON_THROW_ON_ERROR)."\n";
                     $size=fstat($f)['size'];
-                    if($size+strlen($line)>self::MAX_DAY_BYTES||fseek($f,0,SEEK_END)!==0) return false;
-                    if(fwrite($f,$line)!==strlen($line)||!fflush($f)) {@ftruncate($f,$size);return false;}
+                    if($size+strlen($line)>self::MAX_DAY_BYTES||@fseek($f,0,SEEK_END)!==0) return false;
+                    if(@fwrite($f,$line)!==strlen($line)||!@fflush($f)) {@ftruncate($f,$size);return false;}
                     return true;
                 } finally {fclose($f);}
             } finally {fclose($lock);}
@@ -129,7 +178,7 @@ final class Monitoring {
     /** Bounded 7-day summary. No raw log data or arbitrary labels are returned. */
     public static function summary(array $c): array {
         $days=self::retention($c);
-        $result=['days'=>min(7,$days),'retention'=>$days,'count'=>0,'errors'=>0,'guard_busy'=>0,'in'=>0,'out'=>0,'ms'=>0,'max_ms'=>0,'tools'=>[],'full_days'=>0];
+        $result=['days'=>min(7,$days),'retention'=>$days,'count'=>0,'errors'=>0,'guard_busy'=>0,'in'=>0,'out'=>0,'ms'=>0,'max_ms'=>0,'tools'=>[],'full_days'=>0,'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'native_count'=>0,'native_busy'=>0,'native_wait'=>0,'native_max_wait'=>0,'native_hold'=>0];
         if(!$days) return $result;
         $dir=self::dir($c);$lock=self::locked($dir);
         if(!$lock) throw new \RuntimeException('Monitoring busy');
@@ -144,13 +193,21 @@ final class Monitoring {
                     $size=fstat($f)['size'];
                     if($size>self::MAX_DAY_BYTES) throw new \RuntimeException('Monitoring unavailable');
                     if($size>=self::MAX_DAY_BYTES-1024) $result['full_days']++;
-                    while(($line=fgets($f,1024))!==false) {
+                    while(($line=@fgets($f,1024))!==false) {
                         $r=json_decode($line,true);
                         if(!is_array($r)||!self::valid($r)) continue;
+                        if($r['method']==='native_guard') {
+                            $result['native_count']++;
+                            if($r['outcome']==='guard_busy') $result['native_busy']++;
+                            $result['native_wait']+=$r['ms'];
+                            $result['native_max_wait']=max($result['native_max_wait'],$r['ms']);
+                            $result['native_hold']+=$r['hold_ms'];
+                            continue;
+                        }
                         $result['count']++;
                         if($r['outcome']!=='ok') $result['errors']++;
                         if($r['outcome']==='guard_busy') $result['guard_busy']++;
-                        foreach(['in','out','ms'] as $k) $result[$k]+=$r[$k];
+                        foreach(['in','out','ms','media_in','media_out','guard_hits'] as $k) $result[$k]+=$r[$k];
                         $result['max_ms']=max($result['max_ms'],$r['ms']);
                         $label=$r['tool']!==''?$r['tool']:$r['method'];
                         $result['tools'][$label]=($result['tools'][$label]??0)+1;

@@ -8,7 +8,7 @@ $dir=sys_get_temp_dir().'/mcp-monitor-'.bin2hex(random_bytes(8));
 mkdir($dir,0700);
 try {
     $c=['state_dir'=>$dir,'monitor_retention_days'=>2];
-    $r=['ts'=>time(),'method'=>'tools/call','tool'=>'core_getPage','outcome'=>'ok','http'=>200,'in'=>123,'out'=>456,'ms'=>30];
+    $r=['ts'=>time(),'method'=>'tools/call','tool'=>'core_getPage','outcome'=>'ok','http'=>200,'in'=>123,'out'=>456,'ms'=>30,'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'hold_ms'=>0];
     check(Monitoring::record($c,$r),'record fixed metadata');
     $bad=$r;$bad['tool']='secret-user-input';
     check(!Monitoring::record($c,$bad),'reject unknown tool');
@@ -26,6 +26,18 @@ try {
     $f=fopen($dir.'/monitor.lock','r+b');flock($f,LOCK_EX);
     check(!Monitoring::record($c,$r),'nonblocking contention');fclose($f);
     check(!Monitoring::record(['state_dir'=>$dir,'monitor_retention_days'=>0],$r),'disabled');
+    Monitoring::begin($c,hrtime(true));
+    Monitoring::input(10,(object)['method'=>'tools/call','params'=>(object)['name'=>'core_getPage']],['core_getPage']);
+    Monitoring::mediaIn(2048);Monitoring::mediaOut(30);Monitoring::guardBusy();
+    Monitoring::finish([],200,20);
+    Monitoring::nativeGuard($c,true,14,50);Monitoring::nativeGuard($c,false,1500);
+    $s=Monitoring::summary($c);
+    check($s['count']===3&&$s['media_in']===2048&&$s['media_out']===30&&$s['guard_hits']===1,'media counters');
+    check($s['native_count']===2&&$s['native_busy']===1&&$s['native_wait']===1514&&$s['native_hold']===50,'native counters separate');
+    Monitoring::setRetention($c,0);
+    check(Monitoring::retention($c)===0&&!Monitoring::record($c,$r),'admin disable without deleting');
+    Monitoring::setRetention($c,1);
+    check(Monitoring::retention($c)===1,'admin setting overrides config');
     $p=$dir.'/monitor-'.gmdate('Y-m-d').'.txt';
     check((fileperms($p)&0777)===0600,'private file mode');
     unlink($p);symlink('/dev/null',$p);

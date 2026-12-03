@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Měření přijatých mediálních bajtů a ověřených exportů, čekání/držení výhradního nativního zámku a konflikty z upstreamu; změna retence v administraci bez revokace OAuth.
+
 - První iterace monitoringu autentizovaných MCP operací: omezený metadatový audit, JSON bajty, latence, chybové odpovědi a přehled v diagnostice. Retence v privátní konfiguraci; bez obsahu a tajných údajů.
 
 ## v0.7.3 – 2026-12-03
