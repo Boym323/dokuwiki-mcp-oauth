@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- v1.0.0 stabilization: full PHP 8.4/8.5 E2E matrix, pinned upstream MCP and mixed HTTPS load with 1/4/8 MCP clients plus HTML reads, monitoring on/off comparison, ACL/data integrity and audit loss checks. Verify published v0.8.2 in CI; no new release.
+
 ## v0.8.2 – 2026-12-03
 
 - Verified migration from published v0.8.1, removal of five obsolete vendor files, exact restoration of the previous tree on rollback and repeated upgrade. Direct upgrades from v0.8.0 to v0.8.2 remain unsupported; use the v0.8.1 bridge.
