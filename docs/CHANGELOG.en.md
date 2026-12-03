@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Track the Composer lockfile and verify it remains unchanged during CI installation; pin the resolved versions of 17 production dependencies.
+
 - Update Guzzle PSR-7 requirement to ^3.6; verify OAuth, URI, HTTP responses and full integration regressions.
 
 - Bounded audit lock retry (5 ms intended wait budget, non-blocking flock), persistent-lock regression test and p50/p95/p99/max measurements for 1, 4 and 8 writers. ACL, OAuth and media guard remain unchanged.
