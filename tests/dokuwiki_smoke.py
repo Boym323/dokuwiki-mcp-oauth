@@ -2004,23 +2004,36 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     bridge_ref="427f7fc6e5cf8ce042ed11ec9e1de8a7fc476ddc"
                     roots=("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock",
                            "config.example.php","oauth.php","mcp.php","admin.php","admin.svg","logo.svg","storage-check.php")
-                    def pinned_package(ref,target):
-                        # Historical source has no tracked lock; the unpublished bridge
-                        # is built with the same dependency manifest and this CI's lock.
+                    def pinned_package(ref,target,dependency_archive):
+                        # The unpublished bridge predates a tracked lockfile.
+                        # Use the exact dependencies bundled in the SHA-256-pinned
+                        # historical release, not the current candidate's vendor tree.
                         manifest=subprocess.check_output(["git","show",ref+":composer.json"],cwd=ROOT)
-                        assert manifest==(ROOT/"composer.json").read_bytes()
-                        subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
-                            *(p for p in roots if p!="composer.lock"),"src","docs","lang"],cwd=ROOT,check=True)
-                        with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
-                            z.write(ROOT/"composer.lock","mcpoauth/composer.lock")
-                            for f in (ROOT/"vendor").rglob("*"):
-                                assert not f.is_symlink()
-                                if f.is_file():z.write(f,"mcpoauth/"+str(f.relative_to(ROOT)))
+                        with zipfile.ZipFile(dependency_archive) as source:
+                            assert manifest==source.read("mcpoauth/composer.json"), "historical bridge manifest mismatch"
+                            lock=source.read("mcpoauth/composer.lock")
+                            names=source.namelist()
+                            assert "mcpoauth/vendor/autoload.php" in names
+                            assert "mcpoauth/vendor/composer/installed.json" in names
+                            assert len(names)==len(set(names)), "duplicate historical archive member"
+                            subprocess.run(["git","archive","--format=zip","--prefix=mcpoauth/","-o",str(target),ref,
+                                *(p for p in roots if p!="composer.lock"),"src","docs","lang"],cwd=ROOT,check=True)
+                            with zipfile.ZipFile(target,"a",zipfile.ZIP_DEFLATED) as z:
+                                z.writestr("mcpoauth/composer.lock",lock)
+                                for info in source.infolist():
+                                    if not info.filename.startswith("mcpoauth/vendor/") or info.is_dir(): continue
+                                    assert ".." not in info.filename.split("/") and chr(92) not in info.filename
+                                    assert ((info.external_attr>>16)&0o170000)!=0o120000, "historical vendor symlink"
+                                    z.writestr(info,source.read(info))
+                        with zipfile.ZipFile(target) as z:
+                            assert z.read("mcpoauth/composer.json")==manifest
+                            assert z.read("mcpoauth/composer.lock")==lock
+                        print("PASS pinned historical bridge uses original dependency manifest and lock",flush=True)
                     stable_zip=Path(os.environ["MCP_STABLE_ZIP"]).resolve()
                     assert hashlib.sha256(stable_zip.read_bytes()).hexdigest()=="cbeb414e3bfd0d4549f723e9853334aeeaba3bebba6c3ee2dc18d1d2c1fb6fb7"
                     with zipfile.ZipFile(stable_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.3.0"
-                        assert z.read("mcpoauth/composer.json")== (ROOT/"composer.json").read_bytes()
+                        assert z.read("mcpoauth/composer.json")==subprocess.check_output(["git","show",bridge_ref+":composer.json"],cwd=ROOT)
                     preview_zip=Path(os.environ["MCP_PREVIEW_ZIP"]).resolve()
                     assert hashlib.sha256(preview_zip.read_bytes()).hexdigest()=="6e928fecb05cd4736e73ade1fabfc3bd7775c12db6a54b3f4e0604de4a646df0"
                     with zipfile.ZipFile(preview_zip) as z:
@@ -2045,7 +2058,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     assert hashlib.sha256(guard_zip.read_bytes()).hexdigest()=="9048f1c9128f1a1dc312bbf3ad5ab5b532008372a0d477c971f6d67e83f67368"
                     with zipfile.ZipFile(guard_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.4.5"
-                    bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip)
+                    bridge_zip=tmp/"bridge-0.3.1.zip";pinned_package(bridge_ref,bridge_zip,stable_zip)
                     acl_zip=Path(os.environ["MCP_ACL_ZIP"]).resolve()
                     assert hashlib.sha256(acl_zip.read_bytes()).hexdigest()=="3a7ea0dd44d85adf4eb9c23bebd98d6af56e72c7a9be7373aa015a8e2cad926c"
                     with zipfile.ZipFile(acl_zip) as z:
