@@ -1219,6 +1219,9 @@ $conf['mediarevisions']=1;
                         page.locator('#mcpoauth-admin nav a[href="#mcpoauth-mime"]').click()
                         assert not page.locator("#mcpoauth-tokens").is_visible()
                         assert page.locator("#mcpoauth-mime").is_visible()
+                        assert page.locator("[data-mcp-missing]").is_checked()
+                        assert page.locator(".mcp-format-group[open]").count()==0
+                        assert not page.locator('[data-mcp-format="png"]').is_visible()
                         page.locator("[data-mcp-search]").fill("stl")
                         assert page.locator('[data-mcp-format="stl"]').is_visible()
                         assert not page.locator('[data-mcp-format="rsc"]').is_visible()
@@ -1226,6 +1229,10 @@ $conf['mediarevisions']=1;
                         page.locator("[data-mcp-missing]").check()
                         assert not page.locator('[data-mcp-format="png"]').is_visible()
                         page.locator("[data-mcp-missing]").uncheck()
+                        assert page.locator('.mcp-format-group').filter(has=page.locator('[data-mcp-format="png"]')).is_visible()
+                        page.locator('.mcp-format-group').filter(has=page.locator('[data-mcp-format="png"]')).locator("summary").click()
+                        assert page.locator('[data-mcp-format="png"]').is_visible()
+                        page.locator('.mcp-format-group').filter(has=page.locator('[data-mcp-format="rsc"]')).locator("summary").click()
                         page.set_viewport_size({"width":390,"height":844})
                         assert page.locator("#mcpoauth-admin").evaluate("(el)=>el.scrollWidth<=el.clientWidth+2")
                         page.set_viewport_size({"width":1280,"height":900})
@@ -1274,10 +1281,14 @@ $conf['mediarevisions']=1;
                 mime_local.symlink_to(mime_other)
                 denied_mime=mime_post("mime_preview_all")
                 assert b"unsuitable for safe automatic editing" in denied_mime[2] and mime_local.is_symlink() and mime_other.read_bytes()==current_mime
+                denied_manual=mime_post("mime_manual_all")
+                assert b"unsuitable for safe automatic editing" in denied_manual[2] and mime_local.is_symlink()
                 mime_local.unlink()
                 os.link(mime_other,mime_local)
                 denied_mime=mime_post("mime_preview_all")
                 assert b"unsuitable for safe automatic editing" in denied_mime[2] and mime_other.read_bytes()==current_mime
+                denied_manual=mime_post("mime_manual_all")
+                assert b"unsuitable for safe automatic editing" in denied_manual[2] and mime_other.read_bytes()==current_mime
                 mime_local.unlink();mime_other.rename(mime_local)
                 # DSM-like group-writable mode: safe read-only preview, no bypass.
                 mime_local.chmod(0o770)
@@ -1294,6 +1305,49 @@ $conf['mediarevisions']=1;
                 assert b"Select one or more non-ready catalog formats." in bad[2]
                 mime_local.chmod(0o644)
                 print("PASS DSM-like mode diagnostics, manual catalog preview and no permission bypass",flush=True)
+                # DSM can report 0777 to PHP for both files even when root sees
+                # 0770. Simulate the PHP view; this is not a native DSM ACL test.
+                mime_base=moved/"conf/mime.conf"
+                base_mode=mime_base.stat().st_mode&0o777
+                base_bytes=mime_base.read_bytes()
+                mime_base.chmod(0o777);mime_local.chmod(0o777)
+                stat_key=lambda p: (p.stat().st_ino,p.stat().st_dev,p.stat().st_mode,p.stat().st_uid,p.stat().st_gid,p.stat().st_mtime_ns,p.stat().st_ctime_ns)
+                old_stat=(stat_key(mime_base),stat_key(mime_local))
+                old_backups=set((moved/"data/mcpoauth").glob("mime-backup-*.json"))
+                manual=mime_post("mime_manual_all")
+                assert b"Manual preview ready; no file changed." in manual[2]
+                assert b"PHP reports world write bits" in manual[2]
+                assert b"yaml !text/plain" in manual[2]
+                assert hashlib.sha256(base_bytes).hexdigest().encode() in manual[2]
+                assert hashlib.sha256(original).hexdigest().encode() in manual[2]
+                assert b'name="mime_fingerprint"' not in manual[2] and b'value="mime_apply"' not in manual[2]
+                selected=mime_post("mime_manual",**{"mime_exts[]":["yaml","json"]})
+                assert b"Manual preview ready; no file changed." in selected[2]
+                # Manual preview requires CSRF and rejects arbitrary/ready types.
+                bad=mime_post("mime_manual",**{"mime_exts[]":"php"})
+                assert b"Select one or more non-ready catalog formats." in bad[2]
+                bad=mime_post("mime_manual",**{"mime_exts[]":"stl"})
+                assert b"Select one or more non-ready catalog formats." in bad[2]
+                bad=mime_post("mime_manual_all",sectok="invalid")
+                assert b"Manual preview ready; no file changed." not in bad[2]
+                blocked=mime_post("mime_preview_all")
+                assert b"unsuitable for safe automatic editing" in blocked[2]
+                blocked=mime_post("mime_apply",**{"mime_exts[]":"yaml","mime_fingerprint":"0"*64,"mime_confirm":"yes"})
+                assert b"unsuitable for safe automatic editing" in blocked[2]
+                assert mime_base.read_bytes()==base_bytes and mime_local.read_bytes()==original
+                assert (stat_key(mime_base),stat_key(mime_local))==old_stat
+                assert set((moved/"data/mcpoauth").glob("mime-backup-*.json"))==old_backups
+                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                # Verify both snapshots' bounds and special mode checks remain.
+                mime_local.write_bytes(b"x"*(1048576+1))
+                denied=mime_post("mime_manual_all")
+                assert b"unsuitable for safe automatic editing" in denied[2]
+                mime_local.write_bytes(original)
+                mime_local.chmod(0o4777)
+                denied=mime_post("mime_manual_all")
+                assert b"unsuitable for safe automatic editing" in denied[2]
+                mime_local.chmod(0o644);mime_base.chmod(base_mode)
+                print("PASS DSM-like 0777 both MIME files, bounded manual preview with hashes, no apply or metadata mutation",flush=True)
                 # Create missing mappings for a completely absent local file.
                 mime_local.unlink()
                 preview=mime_post("mime_preview_all")

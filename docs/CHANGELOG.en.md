@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Fix manual MIME preview on DSM, where PHP can report 0777 while root reports 0770. Write security rules are unchanged; manual preview checks regular single-link files, bounds, consistency and hashes of both sources, without granting write permission. Effective ACL interpretation and automatic DSM ACL preservation remain unverified. Collapsed groups, default missing-only filter, primary action at top, shorter navigation and stable MIME table columns.
+
 ## v0.5.5 – 2026-12-02
 
 - Responsive administration dashboard, section navigation, MIME groups and filter. File/mode/UID/GID and specific blocking reason diagnostics. Manual preview for DSM and other ACL hosts without permission changes; automatic replacement preserving extended DSM ACLs remains unverified, automatic-write protections unchanged. Limits unchanged.
