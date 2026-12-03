@@ -336,16 +336,32 @@ $conf['mediarevisions']=1;
                     assert "error" in r or r.get("result",{}).get("isError") is True,label
                     print("PASS",label,flush=True)
                 for _ in range(40):
+                    if proc.poll() is not None:
+                        raise RuntimeError("Integration backend exited before readiness")
                     try:
                         if req(ISSUER+"/oauth.php?action=metadata")[0] in (200,500):break
-                    except Exception:time.sleep(.25)
+                    except (OSError,urllib.error.URLError):pass
+                    time.sleep(.25)
+                else:
+                    raise RuntimeError("Integration backend readiness timed out")
                 if fpm_backend:
                     probe=wiki/"fixture-sapi.php"
-                    probe.write_text('<?php echo PHP_SAPI, " ", PHP_VERSION;')
+                    # Emit booleans only, never actual credentials or server variables.
+                    probe.write_text("""<?php header('Content-Type: application/json');
+                    echo json_encode(['sapi'=>PHP_SAPI,'version'=>PHP_VERSION,
+                    'auth_present'=>isset($_SERVER['HTTP_AUTHORIZATION']),
+                    'redirect_auth_present'=>isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']),
+                    'basic_user_present'=>isset($_SERVER['PHP_AUTH_USER']),
+                    'synthetic_bearer_matches'=>($_SERVER['HTTP_AUTHORIZATION']??null)==='Bearer fixture-header-probe']);""")
                     try:
-                        identity=status(req(BASE+"/fixture-sapi.php"),200,"actual PHP-FPM SAPI probe")[2].decode()
-                        assert identity=="fpm-fcgi "+command("php","-r","echo PHP_VERSION;")
-                        print("PASS real Nginx FastCGI backend",identity,flush=True)
+                        identity=js(status(req(BASE+"/fixture-sapi.php"),200,"actual PHP-FPM SAPI probe"))
+                        assert identity=={"sapi":"fpm-fcgi","version":command("php","-r","echo PHP_VERSION;"),
+                            "auth_present":False,"redirect_auth_present":False,"basic_user_present":False,
+                            "synthetic_bearer_matches":False}, "Missing Authorization must stay absent in PHP-FPM"
+                        received=js(status(req(BASE+"/fixture-sapi.php",token="fixture-header-probe"),200,
+                                           "PHP-FPM synthetic bearer forwarding"))
+                        assert received["auth_present"] and received["synthetic_bearer_matches"]
+                        print("PASS real Nginx FastCGI backend and absent/present Authorization semantics",identity["version"],flush=True)
                     finally:probe.unlink()
                 meta=js(status(req(BASE+"/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"),200,"OAuth discovery"))
                 assert meta["issuer"]==ISSUER and meta["code_challenge_methods_supported"]==["S256"]
@@ -363,9 +379,12 @@ $conf['mediarevisions']=1;
                 q={"action":"authorize","client_id":CLIENT,"redirect_uri":CALLBACK,"response_type":"code","scope":"wiki:read wiki:write wiki:media:read",
                    "state":secrets.token_hex(24),"code_challenge":challenge,"code_challenge_method":"S256","resource":MCP}
                 def url(q):return ISSUER+"/oauth.php?"+urllib.parse.urlencode(q)
-                status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected")
+                invalid_pkce=js(status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected"))
+                assert invalid_pkce["error"]=="invalid_request"
                 status(req(url({**q,"redirect_uri":"https://other.example.invalid/"})),400,"unregistered callback rejected")
-                status(req(url(q)),403,"consent requires wiki login")
+                anonymous_consent=status(req(url(q)),403,"consent requires wiki login")
+                assert b"access_denied / login_required" in anonymous_consent[2]
+                status(req(url(q),token="fixture-header-probe"),403,"consent denies bearer authentication")
                 status(req(url({**q,"u":USER,"p":"not-a-password"})),403,"URL credentials denied")
                 status(req(url({**q,"resource":"https://other.example.invalid/mcp"})),400,"wrong resource denied")
                 login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})

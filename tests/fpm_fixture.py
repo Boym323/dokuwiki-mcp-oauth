@@ -113,7 +113,8 @@ http {{
             fastcgi_param SERVER_PORT 18443;
             fastcgi_param SERVER_NAME $server_name;
             fastcgi_param REDIRECT_STATUS 200;
-            fastcgi_param HTTP_AUTHORIZATION $http_authorization;
+            # Missing Authorization must stay absent, not become an empty CGI variable.
+            fastcgi_param HTTP_AUTHORIZATION $http_authorization if_not_empty;
         }}
     }}
 }}
