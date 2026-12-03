@@ -189,15 +189,15 @@ if (!ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"')
 }
 echo "PASS: media version gate\n";
 
-foreach(range(0,15) as $mask) {
-    $all=['wiki:read','wiki:write','wiki:media:read','wiki:media:write'];$scopes=[];
+foreach(range(0,31) as $mask) {
+    $all=['wiki:read','wiki:write','wiki:media:read','wiki:media:write','wiki:delete'];$scopes=[];
     foreach($all as $i=>$scope) if($mask&(1<<$i)) $scopes[]=$scope;
     $allowed=ToolPolicy::allowedTools($scopes);
-    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_appendMediaLinks'=>7] as $name=>$bits) {
+    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_appendMediaLinks'=>7,'core_deletePage'=>19] as $name=>$bits) {
         if(in_array($name,$allowed,true)!==(($mask&$bits)===$bits)) throw new RuntimeException('Scope matrix failed');
     }
 }
-echo "PASS all 16 combinations of four OAuth scopes\n";
+echo "PASS all 32 combinations of five OAuth scopes\n";
 
 foreach(['core_uploadMediaFiles'=>$batch,'core_appendMediaLinks'=>$links] as $name=>$args) {
     try {ToolPolicy::assertAllowed($call($name,$args),['wiki:read','wiki:write','wiki:media:read','wiki:media:write'],true);throw new RuntimeException('Composite native intent accepted');}

@@ -452,6 +452,7 @@ $conf['mediarevisions']=1;
                 tools=js(status(rpc(MCP,"tools/list",token=token),200,"filtered tools list"))["result"]["tools"]
                 names={t["name"] for t in tools}
                 assert "core_savePage" in names and "core_getPageInfo" in names and "plugin_acl_addAcl" not in names
+                assert "core_deletePage" not in names, "Deletion must be disabled by default"
                 assert {"core_listMedia","core_getMediaInfo","core_getMedia","core_getMediaHistory","core_getMediaUsage","core_searchMedia"} <= names, "Media tools missing from OAuth discovery"
                 assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & names)
                 assert {"core_uploadMedia","core_uploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=names
@@ -1051,6 +1052,107 @@ $conf['mediarevisions']=1;
                                                        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                     print("PASS empty disabled policy after ACL-only opt-out",flush=True)
+
+                # Explicit page deletion: real native savePage with separate admin policy
+                # and OAuth scope. Only synthetic fixture pages are ever removed.
+                assert "wiki:delete" not in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion disabled by default"))["scopes_supported"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                du=BASE+"/doku.php?id=start&do=admin&page=mcpoauth"
+                dp=status(req(du),200,"page deletion policy form")
+                assert b'name="delete_pages"' in dp[2]
+                dcsrf=re.search(rb'name="sectok" value="([^"]+)"',dp[2]).group(1).decode()
+                target="playground:delete_fixture"
+                refpage="playground:delete_reference"
+                dsave={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
+                       "callback":CALLBACK,"enable_writes":"yes",
+                       "write_pages":"playground:mcpoauth_fixture\nnodered\n"+target+"\n"+refpage+"\nsecret:private",
+                       "delete_pages":target+"\nsecret:private","media_write_ids":"","media_file_hosts":"",
+                       "media_file_mode":"exact","media_stream_mib":"0","change_confirm":"yes","sectok":dcsrf}
+                status(req(du,{**dsave,"delete_pages":"*"}),200,"wildcard deletion rejected")
+                cfg_before=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert not cfg_before.get("delete_pages",[])
+                status(req(du,{**dsave,"delete_pages":"start"}),200,"deletion outside write allowlist rejected")
+                cfg_before=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert not cfg_before.get("delete_pages",[])
+                status(req(du,dsave),200,"administrator enables exact page deletion targets")
+                cfg_after=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert cfg_after["delete_pages"]==[target,"secret:private"]
+                assert len(cfg_after["page_delete_epoch"])==64
+                assert "wiki:delete" in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion scope configured"))["scopes_supported"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                def page_delete_token(scope):
+                    v=secrets.token_urlsafe(64)
+                    dq={**q,"scope":scope,"state":secrets.token_hex(24),
+                        "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).decode().rstrip("=")}
+                    consent=status(req(url(dq)),200,"page policy OAuth consent")
+                    if "wiki:delete" in scope:
+                        assert b"wiki:delete" in consent[2]
+                    csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
+                    grant=status(req(url(dq),{"csrf":csrf,"approve":"yes"}),302,"page policy OAuth grant")
+                    code=urllib.parse.parse_qs(urllib.parse.urlparse(grant[1]["Location"]).query)["code"][0]
+                    return js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))["access_token"]
+                wt=page_delete_token("wiki:read wiki:write")
+                ds=result(tool("core_getAccessStatus",token=wt))
+                assert ds["page_delete_configured"] and not ds["page_delete_authorized"]
+                result(tool("core_savePage",{"page":target,"text":"====== Deletion fixture ======\nOriginal content","expected_revision":0,"expected_hash":""},wt))
+                di=result(tool("core_getPageInfo",{"page":target},wt))
+                pre={"page":target,"expected_revision":di["revision"],"expected_hash":di["hash"],"confirm":True}
+                denied=tool("core_deletePage",pre,wt)
+                assert denied["result"]["isError"] and "wiki:delete" in denied["result"]["_meta"]["mcp/www_authenticate"][0]
+                dt=page_delete_token("wiki:read wiki:write wiki:delete")
+                ds=result(tool("core_getAccessStatus",token=dt))
+                assert ds["page_delete_authorized"]
+                descriptors=js(status(rpc(MCP,"tools/list",token=dt),200,"delete descriptor"))["result"]["tools"]
+                dd=next(d for d in descriptors if d["name"]=="core_deletePage")
+                assert dd["annotations"]["destructiveHint"] and not dd["annotations"]["readOnlyHint"]
+                assert dd["securitySchemes"]==[{"type":"oauth2","scopes":["wiki:read","wiki:write","wiki:delete"]}]
+                rejected(tool("core_savePage",{k:v for k,v in pre.items() if k!="confirm"}|{"text":""},dt),"blank ordinary save still denied with delete scope")
+                rejected(tool("core_deletePage",{**pre,"confirm":False},dt),"deletion needs explicit confirmation")
+                rejected(tool("core_deletePage",{**pre,"expected_hash":"0"*32},dt),"stale delete hash denied")
+                rejected(tool("core_deletePage",{**pre,"expected_revision":di["revision"]-1},dt),"stale delete revision denied")
+                ni=result(tool("core_getPageInfo",{"page":"nodered"},dt))
+                rejected(tool("core_deletePage",{**pre,"page":"nodered","expected_revision":ni["revision"],"expected_hash":ni["hash"]},dt),"ordinary write allowlist cannot grant deletion")
+                rejected(tool("core_deletePage",{**pre,"page":"secret:private"},dt),"native ACL denies deletion")
+                result(tool("core_savePage",{"page":refpage,"text":"[["+":"+target+"]]","expected_revision":0,"expected_hash":""},dt))
+                time.sleep(1.1)
+                # Reindex explicitly to exercise native indexed backlink checking.
+                command("php",str(wiki/"bin/indexer.php"),"-c")
+                assert refpage in result(tool("core_getPageBackLinks",{"page":target},native,url=UPSTREAM))
+                denied=tool("core_deletePage",pre,dt)
+                assert denied["result"]["isError"] and "delete_page_referenced" in denied["result"]["content"][0]["text"]
+                ri=result(tool("core_getPageInfo",{"page":refpage},dt))
+                time.sleep(1.1)
+                result(tool("core_savePage",{"page":refpage,"text":"Reference removed","expected_revision":ri["revision"],"expected_hash":ri["hash"]},dt))
+                command("php",str(wiki/"bin/indexer.php"),"-c")
+                assert not result(tool("core_getPageBackLinks",{"page":target},native,url=UPSTREAM))
+                result(tool("core_deletePage",pre,dt))
+                rejected(tool("core_getPageInfo",{"page":target},dt),"deleted page absent")
+                old=result(tool("core_getPageInfo",{"page":target,"rev":di["revision"]},dt))
+                assert old["hash"]==di["hash"]
+                assert "Original content" in result(tool("core_getPage",{"page":target,"rev":di["revision"]},dt))
+                assert not (wiki/"data/pages/playground/delete_fixture.txt").exists()
+                assert result(tool("core_getPageInfo",{"page":"nodered"},dt))["hash"]==ni["hash"]
+                rejected(tool("core_deletePage",pre,dt),"repeat deletion rejected")
+                print("PASS native page deletion, independent OAuth, exact allowlist, ACL, stale revision, backlink and retained history",flush=True)
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                dp=status(req(du),200,"page deletion disable form")
+                dcsrf=re.search(rb'name="sectok" value="([^"]+)"',dp[2]).group(1).decode()
+                status(req(du,{**dsave,"delete_pages":"","sectok":dcsrf}),200,"disable page deletion")
+                cfg_disabled=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert cfg_disabled["delete_pages"]==[] and cfg_disabled["page_delete_epoch"]!=cfg_after["page_delete_epoch"]
+                status(rpc(MCP,"tools/list",token=dt),401,"deletion policy change revokes old token")
+                assert "wiki:delete" not in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion scope removed"))["scopes_supported"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                print("PASS deletion opt-out and token revocation",flush=True)
 
                 # Admin wizard: exercise a clean install in the same disposable wiki.
                 (wiki/"conf/mcpoauth.path").unlink()

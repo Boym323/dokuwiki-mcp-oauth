@@ -4,6 +4,7 @@ namespace DokuWikiMcpOAuth;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 require_once __DIR__.'/Storage.php';
+require_once __DIR__.'/ToolPolicy.php';
 require_once __DIR__.'/MediaGuard.php';
 require_once __DIR__.'/MediaMutation.php';
 require_once __DIR__.'/FileImport.php';
