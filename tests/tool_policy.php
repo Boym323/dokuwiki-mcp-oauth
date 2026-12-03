@@ -259,6 +259,7 @@ $cases = [
     ['digest read',$call('core_getMediaDigest',['media'=>'ppstudio:logo.png']),$read,true],
     ['download link read',$call('core_getMediaDownloadLink',['media'=>'ppstudio:logo.png']),$read,true],
     ['internal digest denied',$call('plugin_mcpoauth_mediaDigest',['media'=>'ppstudio:logo.png']),$read,false],
+    ['internal deleted history denied',$call('plugin_mcpoauth_deletedMediaHistory',['media'=>'ppstudio:logo.png']),$read,false],
     ['internal intent denied', $call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$sha]),$mediaWrite,false],
     ['media upload denied', $call('core_saveMedia', ['media'=>'ppstudio:logo.png']), $write, false],
     ['media deletion', $call('core_deleteMedia'), $write, false],

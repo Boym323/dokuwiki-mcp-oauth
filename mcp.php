@@ -123,6 +123,7 @@ try {
                  'media_formats_native_ready'=>\DokuWikiMcpOAuth\MediaFormats::nativeReady(),
                 'file_source_configured'=>\DokuWikiMcpOAuth\FileImport::enabled($c),
                 'native_media_intent_available'=>$intentAvailable,'native_media_digest_available'=>$digestAvailable,
+                'native_deleted_media_history_available'=>$mediaSupported&&\DokuWikiMcpOAuth\MediaGuard::available()&&in_array('plugin_mcpoauth_deletedMediaHistory',$native,true),
                 'media_write_configured'=>$mutationConfigured&&$intentAvailable,
                 'media_write_authorized'=>$mutationSupported&&$intentAvailable,
                 'file_upload_authorized'=>$mutationSupported&&$intentAvailable&&\DokuWikiMcpOAuth\FileImport::enabled($c),
@@ -343,7 +344,21 @@ try {
         }
         if($name==='core_getMediaHistory') {
             try {
-                $history=$upstream->call($name,$args);
+                try {
+                    // Preserve native pagination and compatibility for live IDs.
+                    $history=$upstream->call($name,$args);
+                } catch(WikiToolException $e) {
+                    if($e->getMessage()!=='wiki_error'||!$mediaSupported||
+                        !\DokuWikiMcpOAuth\MediaGuard::available()) throw $e;
+                    // Do not bypass native ACL failures: this private method
+                    // independently rechecks identity, media ACL and absence.
+                    $archived=$upstream->call('plugin_mcpoauth_deletedMediaHistory',
+                        ['media'=>$args['media'],'first'=>$args['first']??0]);
+                    if(!is_array($archived)||($archived['ok']??false)!==true||
+                        ($archived['id']??null)!==$args['media'])
+                        throw new WikiToolException('invalid_media_history');
+                    $history=$archived['items']??null;
+                }
                 if(!is_array($history)||!array_is_list($history)) throw new WikiToolException('invalid_media_history');
                 $safe=[];
                 foreach($history as $item) {
@@ -576,7 +591,7 @@ try {
                 $tool->description.=' Inline Base64 JSON with revision, size and SHA-256; maximum 64 KiB of original bytes. Requires disabled native debug logging. Does not provide a downloadable client file.';
             }
             if($tool->name==='core_getMediaHistory') {
-                $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted.';
+                $tool->description.=' Returns revision, type and size change only; author, IP and summary are omitted. Retained revisions of deleted/moved-away files are supported with a ready native guard; first is a raw changelog offset, missing bytes are skipped.';
                 if(isset($tool->inputSchema->properties->first)) $tool->inputSchema->properties->first->maximum=10000;
             }
             if($tool->name==='core_getMediaUsage') {

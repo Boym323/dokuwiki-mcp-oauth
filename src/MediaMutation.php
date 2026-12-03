@@ -241,6 +241,61 @@ final class MediaMutation {
         if($rev!==0) $value['revision']=$rev;
         return ['ok'=>true,'id'=>$id]+$value;
     }
+    /**
+     * Read retained revisions of a deleted/moved-away media ID.
+     * Mort core_getMediaHistory refuses IDs without a current file.
+     * This private fallback is read-only, scoped to one canonical ID and
+     * only returns existing attic revisions, never the delete tombstone.
+     */
+    public static function deletedHistory(string $id,int $first,array $c): array {
+        global $conf;
+        if(!ToolPolicy::supportsMediaRead(getVersion())||$id===''||strlen($id)>255||
+            !preg_match('/^[a-z0-9_][a-z0-9_.-]*(?::[a-z0-9_][a-z0-9_.-]*)*$/D',$id)||
+            str_contains($id,'..')||cleanID($id)!==$id||$first<0||$first>10000||
+            auth_quickaclcheck(mediaAclPath($id))<AUTH_READ)
+            self::denied('media_read_denied');
+        try {MediaGuard::upgrade();} catch(\Throwable) {self::denied('media_guard_busy');}
+        self::refreshNativeIdentity($c);
+        if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ||empty($conf['mediarevisions']))
+            self::denied('media_read_denied');
+        $current=mediaFN($id);$log=mediaMetaFN($id,'.changes');
+        self::safePath($current,$conf['mediadir']);
+        self::safePath($log,$conf['mediametadir']);
+        clearstatcache(true,$current);
+        if(file_exists($current)||!is_file($log)||!is_readable($log))
+            self::denied('media_history_unavailable');
+        $size=@filesize($log);
+        $recent=(int)($conf['recent']??0);
+        // Keep the native pagination contract (raw changelog offsets, not
+        // returned-item counts); cap work even for a malformed/huge log.
+        if(!is_int($size)||$size<1||$size>2097152||$recent<1||$recent>1000)
+            self::denied('media_history_unavailable');
+        $history=new \dokuwiki\ChangeLog\MediaChangeLog($id);
+        $history->setChunkSize(1024);
+        $revisions=$history->getRevisions($first,$recent);
+        if(!is_array($revisions)||count($revisions)>$recent)
+            self::denied('media_history_unavailable');
+        $items=[];$seen=[];
+        foreach($revisions as $rev) {
+            if(!is_int($rev)||$rev<=0||isset($seen[$rev])) self::denied('media_history_unavailable');
+            $seen[$rev]=true;
+            // Do not call getCurrentRevisionInfo(): Mort can synthesize and
+            // persist an external deletion there. Read existing log only.
+            $info=$history->getRevisionInfo($rev,false);
+            if(!is_array($info)||($info['id']??null)!==$id||
+                !is_string($info['type']??null)||!is_int($info['sizechange']??null))
+                self::denied('media_history_unavailable');
+            if($info['type']===DOKU_CHANGE_TYPE_DELETE) continue;
+            $file=mediaFN($id,$rev);
+            self::safePath($file,$conf['mediaolddir']);
+            if(!is_file($file)||!is_readable($file)) continue;
+            $items[]=['id'=>$id,'revision'=>$rev,'type'=>$info['type'],'sizechange'=>$info['sizechange']];
+        }
+        self::refreshNativeIdentity($c);
+        if(auth_quickaclcheck(mediaAclPath($id))<AUTH_READ)
+            self::denied('media_read_denied');
+        return ['ok'=>true,'id'=>$id,'items'=>$items];
+    }
     /** Bounded bytes for the private picker; native debug logging must be off. */
     public static function export(string $id,int $rev,array $c,int $maxBytes): array {
         global $conf;

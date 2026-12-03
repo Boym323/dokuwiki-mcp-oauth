@@ -55,6 +55,27 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
         } catch(\Throwable) {return ['ok'=>false,'error'=>'media_read_failed'];}
     }
     /**
+     * Private read-only history fallback for a deleted media ID.
+     *
+     * @param string $media Canonical media ID
+     * @param int $first Raw changelog offset
+     * @return array Redacted retained revision metadata
+     */
+    public function deletedMediaHistory(string $media,int $first=0): array {
+        require_once __DIR__.'/vendor/autoload.php';
+        require_once __DIR__.'/src/bootstrap.php';
+        require_once __DIR__.'/src/UpdateLock.php';
+        try {
+            \DokuWikiMcpOAuth\UpdateLock::acquire();
+            $c=\DokuWikiMcpOAuth\config();
+            global $INPUT,$USERINFO,$conf;
+            if(empty($conf['useacl'])||$INPUT->server->str('REMOTE_USER')!==$c['user']||
+                !in_array('mcp',(array)($USERINFO['grps']??[]),true)||auth_isadmin()||auth_ismanager())
+                return ['ok'=>false,'error'=>'media_history_unavailable'];
+            return MediaMutation::deletedHistory($media,$first,$c);
+        } catch(\Throwable) {return ['ok'=>false,'error'=>'media_history_unavailable'];}
+    }
+    /**
      * Guarded bounded bytes for the private OAuth picker. Never available through public OAuth passthrough.
      *
      * @param string $media Canonical media ID

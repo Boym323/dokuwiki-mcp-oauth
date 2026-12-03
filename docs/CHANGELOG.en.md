@@ -8,6 +8,11 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.7.3 – 2026-12-03
+
+- Fix archived media history after deletion or move: guarded native fallback for absent current IDs, with identity, READ ACL, path and resource checks; no changelog writes or personal metadata. Existing live-file history behavior is unchanged.
+- Regression tests for actual move, offsets, revoked ACL, and upgrade/rollback from published v0.7.2.
+
 ## v0.7.2 – 2026-12-03
 
 - Reference scans accept only reviewed structural instructions of WRAP 2026-06-02 (pinned upstream commit and actual PHP source SHA-256). Nested content and unknown plugins remain checked; modified WRAP code stays blocked.

@@ -1,4 +1,4 @@
-# Správa příloh – v0.7.2
+# Správa příloh – v0.7.3
 
 **Čeština** | [English](MEDIA.md)
 
@@ -100,3 +100,8 @@ Picker může s dostupným nativním zámkem a konečným PHP memory_limit s rez
 ### Kompatibilita WRAP – v0.7.2
 
 Ověřená strukturální syntaxe WRAP 2026-06-02 ([upstream commit](https://github.com/selfthinker/dokuwiki_plugin_wrap/commit/fa67e7a80de989acd188fa6e714eba9b92d74a2b)) nepřerušuje referenční kontrolu. Povolené jsou pouze přesné tvary instrukcí div, block, WRAP, span, inline, wrap a interní closesection. Při prvním výskytu v každém skenu se kontroluje přesná velikost a SHA-256 12 zdrojových souborů, nikoli pouze datum verze. Obsah obalu parser vydává samostatně, proto všechny vnořené odkazy a neznámé pluginy zůstávají kontrolovány. Odlišný či změněný WRAP zůstane blokovaný; po aktualizaci pluginu je nutná nová revize a po instalaci restart PHP workerů. Kontrola se týká referencí ve zdrojích wiki stránek, nikoli libovolných odkazů generovaných externími CSS/JS, šablonami nebo styly exportu ODT. Žádné automatické povolení pluginů podle prefixu.
+
+
+### Historie po smazání nebo přesunu (v0.7.3)
+
+`core_getMediaHistory` při chybě nativní historie použije chráněnou alternativu pro ID bez aktuálního souboru. Vyžaduje `wiki:media:read`, nativní ACL READ a připravený guard, ověřuje cestu changelogu a archivu, vrací pouze dostupné archivované revize a `id`, `revision`, `type`, `sizechange`. Offset `first` počítá řádky changelogu (včetně vynechaných záznamů smazání), nejvýše 10000; changelog max. 2 MiB, `recent` 1–1000. Neprovádí syntézu nebo zápis historie. U aktuálního souboru zůstává původní nativní chování.

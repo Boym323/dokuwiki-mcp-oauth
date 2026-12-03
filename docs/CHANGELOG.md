@@ -8,6 +8,11 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.7.3 – 2026-12-03
+
+- Oprava výpisu archivovaných revizí přílohy po smazání nebo přesunu: nativní chráněná alternativa pro chybějící aktuální ID, kontrola identity, READ ACL, guardu, cest a limitů; bez zápisu changelogu a bez osobních údajů. Stávající historie aktuálních souborů nezměněna.
+- Regresní testy skutečného přesunu, offsetů, odebrání ACL a upgradu/rollbacku z publikované v0.7.2.
+
 ## v0.7.2 – 2026-12-03
 
 - Referenční kontrola kompatibilní s ověřenými strukturálními instrukcemi WRAP 2026-06-02 (připnutý upstream commit a SHA-256 skutečných PHP souborů). Obsah a neznámé pluginy uvnitř obalů se dále kontrolují; upravené verze WRAP zůstávají blokované.
