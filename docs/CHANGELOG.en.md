@@ -8,6 +8,10 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.6.1 – 2026-12-03
+
+- Disk import and restore of 3MF when streaming is enabled: validate the original private ZIP without extraction; preflight central directory (max 4096 entries, 8 MiB), STORE/DEFLATE only, no encryption, max 512 MiB expanded model, 768 MiB total, 32 MiB other member, 256 KiB required metadata, max 200:1 ratio (exception up to 1 MiB), actual size and CRC by chunks. PHP 8.4 XMLReader::fromStream, no DTD/entities/external relationships, bounded time/depth/node count; required 3D/3dmodel.model and OPC content type/relationship. Original bytes and slicer metadata preserved. Not complete 3MF spec validation or malware scanning. Legacy mode and other types unchanged.
+
 ## v0.6.0 – 2026-12-03
 
 - Opt-in disk transfer for selected binary attachments with private nonce staging, incremental SHA-256, concurrency and size/disk checks, native ACL and revisions. Default mode unchanged. Configurable 32–512 MiB and per-phase 25–180 s timeout. Large text, Office, images and ASCII STL beyond legacy limits are not supported in this iteration. Export and inline limits unchanged. Actual client/DSM limits require measurement.

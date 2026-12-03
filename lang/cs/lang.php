@@ -287,5 +287,5 @@ $lang['mime_manual_hash_help'] = 'Před ručním zásahem porovnejte SHA-256 obo
 
 $lang['limit_stream'] = 'Diskový import (vybrané binární typy)';
 $lang['stream_timeout'] = 'Časový limit každé fáze přenosu (s)';
-$lang['stream_help'] = 'Výchozí vypnuto. Povolení zvýší limit pro binární STL, PDF, ZIP, archivy, databáze, PCAP a RouterOS backup; velké texty, obrázky, Office a ASCII STL zůstávají na původním limitu. Jeden import současně, minimálně 64 MiB disková rezerva, nativní uložení pod ACL. Vyšší limit není zárukou podpory klienta, PHP-FPM či reverse proxy. Před nasazením otestujte hostitele; při snížení limitu mohou velké již uložené přílohy vyžadovat nativní správu.';
+$lang['stream_help'] = 'Výchozí vypnuto. Povolení zvýší limit pro binární STL, 3MF, PDF, ZIP, archivy, databáze, PCAP a RouterOS backup; velké texty, obrázky, Office a ASCII STL zůstávají na původním limitu. Jeden import současně, minimálně 64 MiB disková rezerva, nativní uložení pod ACL. Vyšší limit není zárukou podpory klienta, PHP-FPM či reverse proxy. 3MF navíc podléhá limitům rozbaleného ZIP a XML. Před nasazením otestujte hostitele; při snížení limitu mohou velké již uložené přílohy vyžadovat nativní správu.';
 $lang['error_stream_settings'] = 'Neplatné nastavení diskového přenosu.';

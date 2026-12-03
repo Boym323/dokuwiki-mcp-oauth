@@ -1,4 +1,4 @@
-# Správa příloh – v0.6.0
+# Správa příloh – v0.6.1
 
 **Čeština** | [English](MEDIA.md)
 
@@ -43,7 +43,7 @@ Původní paměťová cesta není streamování ani garance RAM hostu. Před opa
 
 ### Diskový import (v0.6.0)
 
-V nastavení zvolte limit 32, 64, 128, 256 nebo 512 MiB a časový limit 25–180 s pro každou z fází (stahování a nativní uložení; celkový čas může být delší). Hodnota 0 = původní režim. Uložení konfigurace odvolává tokeny stejně jako dříve. Podporované vyšší limity: binární STL, PDF, ZIP, TAR/GZ/TGZ/BZ2/XZ/7Z/RAR, SQLite/SQLite3/DB, PCAP/PCAPNG a RouterOS BACKUP. ASCII STL nad 8 MiB, obrázky, Office/3MF a textové formáty zůstávají na původních limitech; nativní MIME musí vyhovovat, zejména nucené stažení. Obsahové kontroly binárních souborů jsou kontrolou typu/hlaviček, nikoli antivirem nebo zárukou obnovitelnosti zálohy.
+V nastavení zvolte limit 32, 64, 128, 256 nebo 512 MiB a časový limit 25–180 s pro každou z fází (stahování a nativní uložení; celkový čas může být delší). Hodnota 0 = původní režim. Uložení konfigurace odvolává tokeny stejně jako dříve. Podporované vyšší limity: binární STL, 3MF, PDF, ZIP, TAR/GZ/TGZ/BZ2/XZ/7Z/RAR, SQLite/SQLite3/DB, PCAP/PCAPNG a RouterOS BACKUP. ASCII STL nad 8 MiB, obrázky, Office a textové formáty zůstávají na původních limitech; nativní MIME musí vyhovovat, zejména nucené stažení. Obsahové kontroly binárních souborů jsou kontrolou typu/hlaviček, nikoli antivirem nebo zárukou obnovitelnosti zálohy.
 
 Každý přenos z autorizované HTTPS URL zachovává kontrolu originu, připnutí veřejné IPv4, TLS a zákaz redirectů. Bytes se ukládají do soukromého souboru s náhodným nonce, hash se počítá po blocích. Nativní jednorázový intent neobsahuje velký Base64 ani URL, pouze očekávanou velikost/hash a cílové ID. Nativní proces znovu ověří hash, identitu, ACL, guard, revizi a typ a uloží pomocí media_save na stejném filesystemu; neexistující cíl nepřepíše. Velký restore kopíruje historickou revizi po blocích. Předem vyžaduje volné místo na stagingu (limit + 64 MiB), během stahování opakovaně kontroluje rezervu a před archivací velké revize kontroluje volné místo v mediaolddir. Jde o konzervativní kontrolu, ne rezervaci disku nebo kvótu hostitele. Jedna streamovaná proxy operace současně přes privátní lock, nativní mutace stále pod společným výhradním guardem. Nedokončený incoming se odstraní při běžné chybě; osiřelý incoming po 15 minutách při dalším streamu, nativní stage při další nativní streamované mutaci pod výhradním guardem. Neodstraňujte zámky ručně za provozu. Při nejednoznačném timeoutu nejprve ověřte skutečný cíl a digest, neopakujte slepě.
 
@@ -62,3 +62,7 @@ Ověřte malý syntetický soubor v testovacím namespace, digest, odmítnutí z
 ## 5. Aktualizace a rollback
 
 Při rollbacku do v0.5.4 zůstává MIME soubor a jeho změny; návrat kódu není návratem konfigurace. Restartujte PHP a ověřte stav. Před rollbackem do v0.5.2 odstraňte nové přípony z přesného seznamu ID, nikoli data; před v0.5.1 vypněte ACL-wide režim nebo nastavte přesná ID. Starší verze mohou mít nižší velikostní limity. [Aktualizace](AKTUALIZACE.cs.md).
+
+### Velké 3MF od v0.6.1
+
+Při aktivním diskovém režimu platí nastavený limit komprimované přílohy také pro 3MF. Originální soubor zůstává identický včetně konfigurace sliceru. Před otevřením ZIP: nejvýše 4096 položek, centrální adresář do 8 MiB, obyčejný jednodiskový ZIP (bez ZIP64 adresáře), STORE/DEFLATE, bez šifrování, nebezpečných cest, duplicit bez ohledu na velikost písmen, odkazů a známých aktivních částí. Po rozbalení maximálně 512 MiB na model, 768 MiB souhrn, 32 MiB ostatní položka, 256 KiB pro povinná OPC metadata; poměr nejvýše 200:1 s výjimkou položek do 1 MiB. Skutečná velikost a CRC se čtou po blocích. Model 3D/3dmodel.model, typ a kořenový vztah jsou povinné. XMLReader čte UTF-8 XML/model/rels přímo ze ZIP streamu, bez DTD, entit, externích vztahů, bez extrakce, DOM a LIBXML_PARSEHUGE; max 30 milionů uzlů celkem, hloubka 128, 64 atributů na uzel, časová rezerva 10 s z nativního timeoutu. Kontrola není úplná validace geometrie ani 3MF specifikace; některé jiné varianty balíčku mohou být odmítnuty. Bez aktivovaného streamu platí stará kontrola a limit 8 MiB. Při rollbacku do 0.6.0 mohou velké 3MF vyžadovat nativní správu. Produkční akceptace vyžaduje reálný 3MF přes ChatGPT, shodný SHA-256 a měření času/RSS na DSM.

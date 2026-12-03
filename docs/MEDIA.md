@@ -1,4 +1,4 @@
-# Attachment management – v0.6.0
+# Attachment management – v0.6.1
 
 [Čeština](MEDIA.cs.md) | **English**
 
@@ -43,7 +43,7 @@ The legacy buffered path is not streaming or a host RAM guarantee. Re-read desti
 
 ### Disk import (v0.6.0)
 
-Select 32, 64, 128, 256 or 512 MiB and per-phase timeout 25–180 s (download and native save; total time may be longer). Zero retains legacy mode. Saving settings revokes tokens as before. Higher limits apply to binary STL, PDF, ZIP, TAR/GZ/TGZ/BZ2/XZ/7Z/RAR, SQLite/SQLite3/DB, PCAP/PCAPNG and RouterOS BACKUP. ASCII STL above 8 MiB, images, Office/3MF and text retain legacy limits; native MIME must match, including forced download. Binary validators check type/signatures, not malware or restore correctness.
+Select 32, 64, 128, 256 or 512 MiB and per-phase timeout 25–180 s (download and native save; total time may be longer). Zero retains legacy mode. Saving settings revokes tokens as before. Higher limits apply to binary STL, 3MF, PDF, ZIP, TAR/GZ/TGZ/BZ2/XZ/7Z/RAR, SQLite/SQLite3/DB, PCAP/PCAPNG and RouterOS BACKUP. ASCII STL above 8 MiB, images, Office and text retain legacy limits; native MIME must match, including forced download. Binary validators check type/signatures, not malware or restore correctness.
 
 Authorized HTTPS downloads keep origin checks, pinned public IPv4, TLS and no redirects. Bytes enter a private nonce file and are hashed incrementally. Native one-time intent contains no large Base64 or URL, only size/hash and destination. Native worker rechecks hash, identity, ACL, guard, revision and type and saves through media_save on the same filesystem without clobbering new destinations. Large restore copies historical bytes in chunks. Initial staging free space must exceed limit + 64 MiB; reserve is rechecked during download and before archiving large revisions on mediaolddir. This is a conservative check, not a reserved disk quota. One proxy stream at a time through a private lock, native mutations under the common exclusive guard. Ordinary failures remove incoming files; stale incoming remnants are reaped after 15 minutes on next stream and native stages on the next native stream mutation under exclusive guard. Never remove lock files while serving requests. On ambiguous timeout reread the target and digest before retrying.
 
@@ -62,3 +62,7 @@ Use a small synthetic test attachment, verify digest, denied destination and sta
 ## 5. Updates and rollback
 
 Rollback to v0.5.4 leaves the MIME file and changes intact; code rollback is not configuration rollback. Restart PHP and check status. Before rollback to v0.5.2 remove new IDs from exact lists, not files; before v0.5.1 disable ACL-wide mode or configure exact IDs. Older versions can have lower size limits. [Updates](UPDATES.md).
+
+### Large 3MF since v0.6.1
+
+When streaming is enabled, the configured compressed attachment limit also applies to 3MF. Original bytes including slicer settings are preserved. Preflight ZIP: max 4096 entries, 8 MiB central directory, ordinary single-disk ZIP (no ZIP64 directory), STORE/DEFLATE, no encryption, unsafe paths, case-insensitive duplicate entries, links or known active components. Expanded bounds: 512 MiB per model, 768 MiB total, 32 MiB per other entry, 256 KiB required OPC metadata; ratio max 200:1 except entries up to 1 MiB. Actual size and CRC checked by chunks. 3D/3dmodel.model, content type and root relationship required. XMLReader reads UTF-8 XML/model/rels directly from ZIP stream, no DTD, entities, external relationships, extraction, DOM or LIBXML_PARSEHUGE; 30 million nodes total, depth 128, 64 attributes per node, native timeout minus 10 seconds for validation. Not full geometry or 3MF specification validation; some variants may be rejected. Streaming off retains legacy validation and 8 MiB limit. After rollback to 0.6.0, large 3MF may require native management. Production acceptance requires real ChatGPT 3MF transfer, matching SHA-256 and DSM time/RSS measurement.

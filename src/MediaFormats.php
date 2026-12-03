@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
+require_once __DIR__.'/ThreeMf.php';
 
 /** Bounded attachment validators. Never execute, extract to disk, or render uploaded content. */
 final class MediaFormats {
@@ -20,15 +21,20 @@ final class MediaFormats {
         return array_merge(['png','jpg','jpeg','gif','webp','pdf','zip','stl'],self::TEXT,array_keys(self::OFFICE),self::BINARY);
     }
     public static function streamable(string $ext): bool {
-        return in_array($ext,['stl','pdf','zip',...self::BINARY],true);
+        return in_array($ext,['stl','3mf','pdf','zip',...self::BINARY],true);
     }
     /** Same signature/MIME policy as the legacy binary validators.
      * Large ASCII STL, text, images and Office are intentionally excluded
      * from the higher limit until full-file/native validation is reviewed. */
-    public static function validateStream(string $ext,string $mime,bool $download,string $path,int $size): void {
+    public static function validateStream(string $ext,string $mime,bool $download,string $path,int $size,int $seconds=90): void {
         if(!self::streamable($ext)||!self::nativeMimeAllowed($ext,$mime,$download)||!class_exists(\finfo::class)) self::deny();
         $head=@file_get_contents($path,false,null,0,4096);
         if(!is_string($head)||strlen($head)!==min(4096,$size)) self::deny();
+        if($ext==='3mf') {
+            if(!str_starts_with($head,"PK\x03\x04")) self::deny();
+            ThreeMf::validate($path,$size,$seconds);
+            return;
+        }
         if($ext==='stl') {
             $n=$size>=84?unpack('V',substr($head,80,4))[1]:-1;
             if($n<0||$n>intdiv($size-84,50)||$size!==84+50*$n) self::deny();
