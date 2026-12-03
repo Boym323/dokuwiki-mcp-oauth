@@ -8,7 +8,9 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Candidate: explicit `core_deletePage`, disabled by default, exact administrator-approved IDs, independent `wiki:delete` OAuth scope, native ACL, preconditions, visible indexed backlinks and historical revision verification; ordinary blank writes remain denied. Not secure erasure.
+## v0.6.2 – 2026-12-03
+
+- explicit `core_deletePage`, disabled by default, exact administrator-approved IDs, independent `wiki:delete` OAuth scope, native ACL, preconditions, visible indexed backlinks and historical revision verification; ordinary blank writes remain denied. Not secure erasure.
 
 ## v0.6.1 – 2026-12-03
 

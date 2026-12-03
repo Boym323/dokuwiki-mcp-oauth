@@ -57,3 +57,7 @@ Disk streaming defaults to off. Restart PHP, verify status, opt in only delibera
 ## Upgrade v0.6.0 → v0.6.1
 
 Existing stream settings remain. Opt-in mode now includes 3MF, subject to expanded ZIP/XML bounds; off mode unchanged. Restart PHP and check diagnostics and transfer. On rollback large 3MF may need native management. See [3MF limits](MEDIA.md).
+
+## Upgrade v0.6.1 → v0.6.2
+
+Page deletion remains disabled after upgrade. Existing OAuth tokens do not gain the new scope. If deletion is needed, review references and history, enter exact allowed IDs in administration, save (revokes tokens), and grant new OAuth consent. Verify `page_delete_configured` and `page_delete_authorized` through `core_getAccessStatus` and test a disposable page. Before rolling back disable deletion and revoke tokens; rolling back code does not restore deleted pages. Historical revisions remain. [Procedure](CHATGPT.md).

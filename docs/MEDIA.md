@@ -1,4 +1,4 @@
-# Attachment management – v0.6.1
+# Attachment management – v0.6.2
 
 [Čeština](MEDIA.cs.md) | **English**
 

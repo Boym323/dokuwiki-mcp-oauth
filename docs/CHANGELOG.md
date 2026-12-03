@@ -8,7 +8,9 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
-- Kandidát: samostatné výslovné mazání stránek přes `core_deletePage`, výchozí zákaz, přesná ID povolená správcem, samostatný OAuth scope `wiki:delete`, nativní ACL, preconditions, viditelné indexované zpětné odkazy a ověření historické revize; běžný prázdný zápis zůstává zakázán. Nejde o bezpečné vymazání tajemství.
+## v0.6.2 – 2026-12-03
+
+- samostatné výslovné mazání stránek přes `core_deletePage`, výchozí zákaz, přesná ID povolená správcem, samostatný OAuth scope `wiki:delete`, nativní ACL, preconditions, viditelné indexované zpětné odkazy a ověření historické revize; běžný prázdný zápis zůstává zakázán. Nejde o bezpečné vymazání tajemství.
 
 ## v0.6.1 – 2026-12-03
 
