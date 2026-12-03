@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
 require_once __DIR__.'/MediaFormats.php';
 require_once __DIR__.'/StreamMedia.php';
+require_once __DIR__.'/ReferenceSyntax.php';
 
 final class MediaMutationException extends \RuntimeException {}
 
@@ -328,7 +329,7 @@ final class MediaMutation {
         error_log('mcpoauth: media reference scan blocked reason='.$reason.$suffix);
         self::denied($code);
     }
-    private static function inspectInstructions(array $nodes,string $page,string $id): void {
+    private static function inspectInstructions(array $nodes,string $page,string $id,?bool &$wrapVerified): void {
         foreach($nodes as $node) {
             if(!is_array($node)) continue;
             $method=$node[0]??null;
@@ -339,6 +340,7 @@ final class MediaMutation {
                 // escaped text/external links, never wiki media.
                 if(($node[1][0]??null)==='info'&&($node[1][1]??null)===['syntaxplugins']&&
                     ($node[1][3]??null)==='~~INFO:syntaxplugins~~') continue;
+                if(ReferenceSyntax::isReviewedWrapCall($node[1]??null,$wrapVerified)) continue;
                 self::referenceBlocked('unreviewed_plugin','media_reference_check_incomplete',$node[1][0]??null);
             }
             if(in_array($method,['html','php','htmlblock','phpblock'],true)) self::referenceBlocked('dynamic_html_php');
@@ -349,7 +351,7 @@ final class MediaMutation {
                 $resolved=(new \dokuwiki\File\MediaResolver($page))->resolveId(explode('#',$src,2)[0]);
                 if($resolved===$id) self::referenceBlocked('parsed_reference','media_in_use');
             }
-            self::inspectInstructions($node,$page,$id);
+            self::inspectInstructions($node,$page,$id,$wrapVerified);
         }
     }
     private static function checkReferences(string $id): void {
@@ -364,7 +366,7 @@ final class MediaMutation {
         if(!$root) self::referenceBlocked('data_root_unavailable');
         $count=0;$total=0;$deadline=microtime(true)+10;
         $basename=strtolower(substr($id,strrpos($id,':')+1));
-        $keep=$ID;
+        $keep=$ID;$wrapVerified=null;
         try {
             $it=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
             foreach($it as $entry) {
@@ -388,7 +390,7 @@ final class MediaMutation {
                 $ID=$page;
                 $instructions=p_get_instructions($raw);
                 if(!is_array($instructions)) self::referenceBlocked('parser_result_invalid');
-                self::inspectInstructions($instructions,$page,$id);
+                self::inspectInstructions($instructions,$page,$id,$wrapVerified);
                 if(microtime(true)>$deadline) self::referenceBlocked('deadline');
             }
         } catch(MediaMutationException $e) {throw $e;}

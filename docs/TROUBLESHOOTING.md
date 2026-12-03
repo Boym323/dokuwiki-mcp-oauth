@@ -88,3 +88,6 @@ Since v0.7.0: an incomplete audit is a partial result, not evidence that a file 
 
 
 For `media_reference_check_incomplete`, use `core_preflightMediaMove` (since v0.7.1) and look for `mcpoauth: media reference scan blocked reason=` in administrator PHP logs. The reason is not returned to the client to avoid exposing hidden pages. An `unreviewed_plugin` identifier is for subsequent security review only. Zero indexed references do not establish safe move or deletion. See [attachment management](MEDIA.md).
+
+
+On the tested DSM host, PHP `mcpoauth:` messages were recorded in `/volume1/@appdata/WebStation/log/apache24_error_log` (2026-12-03). For `reason=unreviewed_plugin plugin=wrap_divwrap`, v0.7.2 permits only reviewed source files of WRAP 2026-06-02. If denial persists, verify source SHA-256 and actual worker restart; do not automatically exempt other unknown syntax.

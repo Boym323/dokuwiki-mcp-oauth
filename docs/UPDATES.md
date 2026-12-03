@@ -79,3 +79,8 @@ Back up code, data, history and OAuth state; preserve the existing lock inode an
 ## Upgrade v0.7.0 → v0.7.1
 
 Back up code, data and OAuth state; preserve guard and ACL. Drain/restart PHP workers after installation. Permissions and configuration do not change. Refresh tool discovery and run non-mutating `core_preflightMediaMove` on a fresh disposable attachment with exact revision/SHA-256; on denial inspect administrator PHP logs (reason=). Unknown syntax remains blocked; this is not automatic compatibility with all plugins. Code rollback does not overwrite attachments or history.
+
+
+## Upgrade v0.7.1 → v0.7.2
+
+The reviewed WRAP 2026-06-02 exception changes neither ACL nor OAuth settings. Install only the verified ZIP and restart PHP workers. Run `core_preflightMediaMove` on a fresh disposable copy; inspect PHP logs if another blocker appears. Do not weaken protections or reuse a test filename already recorded on wiki pages. Modified WRAP versions require renewed review.
