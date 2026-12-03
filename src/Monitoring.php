@@ -171,6 +171,15 @@ final class Monitoring {
                 try {
                     $line=json_encode($r,JSON_THROW_ON_ERROR)."\n";
                     $size=fstat($f)['size'];
+                    // A worker killed during append may leave an incomplete line.
+                    // Separate that tail from the next record without rewriting
+                    // historical bytes or exceeding the daily cap.
+                    if($size>0) {
+                        if(@fseek($f,-1,SEEK_END)!==0) return false;
+                        $last=@fread($f,1);
+                        if(!is_string($last)||strlen($last)!==1) return false;
+                        if($last!=="\n") $line="\n".$line;
+                    }
                     if($size+strlen($line)>self::MAX_DAY_BYTES||@fseek($f,0,SEEK_END)!==0) return false;
                     if(@fwrite($f,$line)!==strlen($line)||!@fflush($f)) {@ftruncate($f,$size);return false;}
                     return true;

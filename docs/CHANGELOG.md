@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Příprava v1.0.0: oddělení nedokončeného auditního řádku po přerušení workeru, víceprocesový test monitoringu, samostatná matice PHP 8.4/8.5 (jednotkové a knihovní testy) a skutečná offline záloha/obnova izolované wiki v integračním testu.
+
 ## v0.8.0 – 2026-12-03
 
 - Měření přijatých mediálních bajtů a ověřených exportů, čekání/držení výhradního nativního zámku a konflikty z upstreamu; změna retence v administraci bez revokace OAuth.

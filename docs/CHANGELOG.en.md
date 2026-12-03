@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- v1.0.0 preparation: isolate interrupted audit lines, multiprocess monitoring test, separate PHP 8.4/8.5 unit/library compatibility matrix, and actual offline wiki backup/restore in the integration fixture.
+
 ## v0.8.0 – 2026-12-03
 
 - Measure accepted media bytes, verified exports, native exclusive lock wait/hold and upstream conflicts; admin retention setting does not revoke OAuth.

@@ -1,0 +1,44 @@
+name: PHP compatibility (unit and library tests)
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader
+          tools: composer:v2
+          coverage: none
+      - name: PHP and locked dependencies
+        run: |
+          php -v
+          composer validate --no-check-lock
+          composer install --no-interaction --no-dev --prefer-dist
+          composer check-platform-reqs --no-dev
+          composer audit --no-dev
+          find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Policy, monitoring and library regressions
+        run: |
+          php tests/tool_policy.php
+          php tests/monitoring.php
+          php tests/monitoring_load.php
+          php tests/file_import.php
+          php tests/media_formats.php
+          php -d memory_limit=32M tests/stream_media.php
+          php tests/oauth_flow.php
+          php tests/updater.php

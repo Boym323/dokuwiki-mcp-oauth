@@ -17,6 +17,7 @@ import secrets
 import shutil
 import signal
 import ssl
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -1682,13 +1683,36 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 status(rpc(MCP,"tools/list",token=token),500,"portable runtime guard blocks unprotected storage")
                 Proxy.deny_data=True
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
-                # Stop the old web server and move the COMPLETE wiki, including native
-                # token/salt metadata and SQLite, to a different absolute path.
+                # Stop all fixture workers. Create a separate offline backup and
+                # restore it into a new absolute path (not just a rename).
                 os.killpg(proc.pid,signal.SIGTERM)
                 proc.wait(timeout=10)
+                def backup_manifest(root):
+                    result={}
+                    for folder in ("conf","data"):
+                        for path in (root/folder).rglob("*"):
+                            if path.is_file() and not path.is_symlink():
+                                with path.open("rb") as f:
+                                    result[str(path.relative_to(root))]=(hashlib.file_digest(f,"sha256").hexdigest(),path.stat().st_mode&0o777)
+                    return result
+                backup=tmp/"offline-backup"
+                backup.mkdir(mode=0o700)
+                original=backup_manifest(wiki)
+                shutil.copytree(wiki,backup/"wiki",symlinks=True)
+                assert backup_manifest(backup/"wiki")==original, "offline backup content/mode mismatch"
                 moved=tmp/"relocated"/"wiki"
                 moved.parent.mkdir()
-                shutil.move(str(wiki),str(moved))
+                shutil.copytree(backup/"wiki",moved,symlinks=True)
+                assert backup_manifest(moved)==original, "restored content/mode mismatch"
+                # Preserve the old source offline, never run it alongside restored tokens.
+                shutil.move(str(wiki),str(tmp/"offline-source"))
+                private=moved/"data/mcpoauth"
+                assert private.stat().st_mode&0o777==0o700
+                for name in ("local.php","private.pem","public.pem","oauth.sqlite"):
+                    assert (private/name).stat().st_mode&0o077==0
+                with contextlib.closing(sqlite3.connect((private/"oauth.sqlite").as_uri()+"?mode=ro",uri=True)) as db:
+                    assert db.execute("PRAGMA quick_check").fetchall()==[("ok",)]
+                print("PASS offline backup and restore content, permissions and SQLite quick_check",flush=True)
                 proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
                     env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
                 for _ in range(40):
@@ -1702,7 +1726,9 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 print("PASS existing OAuth access token and wiki data survive relocated path",flush=True)
                 pt2=js(status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":pcfg["client_id"],
                     "client_secret":ps,"refresh_token":pt["refresh_token"],"resource":MCP}),200,"refresh survives relocated path"))
+                old_access=token
                 token=pt2["access_token"]
+                status(rpc(MCP,"tools/list",token=old_access),401,"restored OAuth rotation revokes previous access token")
                 info=result(tool("core_getPageInfo",{"page":ppage},token))
                 result(tool("core_appendPage",{"page":ppage,"text":"\nAfter migration","expected_revision":info["revision"],"expected_hash":info["hash"]},token))
                 assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
