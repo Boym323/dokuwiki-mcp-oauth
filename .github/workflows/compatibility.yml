@@ -15,7 +15,7 @@ jobs:
       matrix:
         php: ['8.4', '8.5']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -32,6 +32,25 @@ jobs:
           composer check-platform-reqs --no-dev
           composer audit --no-dev
           find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Capture public dependency lock for review (temporary PR 46)
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 46 && matrix.php == '8.4' }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse
+          p = pathlib.Path("composer.lock")
+          raw = p.read_bytes()
+          data = json.loads(raw)
+          for package in data.get("packages", []) + data.get("packages-dev", []):
+              for k in ("source", "dist"):
+                  url = package.get(k, {}).get("url")
+                  if url:
+                      u = urllib.parse.urlsplit(url)
+                      assert u.scheme == "https" and u.hostname in ("github.com", "api.github.com", "codeload.github.com") and not u.username and not u.password and not u.query and not u.fragment, "non-public dependency location"
+          print("PUBLIC_LOCK_SHA256:" + hashlib.sha256(raw).hexdigest())
+          for line in raw.decode("utf-8").splitlines(keepends=True):
+              print("PUBLIC_LOCK_LINE:" + json.dumps(line, ensure_ascii=True))
+          print("PUBLIC_LOCK_END")
+          PY
       - name: Policy, monitoring and library regressions
         run: |
           php tests/tool_policy.php

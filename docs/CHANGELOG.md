@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Aktualizace požadavku Guzzle PSR-7 na ^3.6; ověření OAuth, URI, HTTP odpovědí a úplné integrační regrese.
+
 - Omezený retry auditního zápisu při souběhu (plánovaný rozpočet 5 ms, neblokující flock), regresní test trvale drženého zámku a měření p50/p95/p99/max pro 1, 4 a 8 zapisovačů. Bez změny ACL, OAuth a mediálního guardu.
 
 - Doplněny komunitní dokumenty, šablony hlášení a PR, CODEOWNERS, týdenní Dependabot konfigurace a veřejný dokumentační rozcestník; nastavení repozitáře evidováno jako návrh, licence zůstává k rozhodnutí.
