@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Zmrazení výchozího kontraktu názvů nástrojů a grantů ve všech 32 kombinacích; podmínky vydání v1.0.0, registr rizik a postup bezpečného hlášení.
+
 - Příprava v1.0.0: oddělení nedokončeného auditního řádku po přerušení workeru, víceprocesový test monitoringu, samostatná matice PHP 8.4/8.5 (jednotkové a knihovní testy) a skutečná offline záloha/obnova izolované wiki v integračním testu.
 
 ## v0.8.0 – 2026-12-03

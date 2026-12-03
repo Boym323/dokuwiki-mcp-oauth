@@ -33,6 +33,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 | [Aktualizace přímo z DokuWiki](docs/AKTUALIZACE.cs.md) | Ověřené aktualizace z GitHubu a obnova kódu |
 | [Správa příloh](docs/MEDIA.cs.md) | 53 formátů, MIME, ACL, limity, import/export a DSM |
 | [Diagnostika a provoz](docs/DIAGNOSTIKA.cs.md) | Chybové stavy, údržba, hlášení problémů |
+| [Připravenost v1.0.0](docs/RELEASE_READINESS.cs.md) | Akceptační brány, matice a rizika |
 
 ## Přílohy
 

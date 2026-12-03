@@ -214,6 +214,7 @@ jobs:
       - name: Security policy tests
         run: |
           php tests/tool_policy.php
+          php tests/api_contract.php
           php tests/monitoring.php
           php tests/monitoring_load.php
           php tests/file_import.php

@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../src/ToolPolicy.php';
+use DokuWikiMcpOAuth\ToolPolicy;
+
+function ensure(bool $ok,string $label): void {
+    if(!$ok) throw new RuntimeException($label);
+}
+// Explicit v0.8.0 baseline. Changes require deliberate contract review.
+$groups=[
+    ['scopes'=>['wiki:read'],'tools'=>['core_getAccessStatus','core_whoAmI','core_getWikiVersion','core_aclCheck',
+        'core_listPages','core_searchPages','core_getPage','core_getPageInfo','core_getPageHistory','core_getPageLinks','core_getRecentPageChanges']],
+    ['scopes'=>['wiki:read','wiki:write'],'tools'=>['core_savePage','core_appendPage']],
+    ['scopes'=>['wiki:read','wiki:write','wiki:delete'],'tools'=>['core_deletePage']],
+    ['scopes'=>['wiki:read','wiki:media:read'],'tools'=>['core_listMedia','core_getMediaInfo','core_getMediaHistory','core_getMediaUsage',
+        'core_getMedia','core_searchMedia','core_getMediaInventory','core_auditMedia','core_getMediaDigest','core_getMediaDownloadLink',
+        'core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia']],
+    ['scopes'=>['wiki:read','wiki:media:write'],'tools'=>['core_preflightMediaUpload','core_uploadMedia','core_replaceMedia','core_deleteMedia',
+        'core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile','core_uploadMediaFiles']],
+    ['scopes'=>['wiki:read','wiki:media:read','wiki:media:write'],'tools'=>['core_copyMedia','core_moveMedia','core_preflightMediaMove']],
+    ['scopes'=>['wiki:read','wiki:write','wiki:media:read'],'tools'=>['core_appendMediaLinks']],
+];
+$all=['wiki:read','wiki:write','wiki:delete','wiki:media:read','wiki:media:write'];
+foreach($groups as $g) foreach($g['tools'] as $name) {
+    $expected=$g['scopes'];$actual=ToolPolicy::requiredScopes($name);
+    sort($expected);sort($actual);
+    ensure($actual===$expected,'scope contract changed for '.$name);
+}
+for($mask=0;$mask<32;$mask++) {
+    $scopes=[];
+    foreach($all as $i=>$scope) if($mask&(1<<$i)) $scopes[]=$scope;
+    $expected=[];
+    foreach($groups as $g) if(!array_diff($g['scopes'],$scopes)) $expected=array_merge($expected,$g['tools']);
+    $actual=ToolPolicy::allowedTools($scopes);
+    sort($expected);sort($actual);
+    ensure($actual===$expected,'discovery contract changed for scope mask '.$mask);
+}
+ensure(ToolPolicy::PICKER_URI==='ui://mcpoauth/media-picker.html','picker resource URI changed');
+ensure(ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"'),'known media ACL baseline changed');
+foreach(['Release 2026-07-14 "Mort"','Release 2026-07-14b "Mort"','unreviewed',null] as $v)
+    ensure(!ToolPolicy::supportsMediaRead($v),'unreviewed media version allowed');
+echo "PASS v0.8.0 API scope/discovery contract for all 32 scope combinations\n";
