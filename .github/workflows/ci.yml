@@ -171,6 +171,9 @@ jobs:
           php tests/tool_policy.php
           php tests/file_import.php
           php -d memory_limit=32M tests/stream_media.php
+          python3 tests/three_mf_fixture.py "$RUNNER_TEMP/mcpoauth-3mf"
+          php -d memory_limit=32M tests/three_mf.php "$RUNNER_TEMP/mcpoauth-3mf"
+          echo "MCP_3MF_FIXTURES=$RUNNER_TEMP/mcpoauth-3mf" >> "$GITHUB_ENV"
           php tests/media_formats.php
           command -v setfacl || (sudo apt-get update && sudo apt-get install -y acl)
           MCP_GUARD_ACL_TEST=1 php tests/media_guard.php

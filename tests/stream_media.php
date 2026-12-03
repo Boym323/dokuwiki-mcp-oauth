@@ -18,7 +18,7 @@ if(!mkdir($dir,0700)) throw new RuntimeException('fixture mkdir');
 $c=['state_dir'=>$dir,'media_stream_mib'=>128,'media_stream_timeout'=>120];
 try {
     check(StreamMedia::limit([],'wiki:model.stl')===0&&StreamMedia::limit($c,'wiki:model.stl')===128*1048576&&
-        StreamMedia::limit($c,'wiki:model.3mf')===0&&StreamMedia::limit($c,'wiki:file.json')===0&&
+        StreamMedia::limit($c,'wiki:model.3mf')===128*1048576&&StreamMedia::limit($c,'wiki:file.json')===0&&
         StreamMedia::limit($c,'wiki:photo.png')===0&&
         StreamMedia::limit(['media_stream_mib'=>512],'wiki:backup.backup')===StreamMedia::MAX,
         'opt-in streaming only for reviewed binary formats');

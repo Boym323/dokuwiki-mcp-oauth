@@ -37,12 +37,19 @@ final class ThreeMf {
         $f=self::stream($zip,$i);
         try {
             $count=0;$hash=hash_init('crc32b');
+            $xml=preg_match('/\.(?:xml|rels|model)$/iD',$s['name'])===1;$carry='';
             while(!feof($f)) {
                 self::time($deadline);
                 $chunk=@fread($f,65536);
                 if($chunk===false||($chunk===''&&!feof($f))) self::deny();
                 $count+=strlen($chunk);
                 if($count>$s['size']) self::deny();
+                if($xml) {
+                    // Require UTF-8-compatible XML, and refuse DTD/entity
+                    // declarations before libxml sees the first byte.
+                    if(str_contains($chunk,"\0")||preg_match('/<!\s*(?:DOCTYPE|ENTITY)\b/i',$carry.$chunk)) self::deny();
+                    $carry=substr($carry.$chunk,-32);
+                }
                 hash_update($hash,$chunk);
             }
             if($count!==$s['size']||!hash_equals(sprintf('%08x',$s['crc']),hash_final($hash))) self::deny();
@@ -108,15 +115,38 @@ final class ThreeMf {
             libxml_clear_errors();libxml_use_internal_errors($old);
         }
     }
+    /** Refuse huge/ambiguous central directories before libzip allocates
+     * per-entry structures. Supported limits fit ordinary single-disk ZIP. */
+    private static function directory(string $path,int $size): int {
+        $f=@fopen($path,'rb');
+        if(!$f) self::deny();
+        try {
+            $st=fstat($f);
+            $n=min($size,65557);
+            if(!is_array($st)||$st['size']!==$size||$n<22||fseek($f,-$n,SEEK_END)!==0) self::deny();
+            $tail=stream_get_contents($f,$n);
+            if(!is_string($tail)||strlen($tail)!==$n) self::deny();
+            $pos=strrpos($tail,"PK\x05\x06");
+            if($pos===false||strlen($tail)-$pos<22) self::deny();
+            $e=unpack('vdisk/vcentralDisk/vdiskEntries/vtotalEntries/VcentralSize/VcentralOffset/vcommentSize',substr($tail,$pos+4,18));
+            if(!$e||$e['disk']!==0||$e['centralDisk']!==0||$e['diskEntries']!==$e['totalEntries']||
+                $e['totalEntries']<1||$e['totalEntries']>4096||$e['centralSize']<46||
+                $e['centralSize']>8*1048576||$e['centralOffset']<4||
+                $e['centralOffset']+$e['centralSize']!==$size-$n+$pos||
+                $e['commentSize']!==$n-$pos-22) self::deny();
+            return $e['totalEntries'];
+        } finally {fclose($f);}
+    }
     public static function validate(string $path,int $size,int $seconds=90): void {
         if(!class_exists(\ZipArchive::class)||!class_exists(\XMLReader::class)||!method_exists(\XMLReader::class,'fromStream')||
             $size<1||$seconds<1||$seconds>180) self::deny();
         $deadline=hrtime(true)/1e9+$seconds;
+        $expectedEntries=self::directory($path,$size);
         $zip=new \ZipArchive();$opened=false;
         try {
             if($zip->open($path,\ZipArchive::RDONLY|\ZipArchive::CHECKCONS)!==true) self::deny();
             $opened=true;
-            if($zip->numFiles<1||$zip->numFiles>4096) self::deny();
+            if($zip->numFiles!==$expectedEntries) self::deny();
             $total=0;$packed=0;$seen=[];$entries=[];$required=[];
             for($i=0;$i<$zip->numFiles;$i++) {
                 self::time($deadline);
