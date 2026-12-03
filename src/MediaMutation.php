@@ -366,7 +366,7 @@ final class MediaMutation {
                 $old=self::snapshot($source,$limit);
                 if($old===null||!hash_equals($old['sha256'],$args['source_sha256'])) self::denied('media_source_conflict');
                 $size=$old['size'];$hash=$args['source_sha256'];
-                if($size>self::transferLimit($id)) {
+                if($size>self::transferLimit($id)||($streamLimit>0&&pathinfo($id,PATHINFO_EXTENSION)==='3mf')) {
                     if($streamLimit<$size) self::denied('media_too_large_or_invalid');
                     $dest=StreamMedia::nativeStage($c);
                     StreamMedia::copy($source,$dest,$size,$hash,$streamLimit);$temp=$dest;
@@ -382,14 +382,14 @@ final class MediaMutation {
             if($temp!==null) {
                 // Small files keep the exact existing full-content checks;
                 // above their legacy size use only reviewed binary validators.
-                if($size<=self::transferLimit($id)) {
+                if($size<=self::transferLimit($id)&&pathinfo($id,PATHINFO_EXTENSION)!=='3mf') {
                     $bytes=@file_get_contents($temp,false,null,0,self::transferLimit($id)+1);
                 } else {
                     $ext=pathinfo($id,PATHINFO_EXTENSION);
                     if(!array_key_exists($ext,getMimeTypes())) self::denied('media_extension_denied');
                     [$nativeExt,$mime,$download]=mimetype($id);
                     if($nativeExt!==$ext||str_starts_with($mime,'text/')) self::denied('media_mime_denied');
-                    MediaFormats::validateStream($ext,$mime,(bool)$download,$temp,$size);
+                    MediaFormats::validateStream($ext,$mime,(bool)$download,$temp,$size,max(1,StreamMedia::timeout($c)-10));
                 }
             }
             if($bytes!==null||$temp===null) {
