@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Opt-in disk transfer for selected binary attachments with private nonce staging, incremental SHA-256, concurrency and size/disk checks, native ACL and revisions. Default mode unchanged. Configurable 32–512 MiB and per-phase 25–180 s timeout. Large text, Office, images and ASCII STL beyond legacy limits are not supported in this iteration. Export and inline limits unchanged. Actual client/DSM limits require measurement.
+
 ## v0.5.6 – 2026-12-03
 
 - Fix manual MIME preview on DSM, where PHP can report 0777 while root reports 0770. Write security rules are unchanged; manual preview checks regular single-link files, bounds, consistency and hashes of both sources, without granting write permission. Effective ACL interpretation and automatic DSM ACL preservation remain unverified. Collapsed groups, default missing-only filter, primary action at top, shorter navigation and stable MIME table columns.

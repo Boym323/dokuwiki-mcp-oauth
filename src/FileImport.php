@@ -59,7 +59,8 @@ final class FileImport {
         $hash=hash_init('sha256');$count=0;
         try {
             self::download($c,$file,$limit,StreamMedia::timeout($c),
-                static function(string $chunk) use ($f,$hash,&$count): int {
+                static function(string $chunk) use ($f,$hash,&$count,$c): int {
+                    if(intdiv($count,8*1048576)!==intdiv($count+strlen($chunk),8*1048576)) StreamMedia::disk($c['state_dir'],0);
                     $n=fwrite($f,$chunk);
                     if($n!==strlen($chunk)) return 0;
                     hash_update($hash,$chunk);$count+=$n;return $n;

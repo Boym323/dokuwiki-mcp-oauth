@@ -62,7 +62,7 @@ final class MediaMutation {
         if(!self::enabled($c)||!self::destinationAllowed($c,$args['media']??null)) self::denied('media_write_denied');
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);
-        $lane=null;$incoming=null;$stage=null;
+        $lane=null;$incoming=null;$stage=null;$created=false;
         $timeout=StreamMedia::limit($c,$args['media'])>0?StreamMedia::timeout($c):25;
         try {
             if(ToolPolicy::isFileWrite($name)) {
@@ -83,7 +83,7 @@ final class MediaMutation {
             }
             $intent=['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),'expires'=>time()+90];
             if($stage!==null) $intent['stage']=$stage;
-            Storage::writeNew($path,json_encode($intent,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+            Storage::writeNew($path,json_encode($intent,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));$created=true;
             $r=$upstream->call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$nonce],$timeout);
             if(!is_array($r)||!is_bool($r['ok']??null)) self::denied('media_operation_unconfirmed');
             if(!$r['ok']) {
@@ -95,7 +95,7 @@ final class MediaMutation {
         } finally {
             // Native claim renames the incoming path before processing; a
             // proxy timeout never unlinks the native-owned stage.
-            @unlink($path);
+            if($created) @unlink($path);
             if($incoming!==null) @unlink($incoming);
             if(is_resource($lane)) fclose($lane);
         }
