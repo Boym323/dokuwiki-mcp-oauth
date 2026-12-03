@@ -843,7 +843,11 @@ $conf['mediarevisions']=1;
                 assert mfile.exists()
                 hidden_page.unlink()
                 hidden_page.write_text("~~INFO:datetime~~\n")
-                rejected(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt),"unreviewed dynamic syntax blocks deletion")
+                dynamic_denied=tool("core_deleteMedia",{"media":mid,**expect(restored)},mt)
+                rejected(dynamic_denied,"unreviewed dynamic syntax blocks deletion")
+                assert "media_reference_check_incomplete" in json.dumps(dynamic_denied)
+                assert "unreviewed_plugin" not in json.dumps(dynamic_denied) and "hidden_media_reference" not in json.dumps(dynamic_denied)
+                assert "mcpoauth: media reference scan blocked reason=unreviewed_plugin plugin=info" in log.read_text(errors="replace")
                 assert mfile.exists()
                 hidden_page.unlink()
                 deleted=result(tool("core_deleteMedia",{"media":mid,**expect(restored)},mt))
@@ -867,11 +871,28 @@ $conf['mediarevisions']=1;
                 move_args={"media":move_dst,"source_media":move_src,"source_revision":ms["revision"],"source_sha256":ms["sha256"],"confirm":True}
                 time.sleep(1.1)
                 rejected(tool("core_moveMedia",{**move_args,"confirm":False},mt),"move requires explicit confirm")
+                move_check={k:v for k,v in move_args.items() if k!="confirm"}
+                rejected(tool("core_preflightMediaMove",move_check,token),"move preflight requires media write")
+                checked=result(tool("core_preflightMediaMove",move_check,mt))
+                assert checked["ready"] and checked["source_revision"]==ms["revision"] and checked["source_sha256"]==ms["sha256"]
+                assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
+                assert not (wiki/"data/media/mediawrite/move-target.png").exists()
                 hidden_page.write_text("{{:mediawrite:move-source.png}}\n")
+                rejected(tool("core_preflightMediaMove",move_check,mt),"move preflight blocks hidden source reference")
                 rejected(tool("core_moveMedia",move_args,mt),"move blocks hidden source reference")
                 assert (wiki/"data/media/mediawrite/move-source.png").exists() and not (wiki/"data/media/mediawrite/move-target.png").exists()
                 hidden_page.unlink()
+                hidden_page.write_text("~~INFO:datetime~~\n")
+                blocked=tool("core_preflightMediaMove",move_check,mt)
+                rejected(blocked,"move preflight blocks unreviewed dynamic syntax")
+                assert "media_reference_check_incomplete" in json.dumps(blocked)
+                assert "unreviewed_plugin" not in json.dumps(blocked)
+                rejected(tool("core_moveMedia",move_args,mt),"move blocks unreviewed dynamic syntax")
+                assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
+                assert not (wiki/"data/media/mediawrite/move-target.png").exists()
+                hidden_page.unlink()
                 denied_move={"media":"mediawrite:move-denied.png","source_media":"mediaupload:limited.png","source_revision":limited["revision"],"source_sha256":limited["sha256"],"confirm":True}
+                rejected(tool("core_preflightMediaMove",{k:v for k,v in denied_move.items() if k!="confirm"},mt),"move preflight requires native source deletion ACL")
                 rejected(tool("core_moveMedia",denied_move,mt),"move requires native source deletion ACL")
                 assert not (wiki/"data/media/mediawrite/move-denied.png").exists()
                 moved=result(tool("core_moveMedia",move_args,mt))

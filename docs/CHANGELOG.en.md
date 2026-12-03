@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Non-mutating `core_preflightMediaMove` and categorized reference-scan blockers in server logs; no hidden page names or content in MCP responses. Unknown syntax, ACL and history protections retained; deadline checked after parsing a page as well.
+
 ## v0.7.0 – 2026-12-03
 
 - Private picker export up to 4 MiB with native guard and sufficient memory in both PHP workers; native actual-byte cap and SHA-256, original 1 MiB path retained.

@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Nedestruktivní `core_preflightMediaMove` a kategorizace blokací referenčního skenu v serverovém logu; žádné informace o skrytých stránkách nebo obsahu v MCP odpovědi. Ochrana neznámé syntaxe, ACL a historie zachovány; kontrola času i po zpracování stránky.
+
 ## v0.7.0 – 2026-12-03
 
 - Privátní picker export až 4 MiB při dostupném nativním zámku a dostatečné paměti obou PHP procesů; nativní limit skutečných bajtů a SHA-256, původní režim 1 MiB zachován.

@@ -33,7 +33,7 @@ final class ToolPolicy
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
     private const MEDIA_WRITE = ['core_preflightMediaUpload','core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];
-    private const MEDIA_TRANSFER=['core_copyMedia','core_moveMedia'];
+    private const MEDIA_TRANSFER=['core_copyMedia','core_moveMedia','core_preflightMediaMove'];
     public static function isMediaTransfer(string $name): bool {return in_array($name,self::MEDIA_TRANSFER,true);}
     public static function isBatchUpload(string $name): bool {return $name==='core_uploadMediaFiles';}
     public static function isMediaLink(string $name): bool {return $name==='core_appendMediaLinks';}
@@ -66,6 +66,7 @@ final class ToolPolicy
         'core_preflightMediaUpload'=>['media'],
         'core_copyMedia'=>['media','source_media','source_revision','source_sha256'],
         'core_moveMedia'=>['media','source_media','source_revision','source_sha256','confirm'],
+        'core_preflightMediaMove'=>['media','source_media','source_revision','source_sha256'],
         'core_appendMediaLinks'=>['page','media_ids','expected_revision','expected_hash'],
         'core_replaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_replaceMedia'=>['media','base64','sha256','expected_revision','expected_sha256'],

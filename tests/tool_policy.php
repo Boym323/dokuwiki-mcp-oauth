@@ -107,6 +107,11 @@ $cases = [
     ['copy source traversal',$call('core_copyMedia',array_replace($transfer,['source_media'=>'wiki:../source.pdf'])),$transferScopes,false],
     ['copy 3mf restricted',$call('core_copyMedia',array_replace($transfer,['source_media'=>'wiki:source.3mf','media'=>'wiki:copy.3mf'])),$transferScopes,false],
     ['copy source revision required',$call('core_copyMedia',array_replace($transfer,['source_revision'=>0])),$transferScopes,false],
+    ['move preflight valid',$call('core_preflightMediaMove',$transfer),$transferScopes,true],
+    ['move preflight requires read',$call('core_preflightMediaMove',$transfer),$mediaWrite,false],
+    ['move preflight requires write',$call('core_preflightMediaMove',$transfer),$read,false],
+    ['move preflight rejects confirm',$call('core_preflightMediaMove',$transfer+['confirm'=>true]),$transferScopes,false],
+    ['move preflight rejects traversal',$call('core_preflightMediaMove',array_replace($transfer,['source_media'=>'wiki:../source.pdf'])),$transferScopes,false],
     ['move explicit',$call('core_moveMedia',$transfer+['confirm'=>true]),$transferScopes,true],
     ['move confirmation required',$call('core_moveMedia',$transfer),$transferScopes,false],
     ['move false confirmation denied',$call('core_moveMedia',$transfer+['confirm'=>false]),$transferScopes,false],
@@ -295,7 +300,7 @@ foreach(range(0,31) as $mask) {
     $all=['wiki:read','wiki:write','wiki:media:read','wiki:media:write','wiki:delete'];$scopes=[];
     foreach($all as $i=>$scope) if($mask&(1<<$i)) $scopes[]=$scope;
     $allowed=ToolPolicy::allowedTools($scopes);
-    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_preflightMediaUpload'=>9,'core_copyMedia'=>13,'core_moveMedia'=>13,'core_auditMedia'=>5,'core_getMediaInventory'=>5,'core_appendMediaLinks'=>7,'core_deletePage'=>19] as $name=>$bits) {
+    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_preflightMediaUpload'=>9,'core_copyMedia'=>13,'core_moveMedia'=>13,'core_preflightMediaMove'=>13,'core_auditMedia'=>5,'core_getMediaInventory'=>5,'core_appendMediaLinks'=>7,'core_deletePage'=>19] as $name=>$bits) {
         if(in_array($name,$allowed,true)!==(($mask&$bits)===$bits)) throw new RuntimeException('Scope matrix failed');
     }
 }

@@ -444,6 +444,7 @@ try {
             $defs=[
                 'core_preflightMediaUpload'=>['Advisory native destination check: configured policy, ACL, current target absence and MIME mapping. Does not fetch or write a file; checks repeat on upload.',['media'=>$media]],
                 'core_copyMedia'=>['Copy a current, readable source revision to a new same-extension attachment; never overwrite. Up to 32 MiB subject to configured format limits; 3MF not supported by this transfer tool. Destination ACL may differ from source.',['media'=>$media,'source_media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha]],
+                'core_preflightMediaMove'=>['Advisory reference and ACL check before a move, with a specific source revision/SHA-256 and absent same-extension destination. No media or page changes, no reservation, not content validation. Full checks repeat on actual move. Failure details only in server log.',['media'=>$media,'source_media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha]],
                 'core_moveMedia'=>['Explicit non-atomic move or rename of an unreferenced attachment. Confirm destination first, then guarded source deletion retaining native history. Both IDs require destination policy; source delete ACL, same extension, max 32 MiB, no 3MF. Does not rewrite links or move history. Re-read both IDs if incomplete.',['media'=>$media,'source_media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha,'confirm'=>(object)['type'=>'boolean','enum'=>[true]]]],
                 'core_uploadMedia'=>['Create a new attachment; never overwrite.',['media'=>$media,'base64'=>$data,'sha256'=>$sha]],
                 'core_replaceMedia'=>['Replace current media after checking revision and SHA-256; preserve native history.',
@@ -556,9 +557,9 @@ try {
             $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::requiredScopes($tool->name)]];
             $tool->securitySchemes=$scheme;
             if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
-                $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name)||$tool->name==='core_preflightMediaUpload',
+                $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name)||in_array($tool->name,['core_preflightMediaUpload','core_preflightMediaMove'],true),
                     'destructiveHint'=>in_array($tool->name,['core_moveMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile','core_pickerReplaceMediaFile'],true),
-                    'openWorldHint'=>ToolPolicy::isFileWrite($tool->name)||ToolPolicy::isBatchUpload($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)||$tool->name==='core_preflightMediaUpload'];
+                    'openWorldHint'=>ToolPolicy::isFileWrite($tool->name)||ToolPolicy::isBatchUpload($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)||in_array($tool->name,['core_preflightMediaUpload','core_preflightMediaMove'],true)];
             }
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
             if($tool->name==='core_listMedia') {
