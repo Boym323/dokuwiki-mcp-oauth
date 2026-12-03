@@ -8,6 +8,17 @@
 
 Produkční baseline v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) success. Mort 2026-07-14c/PHP 8.4 v CI a základní akceptace na Synology DSM. První monitoring v administraci: 11 požadavků, 0 chyb, 3 úspěšné výhradní zámky; pouze malý vzorek, nikoli zátěžový test. Předchozí izolované testy obsahují 128 MiB STL s omezením PHP paměti 32 MiB, OAuth rotaci, migraci, rollback, Chromium a bezpečnostní regrese. Nezaměňovat tento test s reálným přenosem přes klienta ani s nezávislou revizí. Větev stabilizace ponechává VERSION 0.8.0; není instalačním vydáním.
 
+## Aktualizovaný stav po v0.8.2 (3. 12. 2026)
+
+Publikované v0.8.2: commit [df01a554](https://github.com/Boym323/dokuwiki-mcp-oauth/commit/df01a5547f3c13d71cc32ce445aae632698293fa), [publikační CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494) a [PHP matice](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430546) PASS. PSR-7 3.6.0 v lockfile, 17 produkčních balíčků. Izolované CI prokázalo skutečný upgrade z v0.8.1, odstranění pěti vendor souborů, odmítnutí přímého upgradu z v0.8.0, rollback a opakovaný upgrade (87 migračních operací). Živá základní akceptace v0.8.2 potvrdila verzi, existující OAuth, pět scopes, guard, 53 nativních a 17 streamovaných formátů a digest historické přílohy; skutečné instalované hashe a restart PHP nezávisle neověřeny.
+
+### Etapa rozšířené akceptace (kandidát, výsledky CI zatím otevřeny)
+
+- Připnutý upstream MCP commit c44faefa170c63435ccd19c3a25e84e2e2a24c53 z úspěšného CI v0.8.2. DokuWiki Mort c je vydaný archiv; CI eviduje jeho skutečný SHA-256 pro následné připnutí, neprohlašuje jej za nezávisle ověřený.
+- Úplné E2E na PHP 8.4 i 8.5 (PHP CLI server, lokální HTTPS proxy a skutečný Chromium). Pouze větev PHP 8.4 sestaví release artefakt, oba běhy musí uspět před round-trip a případnou publikací. CI ověří zveřejněné ZIP a checksum v0.8.2 proti tagu a digestům GitHubu.
+- Smíšený read-only profil: 1/4/8 paralelních MCP klientů, každý 24 čtení stránek (4 záměrné ACL blokace), současně 12 autentizovaných HTML čtení, vždy monitoring vypnutý a zapnutý. Celkem 624 MCP a 72 HTML požadavků na každou PHP verzi. Samostatné klientské relace, pouze syntetické stránky; počáteční pool 20 CLI workerů kvůli vnořeným upstream voláním. Žádné neočekávané chyby, žádný únik zakázaného obsahu, nezměněné hashe stránek a ACL; při zapnutém monitoringu nejvýše 1 % ztrát pro tento profil, při vypnutém 0 nových auditních čtení. p50/p95/p99/max v ms reportujeme pro obě skupiny, bez tvrzení o produkčním SLA. Záměrné ACL blokace nejsou neočekávané chyby.
+- Tento profil neověřuje produkční zátěž, 128 MiB přes skutečný ChatGPT fileParams, souběžné zápisy, plný disk ani PHP-FPM na dalším hostingu. Starší CI již prokázalo téměř 128 MiB STL přes lokální TLS provider, nikoli klientský přenos. Před finálním vydáním zbývá přesný kandidát, nezávislý audit, další hosting, obnova na hostu a akceptace reálného klienta. Licence a katalog zůstávají k rozhodnutí vlastníka. VERSION zůstává 0.8.2.
+
 ## Brány pro vydání
 
 Každá brána potřebuje konkrétní důkaz (commit/CI, sanitizovaný protokol, testovací prostředí, datum, výsledek). Nepoužívat produkční tajemství. PASS na jiné revizi nepřenášet automaticky na kandidáta. Před zveřejněním vlastník schválí uzavření nebo explicitní omezení všech relevantních bran; nezávislý audit a bezpečnostní blokery nelze nahradit pouhým souhlasem.

@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Stabilizace v1.0.0: kompletní E2E matice PHP 8.4/8.5, připnutý upstream MCP a smíšená HTTPS zátěž 1/4/8 MCP klientů s HTML čtením, porovnáním monitoringu zap/vyp a kontrolou ACL, integrity dat a ztrát auditních záznamů. Ověření publikované v0.8.2 v CI, bez nového vydání.
+
 ## v0.8.2 – 2026-12-03
 
 - Ověřená migrace ze skutečného vydání v0.8.1, odstranění pěti zastaralých souborů vendor, přesné obnovení původního stromu při rollbacku a opakovaný upgrade. Přímý upgrade z v0.8.0 na v0.8.2 zůstává nepodporovaný; použijte mezikrok v0.8.1.
