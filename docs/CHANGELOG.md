@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.7.1 – 2026-12-03
+
 - Nedestruktivní `core_preflightMediaMove` a kategorizace blokací referenčního skenu v serverovém logu; žádné informace o skrytých stránkách nebo obsahu v MCP odpovědi. Ochrana neznámé syntaxe, ACL a historie zachovány; kontrola času i po zpracování stránky.
 
 ## v0.7.0 – 2026-12-03
