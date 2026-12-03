@@ -20,6 +20,7 @@ $state=[];
 foreach(['local.php','private.pem','public.pem','oauth.sqlite'] as $name)
     $state[$name]=hash_file('sha256',$cfg['state_dir'].'/'.$name);
 $pointer=hash_file('sha256',DOKU_CONF.'mcpoauth.path');
+try {
 if($mode==='deny') {
     try {
         Updater::applyPackage($cfg,$archive,$to,hash_file('sha256',$archive));
@@ -37,3 +38,7 @@ foreach($state as $name=>$hash) if(hash_file('sha256',$cfg['state_dir'].'/'.$nam
     throw new RuntimeException('OAuth state changed: '.$name);
 if(hash_file('sha256',DOKU_CONF.'mcpoauth.path')!==$pointer) throw new RuntimeException('Config pointer changed');
 echo "PASS pinned migration $mode $from -> $to, OAuth state preserved\n";
+} catch(\Throwable $e) {
+    fwrite(STDERR,'FAIL migration '.$mode.' '.$from.' -> '.$to.': '.get_class($e).': '.$e->getMessage().PHP_EOL);
+    exit(1);
+}

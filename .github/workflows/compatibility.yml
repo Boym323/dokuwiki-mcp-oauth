@@ -32,6 +32,24 @@ jobs:
           composer check-platform-reqs --no-dev
           composer audit --no-dev
           find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Capture public dependency lock for bridge review
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/verified-vendor-transition' && matrix.php == '8.4' }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.parse
+          raw=pathlib.Path("composer.lock").read_bytes()
+          data=json.loads(raw)
+          for package in data.get("packages", []) + data.get("packages-dev", []):
+              for k in ("source","dist"):
+                  url=package.get(k,{}).get("url")
+                  if url:
+                      u=urllib.parse.urlsplit(url)
+                      assert u.scheme=="https" and u.hostname in ("github.com","api.github.com","codeload.github.com") and not u.username and not u.password and not u.query and not u.fragment
+          print("PUBLIC_LOCK_SHA256:"+hashlib.sha256(raw).hexdigest())
+          for line in raw.decode("utf-8").splitlines(keepends=True):
+              print("PUBLIC_LOCK_LINE:"+json.dumps(line,ensure_ascii=True))
+          print("PUBLIC_LOCK_END")
+          PY
       - name: Policy, monitoring and library regressions
         run: |
           php tests/tool_policy.php

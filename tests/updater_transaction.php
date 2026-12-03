@@ -43,6 +43,9 @@ if($action==='install') {
     }
     $zip->close();
     $sha=hash_file('sha256',$archive);
+    // Simulate a dependency present in the old tree but absent from the archive.
+    $obsolete=$root.'/vendor/obsolete-fixture.php';
+    fixtureCheck(!file_exists($obsolete)&&file_put_contents($obsolete,'<?php /* obsolete dependency */')!==false,'create obsolete vendor fixture');
     // Simulate an interrupted native copy with a new file and a modified old one.
     try {
         Updater::applyPackage($cfg,$archive,'0.8.1',$sha,static function()use($root):void {
@@ -55,6 +58,7 @@ if($action==='install') {
         fixtureCheck($e->getMessage()==='update_restored','failed install automatically restores old code');
     }
     fixtureCheck(Updater::version()==='0.8.0'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
+    fixtureCheck(is_file($obsolete),'rollback preserves old vendor fixture');
     // A native installer may report success even with a stray executable.
     // Install the valid package, then inject an unexpected file without
     // throwing; post-install verification itself must detect and roll back.
@@ -65,15 +69,16 @@ if($action==='install') {
             $native->installFromArchive($package,'mcpoauth');
             if(($native->getProcessed()['mcpoauth']??null)!==\dokuwiki\plugin\extension\Installer::STATUS_UPDATED)
                 throw new RuntimeException('Fixture native installation failed');
-            if(file_put_contents($root.'/src/unexpected-fixture.php','<?php /* synthetic */')===false) throw new RuntimeException('Fixture injection failed');
+            if(file_put_contents($root.'/vendor/unexpected-fixture.php','<?php /* synthetic */')===false) throw new RuntimeException('Fixture injection failed');
             $injected=true;
         });
         throw new RuntimeException('Unexpected installed file was not detected');
     } catch(UpdateException $e) {
         fixtureCheck($e->getMessage()==='update_restored','unexpected installed file triggers rollback');
     }
-    fixtureCheck($injected&&Updater::version()==='0.8.0'&&!file_exists($root.'/src/unexpected-fixture.php')&&!UpdateLock::pending(),'unexpected file removed by verified rollback');
+    fixtureCheck($injected&&Updater::version()==='0.8.0'&&!file_exists($root.'/vendor/unexpected-fixture.php')&&!UpdateLock::pending(),'unexpected file removed by verified rollback');
     Updater::applyPackage($cfg,$archive,'0.8.1',$sha);
+    fixtureCheck(!file_exists($obsolete),'obsolete backed-up vendor file pruned after native install');
     fixtureCheck(Updater::version()==='0.8.1'&&Updater::previous($cfg)==='0.8.0'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
     try {
         Updater::applyPackage($cfg,$archive,'0.8.1',$sha);
@@ -83,6 +88,9 @@ if($action==='install') {
     fixtureCheck(Updater::version()==='0.8.1','updated version before rollback');
     Updater::rollback($cfg);
     fixtureCheck(Updater::version()==='0.8.0'&&!UpdateLock::pending(),'manual rollback restores previous version');
+    $obsolete=$root.'/vendor/obsolete-fixture.php';
+    fixtureCheck(is_file($obsolete)&&file_get_contents($obsolete)==='<?php /* obsolete dependency */','rollback restores exact obsolete vendor bytes');
+    fixtureCheck(unlink($obsolete),'remove disposable obsolete fixture after rollback');
 } else exit(2);
 foreach($before as $name=>$hash) fixtureCheck(hash_file('sha256',$cfg['state_dir'].'/'.$name)===$hash,'OAuth state unchanged: '.$name);
 fixtureCheck(hash_file('sha256',DOKU_CONF.'mcpoauth.path')===$pointer,'relative config pointer unchanged');
