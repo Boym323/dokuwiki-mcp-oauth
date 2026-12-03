@@ -21,4 +21,4 @@ Pro lokální vývoj v izolované kopii: `composer install --no-interaction --no
 - PR #51: izolovaný read-only HTTPS profil 1/4/8 klientů, nejvýše 1 % ztrát auditu, při vypnutí žádné nové auditní čtení; žádné neočekávané chyby ani změny hashů. Latence nemá schválené SLA. Skutečné přenosy a zápisy při souběhu testovat odděleně.
 - Uvést commit, PHP/DokuWiki/upstream, run ID, datum, scénář, výsledek, omezení. PASS na jiné revizi nepřenášet na kandidáta; počty řádků PASS nejsou počty unikátních testů.
 
-Podrobné výsledky a otevřené brány: [připravenost](RELEASE_READINESS.cs.md), [kompatibilita](COMPATIBILITY.cs.md). Pravidla přípravy změn: [AGENTS.md](../AGENTS.md).
+Podrobné výsledky a otevřené brány: [připravenost](RELEASE_READINESS.cs.md), [kompatibilita](COMPATIBILITY.cs.md). Pravidla přípravy změn: [AGENTS.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md).

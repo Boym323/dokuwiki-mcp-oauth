@@ -19,4 +19,4 @@ In an isolated development copy run `composer install --no-interaction --no-dev 
 - PR #51 isolated read-only HTTPS profile: 1/4/8 clients, at most 1% audit loss when enabled, no new audited reads when disabled; no unexpected errors or changed hashes. No approved latency SLA. Actual transfers and concurrent writes require separate testing.
 - Record commit, runtime versions, CI run, date, scenario, result and limitations. PASS on another revision does not validate the candidate; PASS log lines are not unique test counts.
 
-See [readiness](RELEASE_READINESS.en.md), [compatibility](COMPATIBILITY.en.md) and [AGENTS.md](../AGENTS.md).
+See [readiness](RELEASE_READINESS.en.md), [compatibility](COMPATIBILITY.en.md) and [AGENTS.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md).

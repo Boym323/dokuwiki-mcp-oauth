@@ -22,7 +22,7 @@ SSH není potřeba, pokud PHP může vytvořit soukromý adresář a zapsat konf
 
 ## Dokumentace
 
-[Kompletní rozcestník](docs/README.md) · [Přispívání](CONTRIBUTING.md) · [Podpora](SUPPORT.md) · [Bezpečnost](SECURITY.md) · [Pravidla spolupráce](CODE_OF_CONDUCT.md)
+[Kompletní rozcestník](docs/README.md) · [Přispívání](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CONTRIBUTING.md) · [Podpora](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SUPPORT.md) · [Bezpečnost](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Pravidla spolupráce](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CODE_OF_CONDUCT.md)
 
 Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině podle jazyka wiki; ostatní jazyky používají angličtinu. [Podklady pro registraci v katalogu](docs/CATALOG.cs.md) jsou připravené, registrace zatím neproběhla.
 
@@ -37,63 +37,24 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 | [Diagnostika a provoz](docs/DIAGNOSTIKA.cs.md) | Chybové stavy, údržba, hlášení problémů |
 | [Připravenost v1.0.0](docs/RELEASE_READINESS.cs.md) | Akceptační brány, matice a rizika |
 
-## Přílohy
+## Funkce a bezpečnost
 
-- Nedestruktivní preflight přesunu a kategorizace blokací referenční kontroly v serverovém logu; ochrany skrytých referencí zachovány.
-- Inventář příloh podle namespace a přípon, omezený SHA-256 audit duplicit a viditelných referencí; prázdné reference nejsou důkazem bezpečného smazání.
-- Předběžná kontrola cíle a volitelný striktní preflight dávky; kopie a explicitní neatomický přesun/přejmenování stejné přípony, bez přepisu, do 32 MiB dle formátu (bez 3MF), s historií původního ID při smazání.
-- Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do cílů podle ACL a nastaveného režimu příloh; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.
-- Vložení 1–10 odkazů na existující čitelné přílohy do stránky po načtení její aktuální revize a MD5. Odkaz nemění ACL médií; názvy mohou být viditelné čtenářům stránky.
-- Export čitelné přílohy do ChatGPT pomocí pickeru s výslovným souhlasem a ověřením SHA-256, max 4 MiB s nativním guardem a dostatečnou pamětí obou PHP procesů, jinak 1 MiB. Knihovna souborů závisí na podpoře klienta; větší přílohy lze stáhnout nativním ACL odkazem.
-- Import PDF, ZIP a vybraných obrázků až 12 MiB pouze při konečném PHP memory_limit a nejméně 192 MiB volné rezervy v každém z obou PHP procesů; jinak 8 MiB. Ostatní formáty 8 MiB, modelové Base64 64 KiB. Jde o původní bufferovanou cestu; nejde o záruku RAM celého hostu. Při rollbacku do v0.5.0 mohou přílohy nad 8 MiB vyžadovat nativní správu médií.
-- Přehled uložených přesných cílů podle namespace v administraci bez rozšiřování oprávnění. [Podrobný postup](docs/MEDIA.cs.md).
+- HTTPS a OAuth PKCE S256, jeden registrovaný klient a neadministrátorský účet MCP; nativní ACL zůstává rozhodující.
+- Čtení stránek, historie a vyhledávání; volitelný zápis s revizí a hashem, explicitní mazání stránky se samostatným grantem.
+- Správa příloh, historie, inventář, digest, preflight, kopie a explicitní neatomický přesun bez přepisu; ACL, formát a preconditions platí vždy.
+- 53 podporovaných nativních a 17 streamovaných formátů; diskový režim 32–512 MiB je opt-in konfigurační limit, nikoli garantovaná kapacita klienta. Bufferovaný import typicky 8 MiB (vybrané formáty až 12 MiB při dostatečné paměti), Base64 z modelu 64 KiB, picker 1–4 MiB podle workerů. Podrobnosti viz [média](docs/MEDIA.cs.md).
+- Privátní klíče, SQLite a staging; chráněné datové cesty, metadata-only monitoring s retencí 30 dnů, ověřované aktualizace a rollback kódu.
 
-## Architektura a bezpečnost
+[Architektura](docs/ARCHITECTURE.cs.md) · [43 nástrojů a scopes](docs/API.cs.md) · [Model hrozeb](docs/THREAT_MODEL.cs.md) · [Monitoring](docs/MONITORING.cs.md)
 
-- Samostatný plugin mcpoauth využívá původní MCP a knihovnu league/oauth2-server 9.5.0.
-- Jeden registrovaný OAuth klient a jeden vybraný neadministrátorský účet. Přesná URL zpětného volání, žádné zástupné znaky ani veřejná dynamická registrace.
-- Metadata RFC 8414 a RFC 9728, PKCE S256, jednorázové autorizační kódy, časově omezené tokeny a rotace obnovovacích tokenů s detekcí opakovaného použití.
-- Souhlas prostřednictvím existující relace DokuWiki, ochrana CSRF a kontrola identity core_whoAmI. Původní token se nepředává OAuth klientovi; platí ACL DokuWiki.
-- Klíče a stav tokenů v neveřejném externím nebo chráněném datovém adresáři, mimo repozitář. HTTPS, kontrola Host a Origin. Provozovatel musí nastavit limity požadavků a omezit citlivé logování na reverse proxy.
-- Rozsahy `wiki:read` (stránky, povinný základ), `wiki:write` (zápis stránek), `wiki:media:read` (čtení příloh) a `wiki:media:write` (zápis povolených příloh); výchozí režim pouze pro čtení. Od v0.4.7 je nutný výslovný souhlas s mediálním čtením i při upgradu ze starší verze. `core_getAccessStatus` ukazuje skutečná oprávnění aktuálního tokenu a stav mediálních předpokladů. Discovery zobrazuje konfigurované možnosti, chybějící rozsah při volání vyvolá OAuth výzvu bez provedení operace. Zápis do výslovně povolených stránek nebo celé wiki (`*`) podle ACL, s kontrolou revize a hashe. Blokování prázdných zápisů, administračních nástrojů a přesunu. Výslovné mazání pouze přes `core_deletePage`, samostatnou politiku mazání (přesná ID nebo výslovný režim celé wiki) a rozsah `wiki:delete`. Audit zápisů bez obsahu a tajných údajů.
-- Průvodce umožňuje výměnu tajného klíče, odvolání současných tokenů a lokální diagnostiku.
+## Ověření a aktualizace
 
-## Ověření a podmínky nasazení
+Vydaná baseline **v0.8.2**: [publikační CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494) PASS; základní nedestruktivní akceptace na Synology doložena 3. 12. 2026. Main může obsahovat nevydané změny. [PR #51](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/51) a [main E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47195765568) ověřily PHP 8.4.28/8.5.13 v izolovaném CLI prostředí, ne ve všech PHP-FPM hostinzích. Nezávislý audit, skutečná produkční zátěž a klientské přenosy zůstávají otevřené. Viz [kompatibilita](docs/COMPATIBILITY.cs.md) a [brány 1.0.0](docs/RELEASE_READINESS.cs.md).
 
-Základ vydání v0.2.8 prošel [CI č. 274](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/46684316294) včetně 160 hlášení PASS, skutečného Chromium, migrace úložiště, obnovy tokenů a rollbacku. Dne 1. 12. 2026 bylo na Synology s DokuWiki Mort a PHP 8.4 prakticky ověřeno připojení ChatGPT, vytvoření, čtení, doplnění a úprava testovací stránky, historie tří revizí a odmítnutí nesprávného hashe, zastaralé revize i prázdného zápisu. Tento historický test neprokazuje funkčnost každé novější verze. Aktuální výsledky viz GitHub Actions a changelog.
+Při přechodu z v0.8.0 na v0.8.2 použijte povinný mezikrok v0.8.1. Ověřte ZIP a SHA-256, zálohujte, odstavte provoz, restartujte všechny PHP workery a proveďte vlastní akceptaci. [Postup aktualizace](docs/AKTUALIZACE.cs.md).
 
-Každé nové nasazení vyžaduje vlastní kontrolu ACL, HTTPS, ochrany úložiště a kapacity PHP-FPM. Nezávislý bezpečnostní audit zatím neproběhl a obnova tokenů, zakázané ACL a migrace byly samostatně ověřeny v CI, nikoli na produkčním hostingu. Doporučujeme nejprve izolovanou kopii wiki.
+## Vývoj a historie
 
-## Reference
+[Pravidla repozitáře](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md) · [Testování](docs/TESTING.cs.md) · [Vydávání](docs/RELEASING.cs.md) · [Roadmapa](docs/ROADMAP.cs.md) · [Changelog](docs/CHANGELOG.md). Podrobnosti starších iterací jsou v changelogu, návodech a [historické revizi README](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/b77bee1c0a425bd22c7c7aa8c7adf9734a52fc76/README.md).
 
-- [Původní MCP plugin](https://github.com/cosmocode/dokuwiki-plugin-mcp)
-- [OAuth knihovna](https://oauth2.thephpleague.com/)
-- [Autentizace ChatGPT](https://developers.openai.com/plugins/build/auth)
-- [Specifikace MCP autorizace](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
-- [Referenční fork (není bezpečný pro nasazení bez úprav)](https://github.com/NFAcz/dokuwiki-plugin-mcp)
-
-Režim zápisu do celé wiki: povolte omezený zápis a zadejte samotnou `*` do seznamu stránek. Nadále platí ACL účtu MCP. Samotné `*` v seznamu zápisu mazání nepovoluje; správce musí zvlášť povolit přesná ID nebo samotnou `*` také v seznamu mazání. Vyžaduje nový OAuth souhlas a explicitní potvrzení každé stránky. Historie zůstává. Změna odvolá současné OAuth tokeny.
-
-### Režim příloh bez seznamu ID (od v0.5.2)
-
-Správce může výslovně povolit zápis všech podporovaných příloh podle nativní ACL DokuWiki. Po uložení a potvrzení odvolání tokenů znovu autorizujte ChatGPT. Výchozí režim zůstává vypnutý a přesná ID nadále fungují. Režim neobchází ACL, guard, povolené formáty ani ochrany revizí, integrity a referencí. Před rollbackem do 0.5.1 režim vypněte a nastavte přesná ID nebo vypněte import.
-
-### Technické přílohy (od v0.5.3)
-
-Rozšířený katalog a MIME diagnostika: viz [technické přílohy](docs/MEDIA.cs.md) a [příklad místního MIME](docs/mime.technical.conf). Správce vybírá potřebné formáty v DokuWiki, nové formáty pouze ke stažení. Ukládat citlivé zálohy a konfigurace jen do chráněných namespace. Katalog není antivirová kontrola.
-
-### Administrace a Synology DSM (v0.5.6)
-
-Přehledové karty, navigace sekcí, skupiny formátů a filtr. V sekci MIME lze vybrat nepřipravené formáty, zobrazit náhled a potvrdit bezpečný zápis s privátní zálohou (od v0.5.4). Pokud soubor nevyhovuje bezpečnostním kontrolám, v0.5.6 zobrazí konkrétní důvod, režim a UID/GID a nabídne ruční náhled. Na DSM s dědičnými ACL nemění vlastníka ani oprávnění a neobchází automatickou kontrolu. Ruční postup viz [správa příloh](docs/MEDIA.cs.md). Automatická výměna souborů s rozšířenými DSM ACL dosud není ověřena. V této revizi administrace zůstala OAuth oprávnění nezměněna.
-
-Od v0.5.6 ruční náhled funguje i při 0777 hlášeném PHP na DSM; před ruční úpravou ověřte oba SHA-256. Automatická mutace nadále odmítá skupinový i world-write režim. Kategorie jsou sbalené a výchozí filtr zobrazuje chybějící typy.
-
-### Diskový přenos od v0.6.0 (opt-in)
-
-Po aktualizaci je vypnutý. V administraci Nastavení → Import souborů z ChatGPT lze povolit 32/64/128/256/512 MiB pro binární STL, PDF, ZIP, archivy, databázové soubory, PCAP a RouterOS backup. Čas každé fáze 25–180 s. Staging je privátní, s kontrolou SHA-256, diskové rezervy a souběhu; bez Base64 celého velkého souboru mezi PHP procesy. Od v0.6.1 je při aktivovaném diskovém režimu podporován i 3MF s omezenou validací ZIP/XML bez rozbalování na disk. Ostatní formáty, velké ASCII STL, inline a picker export zůstávají na dosavadních limitech. Nejde o garantovaný limit klienta nebo DSM. Před nasazením a zvýšením limitu otestujte hostitele; [podrobnosti a rollback](docs/MEDIA.cs.md).
-
-### Mediální zámek od v0.6.3
-
-Náročná validace streamovaného uploadu/náhrady 3MF probíhá mimo výhradní zámek; nativní zápis zachovává ACL, revizi, MIME a SHA-256. Sdílený zámek čeká přibližně 750 ms, výhradní konverze 1500 ms. Delší souběh může stále vrátit HTTP 503; po nejednoznačném zápisu ověřte stav, neopakujte slepě. Viz [diagnostika](docs/DIAGNOSTIKA.cs.md).
-
-[Monitoring a diagnostika](docs/MONITORING.cs.md)
+Původní [MCP plugin](https://github.com/cosmocode/dokuwiki-plugin-mcp), [OAuth knihovna](https://oauth2.thephpleague.com/), [specifikace MCP autorizace](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization). Licence projektu čeká na rozhodnutí vlastníka; katalog zatím nezaregistrován.

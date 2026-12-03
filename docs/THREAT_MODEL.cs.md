@@ -15,4 +15,4 @@ Interní model pro revizi, nikoli nezávislý audit. Chráněná aktiva: obsah w
 | Vyčerpání zdrojů a neúplný audit | limity, časové rozpočty a best-effort metriky; ověřit kapacitu FPM, disk, zátěž, retenci |
 | Obnova starého stavu tokenů | odstavení zdroje, izolovaná obnova, posouzení revokace/rotace; neprovozovat dva klony téže identity |
 
-Zbytková rizika a konkrétní důkazy viz [připravenost](RELEASE_READINESS.cs.md). Před 1.0.0 vyžadován nezávislý audit přesného kandidáta a vyřešení vysokých/kritických nálezů. Citlivé nálezy předávat pouze soukromě podle [SECURITY.md](../SECURITY.md).
+Zbytková rizika a konkrétní důkazy viz [připravenost](RELEASE_READINESS.cs.md). Před 1.0.0 vyžadován nezávislý audit přesného kandidáta a vyřešení vysokých/kritických nálezů. Citlivé nálezy předávat pouze soukromě podle [SECURITY.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md).

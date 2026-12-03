@@ -23,6 +23,6 @@ Published baseline: v0.8.2 (3 December 2026); main may contain unreleased change
 | Roadmap | [Plán](ROADMAP.cs.md) | [Roadmap](ROADMAP.en.md) |
 | Changelog | [Změny](CHANGELOG.md) | [Changes](CHANGELOG.en.md) |
 
-Project policies: [Repository instructions](../AGENTS.md) · [Contributing](../CONTRIBUTING.md) · [Support](../SUPPORT.md) · [Security](../SECURITY.md) · [Code of conduct](../CODE_OF_CONDUCT.md).
+Project policies: [Repository instructions](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md) · [Contributing](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CONTRIBUTING.md) · [Support](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SUPPORT.md) · [Security](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Code of conduct](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CODE_OF_CONDUCT.md).
 
 Maintainer checklist: [GitHub repository configuration](GITHUB_CONFIGURATION.md). This records proposed settings, not proof they are enabled.
