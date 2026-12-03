@@ -68,18 +68,32 @@ final class ToolPolicy
         'core_savePage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
         'core_appendPage'=>['page','text','summary','isminor','expected_revision','expected_hash'],
     ];
-    // Deletion has an independent, exact-ID policy; wildcard writes never grant deletion.
+    // Independent deletion policy: empty, exact IDs, or explicit wiki-wide opt-in.
+    // Wildcard writes alone never grant deletion; wildcard is never a call target.
     public static function validDeletePageId(mixed $id): bool {
         return is_string($id)&&strlen($id)<=255&&
             preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*$/D',$id)===1;
     }
     public static function validDeletePages(mixed $ids,bool $writes,array $writePages): bool {
         if(!is_array($ids)||!array_is_list($ids)||count($ids)>100||($ids&&!$writes)) return false;
+        if($ids===['*']) return $writes && $writePages===['*'];
+        if(in_array('*',$ids,true)) return false;
         foreach($ids as $id) {
             if(!self::validDeletePageId($id)||cleanID($id)!==$id||
                 ($writePages!==['*']&&!in_array($id,$writePages,true))) return false;
         }
         return count(array_unique($ids))===count($ids);
+    }
+    // The runtime check independently enforces the write boundary, even if a
+    // malformed configuration is supplied. '*' is a policy, not a page ID.
+    public static function deleteTargetAllowed(mixed $id,array $c): bool {
+        if(!self::validDeletePageId($id)||($c['enable_writes']??false)!==true) return false;
+        $writes=$c['write_pages']??[];
+        $deletes=$c['delete_pages']??[];
+        if(!is_array($writes)||!is_array($deletes)) return false;
+        if($deletes===['*']) return $writes===['*'];
+        if(in_array('*',$deletes,true)) return false;
+        return in_array($id,$deletes,true)&&($writes===['*']||in_array($id,$writes,true));
     }
     private const LIFECYCLE = ['initialize', 'ping', 'notifications/initialized', 'notifications/cancelled', 'tools/list'];
 

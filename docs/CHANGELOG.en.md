@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Optional wiki-wide page deletion: `*` alone in `delete_pages` only with wiki-wide writes (`write_pages=['*']`). Default deny, independent OAuth scope and revocation on policy changes, exact individual target IDs, native ACL, preconditions, visible indexed backlinks and history unchanged. New `page_delete_acl_all` diagnostic flag; no bulk deletion or implicit enablement on upgrade.
+
 ## v0.6.2 – 2026-12-03
 
 - explicit `core_deletePage`, disabled by default, exact administrator-approved IDs, independent `wiki:delete` OAuth scope, native ACL, preconditions, visible indexed backlinks and historical revision verification; ordinary blank writes remain denied. Not secure erasure.

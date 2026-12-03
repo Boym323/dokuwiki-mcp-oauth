@@ -1070,7 +1070,7 @@ $conf['mediarevisions']=1;
                        "write_pages":"playground:mcpoauth_fixture\nnodered\n"+target+"\n"+refpage+"\nsecret:private",
                        "delete_pages":target+"\nsecret:private","media_write_ids":"","media_file_hosts":"",
                        "media_file_mode":"exact","media_stream_mib":"0","change_confirm":"yes","sectok":dcsrf}
-                status(req(du,{**dsave,"delete_pages":"*"}),200,"wildcard deletion rejected")
+                status(req(du,{**dsave,"delete_pages":"*"}),200,"wildcard deletion without wildcard write rejected")
                 cfg_before=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
                 assert not cfg_before.get("delete_pages",[])
                 status(req(du,{**dsave,"delete_pages":"start"}),200,"deletion outside write allowlist rejected")
@@ -1098,7 +1098,7 @@ $conf['mediarevisions']=1;
                         "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))["access_token"]
                 wt=page_delete_token("wiki:read wiki:write")
                 ds=result(tool("core_getAccessStatus",token=wt))
-                assert ds["page_delete_configured"] and not ds["page_delete_authorized"]
+                assert ds["page_delete_configured"] and not ds["page_delete_authorized"] and not ds["page_delete_acl_all"]
                 result(tool("core_savePage",{"page":target,"text":"====== Deletion fixture ======\nOriginal content","expected_revision":0,"expected_hash":""},wt))
                 di=result(tool("core_getPageInfo",{"page":target},wt))
                 pre={"page":target,"expected_revision":di["revision"],"expected_hash":di["hash"],"confirm":True}
@@ -1142,11 +1142,65 @@ $conf['mediarevisions']=1;
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                dp=status(req(du),200,"page deletion wildcard form")
+                dcsrf=re.search(rb'name="sectok" value="([^"]+)"',dp[2]).group(1).decode()
+                wildsave={**dsave,"write_pages":"*","delete_pages":"*","sectok":dcsrf}
+                for invalid in [{"delete_pages":"*\n"+target},{"delete_pages":target+"\n*"},{"delete_pages":"playground:*"},{"enable_writes":""}]:
+                    status(req(du,{**wildsave,**invalid}),200,"invalid wildcard deletion policy rejected")
+                    unchanged=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                    assert unchanged["delete_pages"]==cfg_after["delete_pages"]
+                    assert unchanged["page_delete_epoch"]==cfg_after["page_delete_epoch"]
+                status(req(du,wildsave),200,"administrator enables wiki-wide deletion")
+                cfg_wild=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
+                assert cfg_wild["delete_pages"]==["*"] and cfg_wild["write_pages"]==["*"]
+                assert cfg_wild["page_delete_epoch"]!=cfg_after["page_delete_epoch"]
+                status(rpc(MCP,"tools/list",token=dt),401,"wildcard opt-in revokes old deletion token")
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                wwt=page_delete_token("wiki:read wiki:write")
+                wstatus=result(tool("core_getAccessStatus",token=wwt))
+                assert wstatus["page_delete_acl_all"] and wstatus["page_delete_configured"] and not wstatus["page_delete_authorized"]
+                wi=result(tool("core_getPageInfo",{"page":refpage},wwt))
+                wp={"page":refpage,"expected_revision":wi["revision"],"expected_hash":wi["hash"],"confirm":True}
+                denied=tool("core_deletePage",wp,wwt)
+                assert denied["result"]["isError"] and "wiki:delete" in denied["result"]["_meta"]["mcp/www_authenticate"][0]
+                wdt=page_delete_token("wiki:read wiki:write wiki:delete")
+                wstatus=result(tool("core_getAccessStatus",token=wdt))
+                assert wstatus["page_delete_acl_all"] and wstatus["page_delete_authorized"]
+                rejected(tool("core_deletePage",{**wp,"page":"*"},wdt),"wildcard policy does not allow wildcard call target")
+                rejected(tool("core_deletePage",{**wp,"confirm":False},wdt),"wiki-wide delete requires confirmation")
+                rejected(tool("core_deletePage",{**wp,"expected_hash":"0"*32},wdt),"wiki-wide delete requires current MD5")
+                rejected(tool("core_deletePage",{**wp,"expected_revision":wi["revision"]-1},wdt),"wiki-wide delete requires current revision")
+                denied=tool("core_deletePage",{**wp,"page":"secret:private"},wdt)
+                assert denied["result"]["isError"] and "write_acl_denied" in denied["result"]["content"][0]["text"]
+                assert (wiki/"data/pages/secret/private.txt").exists()
+                rejected(tool("core_savePage",{k:v for k,v in wp.items() if k!="confirm"}|{"text":""},wdt),"wiki-wide blank save remains denied")
+                wref="playground:wikiwide_reference"
+                result(tool("core_savePage",{"page":wref,"text":"[["+":"+refpage+"]]","expected_revision":0,"expected_hash":""},wdt))
+                time.sleep(1.1)
+                command("php",str(wiki/"bin/indexer.php"),"-c")
+                assert wref in result(tool("core_getPageBackLinks",{"page":refpage},native,url=UPSTREAM))
+                denied=tool("core_deletePage",wp,wdt)
+                assert denied["result"]["isError"] and "delete_page_referenced" in denied["result"]["content"][0]["text"]
+                wr=result(tool("core_getPageInfo",{"page":wref},wdt))
+                result(tool("core_savePage",{"page":wref,"text":"Reference removed","expected_revision":wr["revision"],"expected_hash":wr["hash"]},wdt))
+                command("php",str(wiki/"bin/indexer.php"),"-c")
+                result(tool("core_deletePage",wp,wdt))
+                rejected(tool("core_getPageInfo",{"page":refpage},wdt),"wiki-wide target absent")
+                assert not (wiki/"data/pages/playground/delete_reference.txt").exists()
+                old=result(tool("core_getPageInfo",{"page":refpage,"rev":wi["revision"]},wdt))
+                assert old["hash"]==wi["hash"]
+                print("PASS wiki-wide deletion, independent OAuth, native ACL, backlink, history and exact call target",flush=True)
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
                 dp=status(req(du),200,"page deletion disable form")
                 dcsrf=re.search(rb'name="sectok" value="([^"]+)"',dp[2]).group(1).decode()
                 status(req(du,{**dsave,"delete_pages":"","sectok":dcsrf}),200,"disable page deletion")
+                status(rpc(MCP,"tools/list",token=wdt),401,"wiki-wide deletion opt-out revokes token")
                 cfg_disabled=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
-                assert cfg_disabled["delete_pages"]==[] and cfg_disabled["page_delete_epoch"]!=cfg_after["page_delete_epoch"]
+                assert cfg_disabled["delete_pages"]==[] and cfg_disabled["page_delete_epoch"]!=cfg_wild["page_delete_epoch"]
                 status(rpc(MCP,"tools/list",token=dt),401,"deletion policy change revokes old token")
                 assert "wiki:delete" not in js(status(req(ISSUER+"/oauth.php?action=metadata"),200,"deletion scope removed"))["scopes_supported"]
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),

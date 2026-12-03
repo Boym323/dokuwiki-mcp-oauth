@@ -43,7 +43,7 @@ If setup fails, see [troubleshooting](TROUBLESHOOTING.md). Manual key generation
 
 Subsequent versions can be installed from administration: [updates and recovery](UPDATES.md).
 
-Since v0.2.5, enter `*` alone in the writable page list for all pages permitted by the MCP account ACL. Editing requires Edit, creation requires Create. Deletion is disabled by default. From v0.6.2, enter exact page IDs in the independent deletion list. Review references and history, save configuration and grant `wiki:delete` alongside `wiki:read` and `wiki:write`. Revision history is not deleted. The change revokes existing OAuth tokens.
+Since v0.2.5, enter `*` alone in the writable page list for all pages permitted by the MCP account ACL. Editing requires Edit, creation requires Create. Deletion is disabled by default. Enter exact page IDs in the independent deletion list or `*` alone if writes are also set to `*`. An empty deletion list disables deletion. Every call requires a concrete page and confirmation. Review references and history, save configuration and grant `wiki:delete` alongside `wiki:read` and `wiki:write`. Revision history is not deleted. The change revokes existing OAuth tokens.
 
 ## Administration overview from v0.5.4
 

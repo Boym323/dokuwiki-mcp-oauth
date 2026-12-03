@@ -43,7 +43,7 @@ Pokud průvodce selže, přejděte na [diagnostiku](DIAGNOSTIKA.cs.md). Ruční 
 
 Další verze lze instalovat z administrace: [aktualizace a obnova](AKTUALIZACE.cs.md).
 
-Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny stránky, ke kterým má účet MCP odpovídající ACL. Pro úpravu je nutné ACL Edit, pro vytvoření Create. Mazání je standardně zakázáno. Od v0.6.2 lze povolit pouze konkrétní přesná ID stránek ve zvláštním seznamu pro mazání. Zkontrolujte odkazy a historii, uložte konfiguraci a udělte nový souhlas `wiki:delete` spolu s `wiki:read` a `wiki:write`. Historie revizí se nemaže. Změna odvolá současné OAuth tokeny.
+Od v0.2.5 lze v poli povolených stránek zadat samotnou `*` pro všechny stránky, ke kterým má účet MCP odpovídající ACL. Pro úpravu je nutné ACL Edit, pro vytvoření Create. Mazání je standardně zakázáno. Ve zvláštním seznamu pro mazání lze povolit konkrétní přesná ID stránek nebo samotnou `*`, pokud je také zápis nastaven na `*`. Prázdný seznam mazání zakazuje. Každé volání vyžaduje konkrétní stránku a potvrzení. Zkontrolujte odkazy a historii, uložte konfiguraci a udělte nový souhlas `wiki:delete` spolu s `wiki:read` a `wiki:write`. Historie revizí se nemaže. Změna odvolá současné OAuth tokeny.
 
 ## Přehled administrace od v0.5.4
 

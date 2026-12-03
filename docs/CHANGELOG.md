@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Volitelný režim mazání celé wiki: samotná `*` v seznamu `delete_pages` pouze se zápisem celé wiki (`write_pages=['*']`). Výchozí zákaz, samostatný OAuth scope a revokace při změně, přesné ID jednotlivého cíle, nativní ACL, preconditions, viditelné indexované zpětné odkazy a historie beze změny. Nový diagnostický příznak `page_delete_acl_all`; žádné hromadné mazání ani automatické povolení při aktualizaci.
+
 ## v0.6.2 – 2026-12-03
 
 - samostatné výslovné mazání stránek přes `core_deletePage`, výchozí zákaz, přesná ID povolená správcem, samostatný OAuth scope `wiki:delete`, nativní ACL, preconditions, viditelné indexované zpětné odkazy a ověření historické revize; běžný prázdný zápis zůstává zakázán. Nejde o bezpečné vymazání tajemství.
