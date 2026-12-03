@@ -178,7 +178,7 @@ final class ToolPolicy
         foreach(get_object_vars($arguments) as $key=>$value) {
             $ok=match($key) {
                 'rev','first','depth','timestamp','expected_revision','source_revision','limit','offset'=>is_int($value)&&$value>=0,
-                'hash','author','isminor'=>is_bool($value),
+                'hash','author','isminor','confirm'=>is_bool($value),
                 'file'=>$value instanceof stdClass || ($name==='core_probeMediaFile' && is_string($value) && preg_match('/^file_[a-zA-Z0-9_-]{1,250}$/D',$value)===1),
                 default=>is_string($value),
             };
