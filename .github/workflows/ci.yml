@@ -284,7 +284,7 @@ jobs:
       group: mcpoauth-v0.8.0
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: mcpoauth-candidate
           path: release
