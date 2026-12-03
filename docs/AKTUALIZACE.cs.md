@@ -84,3 +84,8 @@ Zálohujte kód, data a OAuth stav, zachovejte guard a jeho ACL. Po instalaci od
 ## Přechod v0.7.1 → v0.7.2
 
 Ověřená výjimka pro WRAP 2026-06-02 nemění ACL ani nastavení OAuth. Instalujte pouze ověřený ZIP a restartujte PHP workery. Ověřte `core_preflightMediaMove` na čerstvé testovací kopii; případný jiný důvod blokace hledejte v PHP logu. Nesnižujte ochranu a nepoužívejte již dokumentovaný název testovací přílohy. Změněné verze WRAP vyžadují novou revizi.
+
+
+## Přechod v0.7.2 → v0.7.3
+
+Oprava seznamu historie odstraněného média nemění OAuth ani ACL. Po instalaci ověřte `core_getAccessStatus` (native_deleted_media_history_available) a výpis dříve odstraněného testovacího zdroje, jeho historickou revizi a digest. Není nutná další autorizace.

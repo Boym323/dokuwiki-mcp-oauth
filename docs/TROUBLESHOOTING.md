@@ -91,3 +91,6 @@ For `media_reference_check_incomplete`, use `core_preflightMediaMove` (since v0.
 
 
 On the tested DSM host, PHP `mcpoauth:` messages were recorded in `/volume1/@appdata/WebStation/log/apache24_error_log` (2026-12-03). For `reason=unreviewed_plugin plugin=wrap_divwrap`, v0.7.2 permits only reviewed source files of WRAP 2026-06-02. If denial persists, verify source SHA-256 and actual worker restart; do not automatically exempt other unknown syntax.
+
+
+In v0.7.3, `native_deleted_media_history_available` indicates the guarded native fallback. `Media history unavailable.` can indicate inaccessible IDs, absent/oversized changelog, guard, mediarevisions settings or invalid paths. Do not bypass ACL; retained revision history is not a backup or inventory of deleted files.

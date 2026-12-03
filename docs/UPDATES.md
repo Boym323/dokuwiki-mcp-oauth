@@ -84,3 +84,8 @@ Back up code, data and OAuth state; preserve guard and ACL. Drain/restart PHP wo
 ## Upgrade v0.7.1 → v0.7.2
 
 The reviewed WRAP 2026-06-02 exception changes neither ACL nor OAuth settings. Install only the verified ZIP and restart PHP workers. Run `core_preflightMediaMove` on a fresh disposable copy; inspect PHP logs if another blocker appears. Do not weaken protections or reuse a test filename already recorded on wiki pages. Modified WRAP versions require renewed review.
+
+
+## Upgrade v0.7.2 → v0.7.3
+
+The deleted media history fix changes neither OAuth nor ACL. After installation, check `core_getAccessStatus` (native_deleted_media_history_available), history of the previously deleted test source, and its archived revision/digest. No new authorization is needed.

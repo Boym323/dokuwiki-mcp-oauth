@@ -91,3 +91,6 @@ Při `media_reference_check_incomplete` použijte `core_preflightMediaMove` (od 
 
 
 Na DSM se při produkční diagnostice 3. 12. 2026 zprávy PHP `mcpoauth:` objevily v `/volume1/@appdata/WebStation/log/apache24_error_log`. Pro `reason=unreviewed_plugin plugin=wrap_divwrap` obsahuje v0.7.2 výjimku pouze pro skutečné ověřené zdrojové soubory WRAP 2026-06-02. Pokud blokace přetrvá, ověřte SHA-256 zdrojů a skutečný restart PHP workerů; další neznámou syntaxi nepovolujte automaticky.
+
+
+Ve v0.7.3 `native_deleted_media_history_available` hlásí dostupnost nativní chráněné alternativy. `Media history unavailable.` může znamenat nepřístupné ID, chybějící/velký changelog, guard, omezení mediarevisions nebo neplatnou cestu. Nepoužívejte změnu ACL jako obcházení; historie dostupných revizí není zálohou ani seznamem všech smazaných souborů.
