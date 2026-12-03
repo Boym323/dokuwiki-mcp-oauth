@@ -165,6 +165,7 @@ jobs:
         run: |
           php tests/tool_policy.php
           php tests/file_import.php
+          php -d memory_limit=32M tests/stream_media.php
           php tests/media_formats.php
           command -v setfacl || (sudo apt-get update && sudo apt-get install -y acl)
           MCP_GUARD_ACL_TEST=1 php tests/media_guard.php
