@@ -1,4 +1,4 @@
-# Attachment management – v0.5.5
+# Attachment management – v0.5.6
 
 [Čeština](MEDIA.cs.md) | **English**
 
@@ -18,9 +18,11 @@ Open Attachment formats and MIME configuration in administration. Search/filter,
 
 Group-writable files (e.g. 0770) or unusual ownership can block automatic writes. Diagnostics report mode, UID/GID and the specific reason; mode bits are not a full DSM ACL analysis. Automatic replacement preserving extended DSM ACLs has not been verified. Do not bypass checks, blindly chmod/chown or recursively change permissions.
 
+On DSM, root reported 0770 and http reported 0777 for the same files. PHP mode alone does not establish write access for all accounts. From v0.5.6 strictly read-only manual preview accepts both modes but still refuses symlinks, hardlinks, special bits, oversized or inconsistent files. It grants no write authorization. Automatic write protection is unchanged.
+
 1. Choose manual preview selected/all missing formats. It emits only necessary catalog mappings and makes no changes.
 2. Server administrator drains PHP requests and concurrent edits. Verify actual path, regular single-link file; record stat and synoacltool -get on DSM. Manage custom/protected cascades and nonregular files individually.
-3. Back up original bytes outside the web root and verify equality and SHA-256. Append approved lines after a newline to the existing mime.local.conf without replacing the inode or changing ownership/ACLs. Restore original bytes in the same inode on failure before restarting. No concurrent editing.
+3. Compare `sha256sum conf/mime.conf conf/mime.local.conf` with both preview hashes; regenerate on mismatch. Back up original bytes outside the web root and verify equality and SHA-256. Append approved lines after a newline to the existing mime.local.conf without replacing the inode or changing ownership/ACLs. Restore original bytes in the same inode on failure before restarting. No concurrent editing.
 4. Compare stat/ACL, restart PHP and inspect core_getAccessStatus media_format_catalog and media_formats_native_ready. Repeat a small real upload and digest. MIME readiness is not a guarantee of successful content validation or ACL.
 
 Automatic mime-backup-*.json contains exists, mode, uid, gid, base64, sha256, replacement_sha256 and extensions. For offline restoration verify current replacement hash and decoded original bytes/hash. Do not overwrite later independent changes; with exists=false remove only the newly created file. Custom ACLs require administrator-managed recovery.

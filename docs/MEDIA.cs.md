@@ -1,4 +1,4 @@
-# Správa příloh – v0.5.5
+# Správa příloh – v0.5.6
 
 **Čeština** | [English](MEDIA.md)
 
@@ -18,9 +18,11 @@ V administraci otevřete Formáty příloh a MIME konfigurace. Vyhledejte typ, v
 
 Pokud jsou MIME soubory skupinově zapisovatelné (např. 0770) nebo mají nestandardní vlastnictví, automatický zápis může být zablokován. Diagnostika uvádí režim, UID/GID a konkrétní důvod; režim souboru není úplnou analýzou DSM ACL. Automatická výměna zachovávající rozšířené DSM ACL nebyla ověřena. Nevypínejte ochranu, neměňte chmod/chown naslepo a nepoužívejte rekurzivní změny oprávnění.
 
+Na DSM byl reprodukován režim 0770 pod root a 0777 pod http pro stejné soubory. Hodnota z PHP sama o sobě neprokazuje zápis pro všechny účty. Od v0.5.6 čistě čtecí ruční náhled připouští obě hodnoty, nikoli však symlink, hardlink, speciální bity, nadlimitní nebo měnící se soubor. Nemá žádnou zápisovou autorizaci. Automatická ochrana zůstává stejná.
+
 1. Zvolte ruční náhled vybraných nebo všech chybějících. Obsahuje pouze potřebná katalogová mapování; nic nezapisuje.
 2. Správce serveru zastaví PHP požadavky a další editace. Zkontroluje skutečnou cestu a že cílový soubor je běžný s jedním odkazem; zaznamená stat a na DSM synoacltool -get. Pokud je konfigurace nestandardní, chráněná nebo soubor není běžný, spravuje ji ručně individuálně.
-3. Zálohujte původní bytes mimo webroot, ověřte shodu a SHA-256. Připojte schválené řádky na konec stávajícího mime.local.conf po novém řádku, bez výměny inode a změn vlastníka/ACL. Při chybě obnovte původní bytes ve stejném inode před znovuspuštěním. Neprovádějte současně jiné editace.
+3. Zkontrolujte `sha256sum conf/mime.conf conf/mime.local.conf` proti oběma hashům v náhledu; při nesouladu náhled obnovte. Zálohujte původní bytes mimo webroot, ověřte shodu a SHA-256. Připojte schválené řádky na konec stávajícího mime.local.conf po novém řádku, bez výměny inode a změn vlastníka/ACL. Při chybě obnovte původní bytes ve stejném inode před znovuspuštěním. Neprovádějte současně jiné editace.
 4. Porovnejte stat/ACL, restartujte PHP a ověřte core_getAccessStatus: media_format_catalog a media_formats_native_ready. Zopakujte malý skutečný upload a digest. Stav připraveno není zárukou úspěchu každého souboru.
 
 Automatická záloha mime-backup-*.json obsahuje exists, mode, uid, gid, base64, sha256, replacement_sha256 a extensions. Při offline obnově ověřte nový hash, dekódované původní bytes a původní hash. Neobnovujte přes pozdější nezávislé změny; u exists=false odstraňte pouze nově vytvořený soubor. Při nestandardních ACL je nutné individuální obnovení správcem.
