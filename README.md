@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.8.0. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.8.1. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 

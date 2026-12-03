@@ -8,6 +8,11 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.8.1 – 2026-12-03
+
+- Aktualizace CI nástrojů checkout v7, upload-artifact v7 a download-artifact v8; ověření přenosu instalačního ZIP a SHA-256 bez publikace v PR.
+- Migrační regresní test ze skutečného vydání v0.8.0 na kandidáta v0.8.1, rollback a opakovaný upgrade. PSR-7 3.x není součástí tohoto vydání.
+
 - Verzování ověřeného Composer lockfile se zachováním kompatibilní sady PSR-7 2.13.6 a kontrolou neměnnosti při CI instalaci.
 
 - Příprava bezpečného přechodu závislostí: aktualizátor po nativní instalaci odstraní pouze nadbytečné soubory vendor s přesným hashem v ověřené záloze; striktní kontrola celého balíčku a rollback zachovány. PSR-7 2.x zůstává pro kompatibilní mezikrok.

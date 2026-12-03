@@ -5,6 +5,9 @@ if(PHP_SAPI!=='cli'||$argc!==4) exit(2);
 $wiki=realpath($argv[1]);
 if(!$wiki||!str_contains($wiki,'mcpoauth-integration-')) exit(2);
 $action=$argv[2];$archive=$argv[3];
+$current=trim(file_get_contents(__DIR__.'/../VERSION'));
+if(!preg_match('/^([0-9]+)\.([0-9]+)\.([0-9]+)$/D',$current,$parts)) exit(2);
+$next=$parts[1].'.'.$parts[2].'.'.((int)$parts[3]+1);
 define('DOKU_INC',$wiki.'/');
 define('NOSESSION',true);
 $_SERVER['HTTP_HOST']='localhost:18443';
@@ -28,7 +31,7 @@ foreach(['local.php','private.pem','public.pem','oauth.sqlite'] as $name) {
 }
 $pointer=hash_file('sha256',DOKU_CONF.'mcpoauth.path');
 if($action==='install') {
-    fixtureCheck(Updater::version()==='0.8.0','installed version before update');
+    fixtureCheck(Updater::version()===$current,'installed version before update');
     $zip=new ZipArchive();
     if($zip->open($archive,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('Fixture ZIP');
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS));
@@ -37,8 +40,8 @@ if($action==='install') {
         $rel=substr($file->getPathname(),strlen($root)+1);
         if($rel==='manager.dat') continue;
         $body=file_get_contents($file->getPathname());
-        if($rel==='VERSION') $body="0.8.1\n";
-        if($rel==='plugin.info.txt') $body=str_replace('v0.8.0','v0.8.1',$body);
+        if($rel==='VERSION') $body=$next."\n";
+        if($rel==='plugin.info.txt') $body=str_replace('v'.$current,'v'.$next,$body);
         $zip->addFromString('mcpoauth/'.$rel,$body);
     }
     $zip->close();
@@ -48,8 +51,8 @@ if($action==='install') {
     fixtureCheck(!file_exists($obsolete)&&file_put_contents($obsolete,'<?php /* obsolete dependency */')!==false,'create obsolete vendor fixture');
     // Simulate an interrupted native copy with a new file and a modified old one.
     try {
-        Updater::applyPackage($cfg,$archive,'0.8.1',$sha,static function()use($root):void {
-            file_put_contents($root.'/VERSION',"0.8.1\n");
+        Updater::applyPackage($cfg,$archive,$next,$sha,static function()use($root,$next):void {
+            file_put_contents($root.'/VERSION',$next."\n");
             file_put_contents($root.'/src/fault-injection.php','fixture');
             throw new RuntimeException('synthetic installation failure');
         });
@@ -57,14 +60,14 @@ if($action==='install') {
     } catch(UpdateException $e) {
         fixtureCheck($e->getMessage()==='update_restored','failed install automatically restores old code');
     }
-    fixtureCheck(Updater::version()==='0.8.0'&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
+    fixtureCheck(Updater::version()===$current&&!file_exists($root.'/src/fault-injection.php')&&!UpdateLock::pending(),'restore removes partial changes');
     fixtureCheck(is_file($obsolete),'rollback preserves old vendor fixture');
     // A native installer may report success even with a stray executable.
     // Install the valid package, then inject an unexpected file without
     // throwing; post-install verification itself must detect and roll back.
     $injected=false;
     try {
-        Updater::applyPackage($cfg,$archive,'0.8.1',$sha,static function($package)use($root,&$injected):void {
+        Updater::applyPackage($cfg,$archive,$next,$sha,static function($package)use($root,&$injected):void {
             $native=new \dokuwiki\plugin\extension\Installer(true);
             $native->installFromArchive($package,'mcpoauth');
             if(($native->getProcessed()['mcpoauth']??null)!==\dokuwiki\plugin\extension\Installer::STATUS_UPDATED)
@@ -76,18 +79,18 @@ if($action==='install') {
     } catch(UpdateException $e) {
         fixtureCheck($e->getMessage()==='update_restored','unexpected installed file triggers rollback');
     }
-    fixtureCheck($injected&&Updater::version()==='0.8.0'&&!file_exists($root.'/vendor/unexpected-fixture.php')&&!UpdateLock::pending(),'unexpected file removed by verified rollback');
-    Updater::applyPackage($cfg,$archive,'0.8.1',$sha);
+    fixtureCheck($injected&&Updater::version()===$current&&!file_exists($root.'/vendor/unexpected-fixture.php')&&!UpdateLock::pending(),'unexpected file removed by verified rollback');
+    Updater::applyPackage($cfg,$archive,$next,$sha);
     fixtureCheck(!file_exists($obsolete),'obsolete backed-up vendor file pruned after native install');
-    fixtureCheck(Updater::version()==='0.8.1'&&Updater::previous($cfg)==='0.8.0'&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
+    fixtureCheck(Updater::version()===$next&&Updater::previous($cfg)===$current&&!UpdateLock::pending(),'native DokuWiki installer updated same-day version');
     try {
-        Updater::applyPackage($cfg,$archive,'0.8.1',$sha);
+        Updater::applyPackage($cfg,$archive,$next,$sha);
         throw new RuntimeException('Same version reinstall accepted');
     } catch(UpdateException $e) {fixtureCheck($e->getMessage()==='update_changed','same version update rejected');}
 } elseif($action==='rollback') {
-    fixtureCheck(Updater::version()==='0.8.1','updated version before rollback');
+    fixtureCheck(Updater::version()===$next,'updated version before rollback');
     Updater::rollback($cfg);
-    fixtureCheck(Updater::version()==='0.8.0'&&!UpdateLock::pending(),'manual rollback restores previous version');
+    fixtureCheck(Updater::version()===$current&&!UpdateLock::pending(),'manual rollback restores previous version');
     $obsolete=$root.'/vendor/obsolete-fixture.php';
     fixtureCheck(is_file($obsolete)&&file_get_contents($obsolete)==='<?php /* obsolete dependency */','rollback restores exact obsolete vendor bytes');
     fixtureCheck(unlink($obsolete),'remove disposable obsolete fixture after rollback');
