@@ -913,6 +913,16 @@ if($verified!==true) {
     }
     throw new RuntimeException('pinned source verification failed '.json_encode($details));
 }
+// Regression: a double-escaped trim mask stripped trailing n/t from
+// real attributes (e.g. "half column" became "half colum").
+foreach(['half column','right','left','important','hi'] as $attr) {
+    $call=['wrap_divwrap',[DOKU_LEXER_ENTER,$attr],DOKU_LEXER_ENTER,'<WRAP '.$attr.'>'];
+    if(!\\DokuWikiMcpOAuth\\ReferenceSyntax::isReviewedWrapCall($call,$verified))
+        throw new RuntimeException('valid attribute rejected: '.$attr);
+    $call[1][1]=substr($attr,0,-1);
+    if(\\DokuWikiMcpOAuth\\ReferenceSyntax::isReviewedWrapCall($call,$verified))
+        throw new RuntimeException('altered attribute accepted: '.$attr);
+}
 $seen=[]; $walk=function($nodes) use (&$walk,&$seen,&$verified) {
     foreach($nodes as $node) {
         if(!is_array($node)) continue;

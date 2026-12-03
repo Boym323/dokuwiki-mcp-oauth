@@ -70,7 +70,7 @@ final class ReferenceSyntax {
                 if(!preg_match('/^<'.preg_quote($tag,'/').'\\b/sD',$match)||
                     !str_ends_with($match,$state===DOKU_LEXER_SPECIAL?'/>':'>')) return false;
                 // Same scalar attribute extraction as the pinned handler.
-                if($data[1]!==strtolower(trim(substr($match,(int)strpos($match,' '),-1)," \\t\\n/"))) return false;
+                if($data[1]!==strtolower(trim(substr($match,(int)strpos($match,' '),-1)," \t\n/"))) return false;
             } else return false;
         }
         // Never allow unknown/modified plugin code merely because a parser call
