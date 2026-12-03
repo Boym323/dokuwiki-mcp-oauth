@@ -31,7 +31,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_RELEASE_TAG: v0.8.0
+          STABLE_RELEASE_TAG: v0.8.1
         run: |
           set -euo pipefail
           test "v$(tr -d '\r\n' < VERSION)" = "$STABLE_RELEASE_TAG"
@@ -204,6 +204,47 @@ jobs:
             --output "$RUNNER_TEMP/mcpoauth-v0.7.3.zip"
           echo "53c1467fa0bc3dd08d6e5cbf968cce10fb04ee63418a84be92d8e42f787b25c2  $RUNNER_TEMP/mcpoauth-v0.7.3.zip" | sha256sum -c -
           echo "MCP_STABLE_073_ZIP=$RUNNER_TEMP/mcpoauth-v0.7.3.zip" >> "$GITHUB_ENV"
+      - name: Retrieve published v0.8.0 migration baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'v0.8.0^{commit}')" = "9bda5f81f02845e7ff9b8df8dd9e79f078f1da80"
+          gh api repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v0.8.0 > "$RUNNER_TEMP/mcpoauth-v080-release.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          d=json.loads((p/"mcpoauth-v080-release.json").read_text())
+          assert d["tag_name"]=="v0.8.0" and d["draft"] is False and d["prerelease"] is False
+          for name in ("mcpoauth-v0.8.0.zip","mcpoauth-v0.8.0.zip.sha256"):
+              entries=[a for a in d["assets"] if a["name"]==name]
+              assert len(entries)==1
+              a=entries[0]
+              assert a["state"]=="uploaded" and 0<a["size"]<=16777216
+              assert a["browser_download_url"]=="https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.0/"+name
+              assert re.fullmatch(r"sha256:[a-f0-9]{64}",a.get("digest") or "")
+              (p/(name+".api-digest")).write_text(a["digest"][7:]+"  "+name+"\n")
+          PY
+          cd "$RUNNER_TEMP"
+          for name in mcpoauth-v0.8.0.zip mcpoauth-v0.8.0.zip.sha256; do
+            curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+              "https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.0/$name" --output "$name"
+            sha256sum -c "$name.api-digest"
+          done
+          python3 - <<'PY'
+          import hashlib, os, re
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          name="mcpoauth-v0.8.0.zip"
+          digest=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          assert re.fullmatch(r"[a-f0-9]{64}  mcpoauth-v0\.8\.0\.zip\n?",(p/(name+".sha256")).read_text())
+          assert (p/(name+".sha256")).read_text().split()[0]==digest
+          print("PASS published v0.8.0 ZIP SHA-256 "+digest)
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              print("MCP_STABLE_080_ZIP="+str(p/name),file=out)
+              print("MCP_STABLE_080_SHA256="+digest,file=out)
+          PY
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -299,7 +340,7 @@ jobs:
           unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
           echo "PASS candidate upload/download round trip and SHA-256"
 
-  release-v080-stable:
+  release-v081-stable:
     # Publish only from the original repository's main branch after full validation.
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.artifact_roundtrip.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
     needs: [verify, artifact_roundtrip]
@@ -307,7 +348,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.8.0
+      group: mcpoauth-v0.8.1
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v8
@@ -327,12 +368,12 @@ jobs:
             exit 0
           fi
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.8.0"
-          gh release view v0.7.3 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.8.0 >/dev/null 2>&1; then
-            echo "v0.8.0 already exists; refusing to replace published assets."
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.8.1"
+          gh release view v0.8.0 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
+          if gh release view v0.8.1 >/dev/null 2>&1; then
+            echo "v0.8.1 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.8.0.zip
-          sha256sum mcpoauth-v0.8.0.zip > mcpoauth-v0.8.0.zip.sha256
-          gh release create v0.8.0 mcpoauth-v0.8.0.zip mcpoauth-v0.8.0.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.8.0 — Monitoring and diagnostics" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.8.1.zip
+          sha256sum mcpoauth-v0.8.1.zip > mcpoauth-v0.8.1.zip.sha256
+          gh release create v0.8.1 mcpoauth-v0.8.1.zip mcpoauth-v0.8.1.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.8.1 — Verified dependency transition and stabilization" --notes-file release-notes.md
