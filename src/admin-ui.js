@@ -37,10 +37,11 @@
                     if (visible) shown++;
                 }
                 group.hidden = !shown;
-                if (shown && (query || missing.checked)) group.open = true;
+                if (shown && query) group.open = true;
             }
         }
         search.addEventListener('input', update);
         missing.addEventListener('change', update);
+        update();
     }
 })();
