@@ -72,15 +72,32 @@ jobs:
         if: matrix.backend == 'nginx-fpm'
         run: |
           set -euo pipefail
+          # setup-php uses php-builder builds on runners without the PHP PPA.
+          # These already include FPM; do not install a different PHP from apt.
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nginx php8.4-fpm
-          fpm=$(command -v php-fpm8.4 || command -v php-fpm)
-          nginx=$(command -v nginx)
-          test -x "$fpm" && test -x "$nginx"
+          sudo apt-get install -y --no-install-recommends nginx
+          cli_version=$(php -r 'echo PHP_VERSION;')
+          fpm=''
+          for candidate in /usr/sbin/php-fpm8.4 /usr/sbin/php-fpm /usr/local/sbin/php-fpm8.4 /usr/local/sbin/php-fpm "$(command -v php-fpm8.4 || true)" "$(command -v php-fpm || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              version=$("$candidate" -v | sed -n '1s/^PHP \([^ ]*\).*/\1/p')
+              if [ "$version" = "$cli_version" ]; then
+                fpm=$(realpath "$candidate")
+                break
+              fi
+            fi
+          done
+          if [ -z "$fpm" ]; then
+            echo "::error::No PHP-FPM binary matches setup-php CLI $cli_version"
+            exit 1
+          fi
+          nginx=$(command -v nginx || true)
+          if [ -z "$nginx" ] && [ -x /usr/sbin/nginx ]; then nginx=/usr/sbin/nginx; fi
+          test -x "$nginx"
           php -v
           "$fpm" -v
           "$nginx" -v
-          test "$(php -r 'echo PHP_VERSION;')" = "$("$fpm" -v | sed -n '1s/^PHP \([^ ]*\).*/\1/p')"
+          echo "PASS matching PHP-FPM binary $fpm ($cli_version)"
           echo "MCP_FIXTURE_FPM=$fpm" >> "$GITHUB_ENV"
           echo "MCP_FIXTURE_NGINX=$nginx" >> "$GITHUB_ENV"
       - name: Release recovery unit tests
