@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
 require_once __DIR__.'/MediaFormats.php';
+require_once __DIR__.'/StreamMedia.php';
 
 final class MediaMutationException extends \RuntimeException {}
 
@@ -30,6 +31,9 @@ final class MediaMutation {
     public static function transferLimit(string $id): int {
         return self::largeFormat($id)&&self::largeMemoryAvailable()?self::LIMIT:self::LEGACY_LIMIT;
     }
+    public static function snapshotLimit(array $c,string $id): int {
+        return max(self::LIMIT,StreamMedia::limit($c,$id));
+    }
     public static function allowedId(string $id): bool {
         return MediaFormats::validId($id)&&in_array(pathinfo($id,PATHINFO_EXTENSION),MediaFormats::extensions(),true);
     }
@@ -47,7 +51,8 @@ final class MediaMutation {
     private static function denied(string $code): never {throw new MediaMutationException($code);}
     private static function binding(array $c): string {
         return hash('sha256',json_encode([$c['user'],$c['client_id'],$c['resource'],$c['media_write_ids']??[],
-            $c['media_write_epoch']??'',($c['media_write_acl_all']??false),$c['media_file_hosts']??[],$c['media_file_public_https']??false,hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
+            $c['media_write_epoch']??'',($c['media_write_acl_all']??false),$c['media_file_hosts']??[],$c['media_file_public_https']??false,
+            $c['media_stream_mib']??0,$c['media_stream_timeout']??StreamMedia::DEFAULT_TIMEOUT,hash('sha256',$c['upstream_token'])],JSON_THROW_ON_ERROR));
     }
     private static function intentPath(array $c,string $nonce): string {
         if(!preg_match('/^[a-f0-9]{64}$/D',$nonce)) self::denied('invalid_media_intent');
@@ -55,21 +60,31 @@ final class MediaMutation {
     }
     public static function request(array $c,Upstream $upstream,string $name,array $args): array {
         if(!self::enabled($c)||!self::destinationAllowed($c,$args['media']??null)) self::denied('media_write_denied');
-        if(ToolPolicy::isFileWrite($name)) {
-            if(!FileImport::enabled($c)) self::denied('file_import_disabled');
-            $bytes=FileImport::fetch($c,$args['file'],$args['media']);
-            unset($args['file']);
-            $args['sha256']=hash('sha256',$bytes);
-            $args['base64']=base64_encode($bytes);
-            unset($bytes);
-            $name=in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'core_uploadMedia':'core_replaceMedia';
-        }
         $nonce=bin2hex(random_bytes(32));
         $path=self::intentPath($c,$nonce);
-        Storage::writeNew($path,json_encode(['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),
-            'expires'=>time()+90],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+        $lane=null;$incoming=null;$stage=null;
+        $timeout=StreamMedia::limit($c,$args['media'])>0?StreamMedia::timeout($c):25;
         try {
-            $r=$upstream->call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$nonce]);
+            if(ToolPolicy::isFileWrite($name)) {
+                if(!FileImport::enabled($c)) self::denied('file_import_disabled');
+                if(StreamMedia::limit($c,$args['media'])>0) {
+                    $lane=StreamMedia::acquire($c);
+                    $stage=FileImport::fetchStream($c,$args['file'],$args['media'],$nonce);
+                    $incoming=StreamMedia::path($c,$nonce);
+                    $args['sha256']=$stage['sha256'];
+                } else {
+                    $bytes=FileImport::fetch($c,$args['file'],$args['media']);
+                    $args['sha256']=hash('sha256',$bytes);
+                    $args['base64']=base64_encode($bytes);
+                    unset($bytes);
+                }
+                unset($args['file']);
+                $name=in_array($name,['core_uploadMediaFile','core_pickerUploadMediaFile'],true)?'core_uploadMedia':'core_replaceMedia';
+            }
+            $intent=['operation'=>$name,'arguments'=>$args,'binding'=>self::binding($c),'expires'=>time()+90];
+            if($stage!==null) $intent['stage']=$stage;
+            Storage::writeNew($path,json_encode($intent,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+            $r=$upstream->call('plugin_mcpoauth_executeMediaIntent',['nonce'=>$nonce],$timeout);
             if(!is_array($r)||!is_bool($r['ok']??null)) self::denied('media_operation_unconfirmed');
             if(!$r['ok']) {
                 $error=$r['error']??'media_operation_unconfirmed';
@@ -78,8 +93,11 @@ final class MediaMutation {
             }
             return $r;
         } finally {
-            // If native processing did not consume it, do not leave a reusable intent.
+            // Native claim renames the incoming path before processing; a
+            // proxy timeout never unlinks the native-owned stage.
             @unlink($path);
+            if($incoming!==null) @unlink($incoming);
+            if(is_resource($lane)) fclose($lane);
         }
     }
     public static function execute(array $c,string $nonce): array {
@@ -105,8 +123,15 @@ final class MediaMutation {
             !is_string($i['operation']??null)||!ToolPolicy::isMediaWrite($i['operation'])||
             !is_array($i['arguments']??null)) self::denied('invalid_media_intent');
         $args=$i['arguments'];$name=$i['operation'];
+        $staged=array_key_exists('stage',$i);$stage=$i['stage']??null;
+        if($staged&&(!is_array($stage)||array_keys($stage)!==['size','sha256']||
+            !in_array($name,['core_uploadMedia','core_replaceMedia'],true)||
+            !is_int($stage['size'])||$stage['size']<1||$stage['size']>StreamMedia::limit($c,$args['media']??'')||
+            !is_string($stage['sha256'])||($args['sha256']??null)!==$stage['sha256']))
+            self::denied('invalid_media_intent');
+        if($staged&&strlen($raw)>4096) self::denied('invalid_media_intent');
         ToolPolicy::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
-            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true);
+            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true,$staged);
         if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
         if(isset($args['base64'])&&self::decodedSize($args['base64'])>self::LEGACY_LIMIT&&(!$largeAllowed||!self::largeFormat($args['media']))) self::denied('media_too_large_or_invalid');
         if(!self::destinationAllowed($c,$args['media'])) self::denied('media_write_denied');
@@ -132,7 +157,7 @@ final class MediaMutation {
             if($entry->getMTime()<time()-600) @unlink($entry->getPathname());
         }
         require_once DOKU_INC.'inc/media.php';
-        return self::apply($c,$name,$args);
+        return self::apply($c,$name,$args,$stage,$nonce);
     }
     private static function refreshNativeIdentity(array $c): void {
         global $auth,$AUTH_ACL,$USERINFO,$INPUT,$conf;
@@ -161,12 +186,12 @@ final class MediaMutation {
         }
         if(file_exists($file)&&!is_file($file)) self::denied('unsafe_media_path');
     }
-    private static function snapshot(string $file): ?array {
+    private static function snapshot(string $file,int $limit=self::LIMIT): ?array {
         clearstatcache(true,$file);
         if(!file_exists($file)) return null;
         if(!is_file($file)||is_link($file)) self::denied('unsafe_media_path');
         $size=filesize($file);$rev=filemtime($file);
-        if(!is_int($size)||$size<1||$size>self::LIMIT||!is_int($rev)||$rev<=0) self::denied('media_too_large_or_invalid');
+        if(!is_int($size)||$size<1||$size>$limit||!is_int($rev)||$rev<=0) self::denied('media_too_large_or_invalid');
         $hash=hash_file('sha256',$file);
         if(!is_string($hash)) self::denied('media_read_failed');
         return ['revision'=>$rev,'size'=>$size,'sha256'=>$hash];
@@ -189,7 +214,7 @@ final class MediaMutation {
         }
         // Native requests normally hold a shared guard. Digest reads require the
         // exclusive guard to avoid concurrent web uploads during hashing.
-        $value=self::snapshot($file);
+        $value=self::snapshot($file,self::snapshotLimit($c,$id));
         if($value===null) self::denied('media_missing_or_changed');
         if($rev!==0) $value['revision']=$rev;
         return ['ok'=>true,'id'=>$id]+$value;
@@ -227,14 +252,17 @@ final class MediaMutation {
             MediaFormats::validate($ext,$mime,(bool)$download,$bytes,$state);
         }
     }
-    private static function archive(string $id,array $current): void {
+    private static function archive(string $id,array $current,int $limit=self::LIMIT): void {
         global $conf;
         if(empty($conf['mediarevisions'])||$current['revision']>=time()) self::denied('media_revision_unavailable');
         $old=mediaFN($id,$current['revision']);
         self::safePath($old,$conf['mediaolddir']);
-        if(!file_exists($old)) media_saveOldRevision($id);
+        if(!file_exists($old)) {
+            if($current['size']>self::LIMIT) StreamMedia::disk($conf['mediaolddir'],$current['size']);
+            media_saveOldRevision($id);
+        }
         self::safePath($old,$conf['mediaolddir']);
-        $copy=self::snapshot($old);
+        $copy=self::snapshot($old,$limit);
         if($copy===null||$copy['size']!==$current['size']||!hash_equals($current['sha256'],$copy['sha256'])) self::denied('media_archive_unconfirmed');
     }
     private static function inspectInstructions(array $nodes,string $page,string $id): void {
@@ -301,7 +329,7 @@ final class MediaMutation {
         catch(\Throwable $e) {error_log('mcpoauth: media reference scan failed type='.get_class($e));self::denied('media_reference_check_incomplete');}
         finally {$ID=$keep;}
     }
-    private static function apply(array $c,string $name,array $args): array {
+    private static function apply(array $c,string $name,array $args,?array $stage=null,string $nonce=''): array {
         global $conf,$REV;
         if(!MediaGuard::exclusive()) self::denied('media_guard_busy');
         $id=$args['media'];
@@ -311,12 +339,13 @@ final class MediaMutation {
         $target=mediaFN($id);
         self::safePath($target,$conf['mediadir']);
         self::safePath(mediaMetaFN($id,'.changes'),$conf['mediametadir']);
-        $current=self::snapshot($target);
+        $limit=self::snapshotLimit($c,$id);
+        $current=self::snapshot($target,$limit);
         self::matchExpected($current,$name==='core_uploadMedia'?0:$args['expected_revision'],
             $name==='core_uploadMedia'?'':$args['expected_sha256']);
         if($name==='core_deleteMedia') {
             self::checkReferences($id);
-            self::archive($id,$current);
+            self::archive($id,$current,$limit);
             $result=media_delete($id,$acl);
             clearstatcache(true,$target);
             if(!($result&DOKU_MEDIA_DELETED)||file_exists($target)||is_link($target)) self::denied('media_operation_unconfirmed');
@@ -324,47 +353,75 @@ final class MediaMutation {
             return ['ok'=>true,'id'=>$id,'deleted'=>true,'previous_revision'=>$current['revision'],'sha256'=>$current['sha256']];
         }
         $restore=$name==='core_restoreMedia';
-        if($restore) {
-            if(empty($conf['mediarevisions'])) self::denied('media_revision_unavailable');
-            $source=mediaFN($id,$args['source_revision']);
-            self::safePath($source,$conf['mediaolddir']);
-            $old=self::snapshot($source);
-            if($old===null||!hash_equals($old['sha256'],$args['source_sha256'])) self::denied('media_source_conflict');
-            if($old['size']>self::transferLimit($id)) self::denied('media_too_large_or_invalid');
-            $bytes=@file_get_contents($source,false,null,0,self::transferLimit($id)+1);
-            $hash=$args['source_sha256'];
-        } else {
-            $bytes=base64_decode($args['base64'],true);
-            $hash=$args['sha256'];
-            if($bytes===false||base64_encode($bytes)!==$args['base64']) self::denied('invalid_media_base64');
-        }
-        if(!is_string($bytes)||!hash_equals($hash,hash('sha256',$bytes))) self::denied('media_hash_mismatch');
-        self::validateBytes($id,$bytes,$c['state_dir']);
-        if($current!==null) self::archive($id,$current);
-        $temp=$c['state_dir'].'/media-stage-'.bin2hex(random_bytes(32));
-        Storage::writeNew($temp,$bytes);
-        $keep=$REV;
+        $temp=null;$keep=$REV;
         try {
+            $bytes=null;$streamLimit=StreamMedia::limit($c,$id);
+            if($stage!==null) {
+                $size=$stage['size'];$hash=$stage['sha256'];
+                $temp=StreamMedia::claim($c,$nonce,$size,$hash,$streamLimit);
+            } elseif($restore) {
+                if(empty($conf['mediarevisions'])) self::denied('media_revision_unavailable');
+                $source=mediaFN($id,$args['source_revision']);
+                self::safePath($source,$conf['mediaolddir']);
+                $old=self::snapshot($source,$limit);
+                if($old===null||!hash_equals($old['sha256'],$args['source_sha256'])) self::denied('media_source_conflict');
+                $size=$old['size'];$hash=$args['source_sha256'];
+                if($size>self::transferLimit($id)) {
+                    if($streamLimit<$size) self::denied('media_too_large_or_invalid');
+                    $dest=StreamMedia::nativeStage($c);
+                    StreamMedia::copy($source,$dest,$size,$hash,$streamLimit);$temp=$dest;
+                } else {
+                    $bytes=@file_get_contents($source,false,null,0,self::transferLimit($id)+1);
+                }
+            } else {
+                $bytes=base64_decode($args['base64'],true);
+                $hash=$args['sha256'];
+                if($bytes===false||base64_encode($bytes)!==$args['base64']) self::denied('invalid_media_base64');
+                $size=strlen($bytes);
+            }
+            if($temp!==null) {
+                // Small files keep the exact existing full-content checks;
+                // above their legacy size use only reviewed binary validators.
+                if($size<=self::transferLimit($id)) {
+                    $bytes=@file_get_contents($temp,false,null,0,self::transferLimit($id)+1);
+                } else {
+                    $ext=pathinfo($id,PATHINFO_EXTENSION);
+                    if(!array_key_exists($ext,getMimeTypes())) self::denied('media_extension_denied');
+                    [$nativeExt,$mime,$download]=mimetype($id);
+                    if($nativeExt!==$ext||str_starts_with($mime,'text/')) self::denied('media_mime_denied');
+                    MediaFormats::validateStream($ext,$mime,(bool)$download,$temp,$size);
+                }
+            }
+            if($bytes!==null||$temp===null) {
+                if(!is_string($bytes)||strlen($bytes)!==$size||!hash_equals($hash,hash('sha256',$bytes))) self::denied('media_hash_mismatch');
+                self::validateBytes($id,$bytes,$c['state_dir']);
+            }
+            if($current!==null) self::archive($id,$current,$limit);
+            if($temp===null) {
+                $dest=$c['state_dir'].'/media-stage-'.bin2hex(random_bytes(32));
+                Storage::writeNew($dest,$bytes);$temp=$dest;
+            } elseif(!@touch($temp)) self::denied('stream_storage_unsafe');
+            unset($bytes);
             if($restore) $REV=$args['source_revision'];
             else $REV=0;
-            $move=static function(string $from,string $to) use($temp,$target,$current,$hash): bool {
+            $move=static function(string $from,string $to) use($temp,$target,$current,$hash,$limit,$size): bool {
                 if($from!==$temp||$to!==$target||!MediaGuard::exclusive()) return false;
-                if(is_link($from)||!is_file($from)||hash_file('sha256',$from)!==$hash) return false;
+                if(is_link($from)||!is_file($from)||filesize($from)!==$size||hash_file('sha256',$from)!==$hash) return false;
                 $a=@stat($from);$b=@stat(dirname($to));
                 if(!$a||!$b||$a['dev']!==$b['dev']) return false; // no cross-device copy fallback
                 clearstatcache(true,$to);
                 if(is_link($to)) return false;
                 if($current===null) return @link($from,$to); // atomic no-clobber
-                $now=self::snapshot($to);
+                $now=self::snapshot($to,$limit);
                 if($now!==$current) return false;
                 return @rename($from,$to); // same filesystem and exclusive native request lock
             };
             $result=media_save(['name'=>$temp],$id,$current!==null,$acl,$move);
-            $after=self::snapshot($target);
-            if($result!==$id||$after===null||!hash_equals($hash,$after['sha256'])||$after['size']!==strlen($bytes)||
+            $after=self::snapshot($target,$limit);
+            if($result!==$id||$after===null||!hash_equals($hash,$after['sha256'])||$after['size']!==$size||
                 ($current!==null&&$after['revision']<=$current['revision'])) self::denied('media_operation_unconfirmed');
             error_log('mcpoauth: media write confirmed id='.$id.' revision='.$after['revision']);
             return ['ok'=>true,'id'=>$id]+$after;
-        } finally {$REV=$keep;@unlink($temp);}
+        } finally {$REV=$keep;if($temp!==null) @unlink($temp);}
     }
 }

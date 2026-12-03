@@ -51,8 +51,9 @@ final class StreamMedia {
             // The lane lock excludes active proxy downloads. Native consumers
             // claim by rename before processing; never reap a live incoming file.
             foreach(new \DirectoryIterator($c['state_dir']) as $e) {
-                if(!$e->isLink()&&$e->isFile()&&preg_match('/^media-incoming-[a-f0-9]{64}$/D',$e->getFilename())&&
-                    $e->getMTime()<time()-900) @unlink($e->getPathname());
+                if(!preg_match('/^media-incoming-[a-f0-9]{64}$/D',$e->getFilename())) continue;
+                if($e->isLink()||!$e->isFile()||$e->getMTime()>=time()-900||!@unlink($e->getPathname()))
+                    throw new MediaMutationException('stream_busy');
             }
             return $f;
         } catch(\Throwable $e) {fclose($f);throw $e;}
@@ -89,11 +90,21 @@ final class StreamMedia {
                 $after['ctime']!==$before['ctime']) throw new MediaMutationException('media_hash_mismatch');
         } finally {fclose($f);}
     }
+    /** Exclusive native guard means no live native stage can remain. */
+    public static function nativeStage(array $c): string {
+        if(!MediaGuard::exclusive()) throw new MediaMutationException('media_guard_busy');
+        foreach(new \DirectoryIterator($c['state_dir']) as $e) {
+            if(!preg_match('/^media-stream-stage-[a-f0-9]{64}$/D',$e->getFilename())) continue;
+            if($e->isLink()||!$e->isFile()||!@unlink($e->getPathname()))
+                throw new MediaMutationException('stream_storage_unsafe');
+        }
+        return $c['state_dir'].'/media-stream-stage-'.bin2hex(random_bytes(32));
+    }
     /** Native worker takes ownership of an incoming file before the proxy can
      * clean its own path on HTTP timeout. No caller-supplied path. */
     public static function claim(array $c,string $nonce,int $size,string $hash,int $limit): string {
         $path=self::path($c,$nonce);
-        $dest=$c['state_dir'].'/media-stage-'.bin2hex(random_bytes(32));
+        $dest=self::nativeStage($c);
         self::verify($path,$size,$hash,$limit);
         if(file_exists($dest)||is_link($dest)||!@rename($path,$dest))
             throw new MediaMutationException('stream_storage_unsafe');
@@ -105,16 +116,16 @@ final class StreamMedia {
         self::disk(dirname($dest),$size);
         $in=@fopen($source,'rb');
         if(!$in) throw new MediaMutationException('media_read_failed');
-        $out=null;
+        $out=null;$created=false;
         try {
-            $out=self::create($dest);
+            $out=self::create($dest);$created=true;
             if(stream_copy_to_stream($in,$out,$size+1)!==$size||!fflush($out))
                 throw new MediaMutationException('media_read_failed');
             fclose($out);$out=null;
             self::verify($dest,$size,$hash,$limit);
         } catch(\Throwable $e) {
             if(is_resource($out)) fclose($out);
-            @unlink($dest);throw $e;
+            if($created) @unlink($dest);throw $e;
         } finally {fclose($in);}
     }
 }
