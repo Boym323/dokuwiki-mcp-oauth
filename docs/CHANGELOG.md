@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Doplněny komunitní dokumenty, šablony hlášení a PR, CODEOWNERS, týdenní Dependabot konfigurace a veřejný dokumentační rozcestník; nastavení repozitáře evidováno jako návrh, licence zůstává k rozhodnutí.
+
 - Zmrazení výchozího kontraktu názvů nástrojů a grantů ve všech 32 kombinacích; podmínky vydání v1.0.0, registr rizik a postup bezpečného hlášení.
 
 - Příprava v1.0.0: oddělení nedokončeného auditního řádku po přerušení workeru, víceprocesový test monitoringu, samostatná matice PHP 8.4/8.5 (jednotkové a knihovní testy) a skutečná offline záloha/obnova izolované wiki v integračním testu.

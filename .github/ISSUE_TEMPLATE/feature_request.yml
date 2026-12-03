@@ -1,0 +1,29 @@
+name: Feature request / Návrh funkce
+description: Suggest an improvement without sensitive details
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour and alternatives
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Compatibility, permissions, security and performance impact
+    validations:
+      required: false
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Safety
+      options:
+        - label: No secrets, private data or confidential third-party content are included.
+          required: true

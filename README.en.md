@@ -22,6 +22,8 @@ SSH is unnecessary if PHP can create the private directory and write the configu
 
 ## Documentation
 
+[Documentation index](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
+
 The administration interface follows the wiki's Czech or English language; other languages fall back to English. [Catalog submission draft](docs/CATALOG.md) is prepared, not submitted.
 
 | Guide | Contents |

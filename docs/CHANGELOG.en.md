@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Add community files, issue/PR templates, CODEOWNERS, weekly Dependabot configuration and a public documentation index; repository settings documented as proposals, licence pending.
+
 - Freeze baseline tool names and grant contract for all 32 combinations; v1.0.0 release gates, risk register and responsible vulnerability reporting guidance.
 
 - v1.0.0 preparation: isolate interrupted audit lines, multiprocess monitoring test, separate PHP 8.4/8.5 unit/library compatibility matrix, and actual offline wiki backup/restore in the integration fixture.
