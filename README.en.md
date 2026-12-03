@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.7.3. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.8.0. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -96,3 +96,5 @@ Off after upgrade. In Settings → Import files from ChatGPT select 32/64/128/25
 ### Media guard since v0.6.3
 
 Expensive streamed 3MF upload/replace validation runs outside the exclusive guard; native save preserves ACL, revision, MIME and SHA-256. Shared acquisition waits approximately 750 ms, exclusive conversion 1500 ms. Longer contention may still return HTTP 503; re-read state after ambiguous writes rather than blindly retrying. See [troubleshooting](docs/TROUBLESHOOTING.md).
+
+[Monitoring and diagnostics](docs/MONITORING.en.md)

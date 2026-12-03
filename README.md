@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.7.3. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.8.0. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -92,3 +92,5 @@ Po aktualizaci je vypnutý. V administraci Nastavení → Import souborů z Chat
 ### Mediální zámek od v0.6.3
 
 Náročná validace streamovaného uploadu/náhrady 3MF probíhá mimo výhradní zámek; nativní zápis zachovává ACL, revizi, MIME a SHA-256. Sdílený zámek čeká přibližně 750 ms, výhradní konverze 1500 ms. Delší souběh může stále vrátit HTTP 503; po nejednoznačném zápisu ověřte stav, neopakujte slepě. Viz [diagnostika](docs/DIAGNOSTIKA.cs.md).
+
+[Monitoring a diagnostika](docs/MONITORING.cs.md)
