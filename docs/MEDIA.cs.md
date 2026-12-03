@@ -78,3 +78,10 @@ Streamovaný upload a náhrada 3MF validují ZIP/XML v privátní fázi proxy p�
 
 
 `core_auditMedia` (kandidát v0.7.0) přijímá 1–3 výslovně zvolené ID a režim `duplicates` nebo `references`. Duplicity porovnává podle SHA-256 a velikosti ověřené revize; max. 32 MiB na soubor, 64 MiB na výzvu, nativní limit platí také. Reference jsou pouze počty viditelných indexovaných odkazů po nativní kontrole ACL a existence. Prázdný výsledek není důkaz osiřelosti. Výsledky mohou být dílčí, při busy se zastaví. Časový rozpočet 12 s pro zahájení další položky není tvrdý timeout již spuštěného RPC. Žádné automatické mazání. Kandidát zvyšuje limit `core_appendMediaLinks` na 10; upload zůstává 1–3 soubory.
+
+
+### Vývoj v0.7.0 – bezpečné přenosy a předběžná kontrola
+
+`core_preflightMediaUpload` ověřuje cílovou politiku, nativní ACL, nepřítomnost cíle a MIME mapování bez stažení či zápisu přílohy. `core_uploadMediaFiles` volitelně přijímá `strict_preflight=true`, kdy všechny cíle projdou touto kontrolou ještě před prvním stažením; nejsou rezervovány a následné jednotlivé kontroly zůstávají povinné. Dávka je stále neatomická, 1–3 soubory.
+
+`core_copyMedia` a `core_moveMedia` vyžadují oba mediální scopes, konkrétní `source_media`, `source_revision`, `source_sha256` a nový cílový `media` stejné přípony. Přenos nejvýše 32 MiB a skutečný limit formátu, 3MF není v těchto operacích povoleno (velké soubory využívají stávající upload). Kopie může mít jiné ACL cíle, nepřenáší historii a zdroj nemění. Přesun/přejmenování navíc vyžaduje `confirm=true`, povolení obou ID, nativní ACL DELETE zdroje, historii a úplné stávající kontroly referencí včetně skrytých stránek. Neaktualizuje odkazy. Nejprve ověřená kopie bez přepsání, poté samostatná kontrolovaná delece zdroje s historií. Pokud druhá část selže, potvrzený cíl zůstává a výsledek je neúplný; znovu načíst obě ID, žádný automatický replay. Nejde o atomický přesun nebo bezpečné vymazání tajemství.

@@ -149,7 +149,8 @@ final class MediaMutation {
             $validated['size']!==$stage['size']||$validated['sha256']!==$stage['sha256']))
             self::denied('invalid_media_intent');
         ToolPolicy::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
-            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],['wiki:read','wiki:media:write'],true,$staged);
+            'params'=>(object)['name'=>$name,'arguments'=>(object)$args]],
+            ToolPolicy::isMediaTransfer($name)?['wiki:read','wiki:media:read','wiki:media:write']:['wiki:read','wiki:media:write'],true,$staged);
         if(ToolPolicy::isFileWrite($name)) self::denied('invalid_media_intent');
         if(isset($args['base64'])&&self::decodedSize($args['base64'])>self::LEGACY_LIMIT&&(!$largeAllowed||!self::largeFormat($args['media']))) self::denied('media_too_large_or_invalid');
         if(!self::destinationAllowed($c,$args['media'])) self::denied('media_write_denied');
@@ -368,10 +369,42 @@ final class MediaMutation {
         $target=mediaFN($id);
         self::safePath($target,$conf['mediadir']);
         self::safePath(mediaMetaFN($id,'.changes'),$conf['mediametadir']);
+        if($name==='core_preflightMediaUpload') {
+            clearstatcache(true,$target);
+            if(file_exists($target)||is_link($target)) self::denied('revision_conflict');
+            $ext=pathinfo($id,PATHINFO_EXTENSION);
+            if(!array_key_exists($ext,getMimeTypes())) self::denied('media_extension_denied');
+            [$nativeExt,$mime,$download]=mimetype($id);
+            if($nativeExt!==$ext||!MediaFormats::nativeMimeAllowed($ext,$mime,(bool)$download)) self::denied('media_mime_denied');
+            return ['ok'=>true,'id'=>$id,'ready'=>true,'note'=>'Advisory only; no file fetched or written. Native checks repeat at upload.'];
+        }
+        $transfer=ToolPolicy::isMediaTransfer($name);
+        $new=$name==='core_uploadMedia'||$transfer;
         $limit=self::snapshotLimit($c,$id);
         $current=self::snapshot($target,$limit);
-        self::matchExpected($current,$name==='core_uploadMedia'?0:$args['expected_revision'],
-            $name==='core_uploadMedia'?'':$args['expected_sha256']);
+        self::matchExpected($current,$new?0:$args['expected_revision'],$new?'':$args['expected_sha256']);
+        $source=null;$sourceSnapshot=null;$sourceLimit=0;
+        if($transfer) {
+            $src=$args['source_media'];
+            if(!self::allowedId($src)||cleanID($src)!==$src||$src===$id||
+                pathinfo($src,PATHINFO_EXTENSION)!==pathinfo($id,PATHINFO_EXTENSION)||pathinfo($id,PATHINFO_EXTENSION)==='3mf'||
+                auth_quickaclcheck(mediaAclPath($src))<AUTH_READ)
+                self::denied('media_read_denied');
+            if($name==='core_moveMedia'&&(!self::destinationAllowed($c,$src)||
+                auth_quickaclcheck(mediaAclPath($src))<AUTH_DELETE))
+                self::denied('media_write_acl_denied');
+            $source=mediaFN($src);
+            self::safePath($source,$conf['mediadir']);
+            $sourceLimit=min(33554432,self::snapshotLimit($c,$src),max(self::transferLimit($id),StreamMedia::limit($c,$id)));
+            $sourceSnapshot=self::snapshot($source,$sourceLimit);
+            self::matchExpected($sourceSnapshot,$args['source_revision'],$args['source_sha256']);
+            if($name==='core_moveMedia') {
+                if(empty($conf['mediarevisions'])||$sourceSnapshot['revision']>=time())
+                    self::denied('media_revision_unavailable');
+                self::safePath(mediaMetaFN($src,'.changes'),$conf['mediametadir']);
+                self::checkReferences($src);
+            }
+        }
         if($name==='core_deleteMedia') {
             self::checkReferences($id);
             self::archive($id,$current,$limit);
@@ -388,6 +421,11 @@ final class MediaMutation {
             if($stage!==null) {
                 $size=$stage['size'];$hash=$stage['sha256'];
                 $temp=StreamMedia::claim($c,$nonce,$size,$hash,$streamLimit);
+            } elseif($transfer) {
+                $size=$sourceSnapshot['size'];$hash=$sourceSnapshot['sha256'];
+                $dest=StreamMedia::nativeStage($c);
+                StreamMedia::copy($source,$dest,$size,$hash,$sourceLimit);
+                $temp=$dest;
             } elseif($restore) {
                 if(empty($conf['mediarevisions'])) self::denied('media_revision_unavailable');
                 $source=mediaFN($id,$args['source_revision']);
@@ -456,6 +494,25 @@ final class MediaMutation {
             if($result!==$id||$after===null||!hash_equals($hash,$after['sha256'])||$after['size']!==$size||
                 ($current!==null&&$after['revision']<=$current['revision'])) self::denied('media_operation_unconfirmed');
             error_log('mcpoauth: media write confirmed id='.$id.' revision='.$after['revision']);
+            if($transfer) {
+                $result=['ok'=>true,'id'=>$id,'complete'=>true,'source_id'=>$args['source_media'],
+                    'source_status'=>'unchanged']+$after;
+                if($name==='core_moveMedia') {
+                    // Confirm destination first. The ordinary guarded deletion
+                    // rechecks source ACL, revision, digest and all references.
+                    // Never roll back/delete a confirmed destination on error.
+                    try {
+                        $deleted=self::apply($c,'core_deleteMedia',['media'=>$args['source_media'],
+                            'expected_revision'=>$args['source_revision'],'expected_sha256'=>$args['source_sha256']]);
+                        if(($deleted['deleted']??false)!==true) self::denied('media_operation_unconfirmed');
+                        $result['source_status']='deleted';
+                    } catch(\Throwable) {
+                        $result['complete']=false;$result['source_status']='unconfirmed';
+                        $result['note']='Destination confirmed. Re-read both IDs before any retry; source deletion not confirmed.';
+                    }
+                }
+                return $result;
+            }
             return ['ok'=>true,'id'=>$id]+$after;
         } finally {$REV=$keep;if($temp!==null) @unlink($temp);}
     }

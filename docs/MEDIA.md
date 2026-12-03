@@ -78,3 +78,10 @@ Streamed 3MF upload/replace validates ZIP/XML in the private proxy phase before 
 
 
 `core_auditMedia` (v0.7.0 candidate) accepts 1–3 explicit IDs and `duplicates` or `references` mode. Duplicates compare SHA-256 and size of checked revisions, max 32 MiB per file and 64 MiB per call, additionally subject to native limits. References count visible indexed links after native ACL and existence checks; an empty result is not proof of orphan status. Partial results are possible; stop on busy. A 12-second budget for starting the next item is not a hard timeout of an already running RPC. No automatic deletion. The candidate raises `core_appendMediaLinks` to 10; upload remains 1–3 files.
+
+
+### v0.7.0 development – safe transfers and preflight
+
+`core_preflightMediaUpload` checks destination policy, native ACL, target absence and MIME mapping without downloading or writing an attachment. `core_uploadMediaFiles` optionally accepts `strict_preflight=true`, checking all destinations before the first download; these are not reservations and per-operation checks still apply. The batch remains non-atomic, 1–3 files.
+
+`core_copyMedia` and `core_moveMedia` require both media scopes, explicit `source_media`, `source_revision`, `source_sha256` and a new same-extension target `media`. Up to 32 MiB subject to format limits; 3MF is not allowed in these operations (large files use the existing upload path). Copy may have different destination ACL, does not transfer history and leaves the source unchanged. Move/rename additionally requires `confirm=true`, policy for both IDs, native source DELETE ACL, revision history and the existing full reference checks including hidden pages. Does not rewrite links. Confirm the new no-clobber copy first, then separately checked source deletion retaining history. If the second part fails, the confirmed destination remains and the result is incomplete; re-read both IDs, never automatically replay. Not an atomic move or secure erasure.

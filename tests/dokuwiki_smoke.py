@@ -234,7 +234,7 @@ $conf['mediarevisions']=1;
              "state_dir":str(state),"encryption_key":secrets.token_hex(32)}
         conf=state/"local.php"
         conf.write_text("<?php return [\n"+",\n".join(php_string(k)+"=>"+php_string(v) for k,v in cfg.items())+
-                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediawrite:batch-a.png','mediawrite:batch-b.png','mediawrite:batch-c.png','mediawrite:batch-d.png','mediawrite:extended.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
+                        ",\n'enable_writes'=>true,\n'write_pages'=>['playground:mcpoauth_fixture','nodered'],\n'media_write_ids'=>['mediawrite:sample.png','mediawrite:bad.png','mediawrite:large_import.png','mediawrite:batch-a.png','mediawrite:batch-b.png','mediawrite:batch-c.png','mediawrite:batch-d.png','mediawrite:extended.png','mediawrite:copy.png','mediawrite:move-source.png','mediawrite:move-target.png','mediawrite:move-denied.png','mediaupload:limited.png','secret:forbidden.png'],\n'media_write_epoch'=>'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',\n'media_file_hosts'=>['files.example.com','private.example.com'],\n];\n")
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
@@ -706,6 +706,13 @@ $conf['mediarevisions']=1;
                     assert batch_result["complete"] and [x["status"] for x in batch_result["items"]]==["confirmed","confirmed"]
                     assert (wiki/"data/media/mediawrite/batch-a.png").read_bytes()==attachment.first
                     assert (wiki/"data/media/mediawrite/batch-b.png").read_bytes()==attachment.second
+                    preflight=result(tool("core_preflightMediaUpload",{"media":"mediawrite:batch-c.png"},mt))
+                    assert preflight["ready"] and not (wiki/"data/media/mediawrite/batch-c.png").exists()
+                    rejected(tool("core_preflightMediaUpload",{"media":batch_ids[0]},mt),"preflight rejects existing destination")
+                    rejected(tool("core_preflightMediaUpload",{"media":"secret:forbidden.png"},mt),"preflight native ACL")
+                    strict={"media_ids":["mediawrite:batch-c.png",batch_ids[0]],"files":[batch_file("/large.png"),batch_file("/large.png")],"strict_preflight":True}
+                    rejected(tool("core_uploadMediaFiles",strict,mt),"strict batch preflight rejects collision before any write")
+                    assert not (wiki/"data/media/mediawrite/batch-c.png").exists()
                     partial_args={"media_ids":[batch_ids[0],"mediawrite:batch-c.png"],"files":[batch_file("/large.png"),batch_file("/large.png")]}
                     partial=tool("core_uploadMediaFiles",partial_args,mt)
                     assert partial["result"]["isError"]
@@ -832,6 +839,34 @@ $conf['mediarevisions']=1;
                 assert revived["ok"] and mfile.read_bytes()==first
                 assert not list(state.glob("media-intent-*.json")) and not list(state.glob("media-stage-*"))
                 print("PASS guarded media create, replace, delete, restore, reference protection and one-time intent cleanup",flush=True)
+                # Same-extension copy/rename; source read is required independently.
+                source=result(tool("core_getMediaDigest",{"media":"mediaopen:binary.png"},mt))
+                copy_args={"media":"mediawrite:copy.png","source_media":"mediaopen:binary.png","source_revision":source["revision"],"source_sha256":source["sha256"]}
+                rejected(tool("core_copyMedia",copy_args,token),"copy requires media write")
+                rejected(tool("core_copyMedia",{**copy_args,"source_sha256":"0"*64},mt),"copy stale source digest")
+                assert not (wiki/"data/media/mediawrite/copy.png").exists()
+                copied=result(tool("core_copyMedia",copy_args,mt))
+                assert copied["complete"] and copied["source_status"]=="unchanged" and copied["sha256"]==source["sha256"]
+                assert (wiki/"data/media/mediawrite/copy.png").read_bytes()==(wiki/"data/media/mediaopen/binary.png").read_bytes()
+                rejected(tool("core_copyMedia",copy_args,mt),"copy never overwrites")
+                move_src="mediawrite:move-source.png";move_dst="mediawrite:move-target.png"
+                ms=result(tool("core_uploadMedia",upload_args(move_src,first),mt))
+                move_args={"media":move_dst,"source_media":move_src,"source_revision":ms["revision"],"source_sha256":ms["sha256"],"confirm":True}
+                time.sleep(1.1)
+                rejected(tool("core_moveMedia",{**move_args,"confirm":False},mt),"move requires explicit confirm")
+                hidden_page.write_text("{{:mediawrite:move-source.png}}\n")
+                rejected(tool("core_moveMedia",move_args,mt),"move blocks hidden source reference")
+                assert (wiki/"data/media/mediawrite/move-source.png").exists() and not (wiki/"data/media/mediawrite/move-target.png").exists()
+                hidden_page.unlink()
+                denied_move={"media":"mediawrite:move-denied.png","source_media":"mediaupload:limited.png","source_revision":limited["revision"],"source_sha256":limited["sha256"],"confirm":True}
+                rejected(tool("core_moveMedia",denied_move,mt),"move requires native source deletion ACL")
+                assert not (wiki/"data/media/mediawrite/move-denied.png").exists()
+                moved=result(tool("core_moveMedia",move_args,mt))
+                assert moved["complete"] and moved["source_status"]=="deleted" and moved["sha256"]==ms["sha256"]
+                assert not (wiki/"data/media/mediawrite/move-source.png").exists() and (wiki/"data/media/mediawrite/move-target.png").read_bytes()==first
+                assert result(tool("core_getMediaDigest",{"media":move_src,"rev":ms["revision"]},mt))["sha256"]==ms["sha256"]
+                assert not list(state.glob("media-intent-*.json")) and not list(state.glob("media-stream-stage-*"))
+                print("PASS native same-extension copy, confirmed move, retained history, ACL and hidden reference denial",flush=True)
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 assert "Original content" in result(tool("core_getPage",{"page":"nodered"},token))
                 rejected(tool("core_getPage",{"page":"secret:private"},token),"wiki ACL enforced")

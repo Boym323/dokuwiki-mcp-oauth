@@ -181,6 +181,11 @@ try {
                         throw new MediaMutationException('media_write_denied');
                     \DokuWikiMcpOAuth\FileImport::host($args['files'][$i]->download_url,$c['media_file_hosts']??[],($c['media_file_public_https']??false)===true);
                 }
+                if(($args['strict_preflight']??false)===true) foreach($args['media_ids'] as $media) {
+                    $check=MediaMutation::request($c,$upstream,'core_preflightMediaUpload',['media'=>$media]);
+                    if(($check['ready']??false)!==true||($check['id']??null)!==$media)
+                        throw new MediaMutationException('media_preflight_denied');
+                }
             } catch(Throwable) {
                 json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>'Batch preflight denied; no upload attempted.']],'isError'=>true]]);
             }
@@ -223,7 +228,7 @@ try {
             try {
                 if(!$mutationSupported) throw new MediaMutationException('media_write_denied');
                 $value=MediaMutation::request($c,$upstream,$name,$args);
-                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
+                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>($value['complete']??true)!==true];
             } catch(MediaMutationException|WikiToolException $e) {
                 $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous operation failed.']],'isError'=>true];
             } catch(Throwable) {
@@ -434,6 +439,9 @@ try {
             $sha=(object)['type'=>'string','pattern'=>'^[a-f0-9]{64}$','description'=>'SHA-256 of exact bytes'];
             $data=(object)['type'=>'string','maxLength'=>87384,'description'=>'Canonical Base64; original bytes max 64 KiB'];
             $defs=[
+                'core_preflightMediaUpload'=>['Advisory native destination check: configured policy, ACL, current target absence and MIME mapping. Does not fetch or write a file; checks repeat on upload.',['media'=>$media]],
+                'core_copyMedia'=>['Copy a current, readable source revision to a new same-extension attachment; never overwrite. Up to 32 MiB subject to configured format limits; 3MF not supported by this transfer tool. Destination ACL may differ from source.',['media'=>$media,'source_media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha]],
+                'core_moveMedia'=>['Explicit non-atomic move or rename of an unreferenced attachment. Confirm destination first, then guarded source deletion retaining native history. Both IDs require destination policy; source delete ACL, same extension, max 32 MiB, no 3MF. Does not rewrite links or move history. Re-read both IDs if incomplete.',['media'=>$media,'source_media'=>$media,'source_revision'=>$rev,'source_sha256'=>$sha,'confirm'=>(object)['type'=>'boolean','enum'=>[true]]]],
                 'core_uploadMedia'=>['Create a new attachment; never overwrite.',['media'=>$media,'base64'=>$data,'sha256'=>$sha]],
                 'core_replaceMedia'=>['Replace current media after checking revision and SHA-256; preserve native history.',
                     ['media'=>$media,'base64'=>$data,'sha256'=>$sha,'expected_revision'=>$rev,'expected_sha256'=>$sha]],
@@ -445,6 +453,7 @@ try {
                         'expected_sha256'=>(object)['type'=>'string','pattern'=>'^(|[a-f0-9]{64})$']]],
             ];
             foreach($defs as $name=>[$description,$properties]) {
+                if(!in_array($name,$allowed,true)) continue;
                 $tools[]=(object)['name'=>$name,'description'=>$description.' Requires the dedicated media write scope, configured destination policy, native ACL and request guard.',
                     'inputSchema'=>(object)['type'=>'object','properties'=>(object)$properties,
                         'required'=>array_keys($properties),'additionalProperties'=>false]];
@@ -471,10 +480,11 @@ try {
         if($mutationConfigured && \DokuWikiMcpOAuth\FileImport::enabled($c) && in_array('core_uploadMediaFiles',$allowed,true) && in_array('plugin_mcpoauth_executeMediaIntent',
             array_map(static fn($t)=>$t->name??null,$response['result']->tools),true)) {
             $tools[]=(object)['name'=>'core_uploadMediaFiles',
-                'description'=>'Upload 1–3 authorized ChatGPT attachments to the same number of media IDs permitted by policy and ACL in matching order. Legacy 8/12 MiB each or configured per-format stream limit; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read unconfirmed targets before retrying.',
+                'description'=>'Upload 1–3 authorized ChatGPT attachments in matching order. Optional strict_preflight checks all destinations with native ACL, absence and MIME mapping before any download. Checks are advisory, repeated at upload. Legacy 8/12 MiB each or configured per-format stream limit; never overwrite. Non-atomic: stop on first unconfirmed item; retain confirmed files. Re-read before retrying.',
                 'inputSchema'=>(object)['type'=>'object','properties'=>(object)[
                     'media_ids'=>(object)['type'=>'array','items'=>(object)['type'=>'string'],'minItems'=>1,'maxItems'=>3],
-                    'files'=>(object)['type'=>'array','items'=>$file,'minItems'=>1,'maxItems'=>3]],
+                    'files'=>(object)['type'=>'array','items'=>$file,'minItems'=>1,'maxItems'=>3],
+                    'strict_preflight'=>(object)['type'=>'boolean','default'=>false]],
                     'required'=>['media_ids','files'],'additionalProperties'=>false],
                 '_meta'=>(object)['openai/fileParams'=>['files']]];
         }
@@ -541,9 +551,9 @@ try {
             $scheme=[['type'=>'oauth2','scopes'=>ToolPolicy::requiredScopes($tool->name)]];
             $tool->securitySchemes=$scheme;
             if(ToolPolicy::isMediaRead($tool->name)||ToolPolicy::isMediaWrite($tool->name)) {
-                $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name),
-                    'destructiveHint'=>in_array($tool->name,['core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile','core_pickerReplaceMediaFile'],true),
-                    'openWorldHint'=>ToolPolicy::isFileWrite($tool->name)||ToolPolicy::isBatchUpload($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)];
+                $tool->annotations=(object)['readOnlyHint'=>ToolPolicy::isMediaRead($tool->name)||$tool->name==='core_preflightMediaUpload',
+                    'destructiveHint'=>in_array($tool->name,['core_moveMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_replaceMediaFile','core_pickerReplaceMediaFile'],true),
+                    'openWorldHint'=>ToolPolicy::isFileWrite($tool->name)||ToolPolicy::isBatchUpload($tool->name),'idempotentHint'=>ToolPolicy::isMediaRead($tool->name)||$tool->name==='core_preflightMediaUpload'];
             }
             $tool->_meta=(object)(array_replace((array)($tool->_meta??new stdClass()),['securitySchemes'=>$scheme]));
             if($tool->name==='core_listMedia') {
