@@ -363,6 +363,13 @@ $conf['mediarevisions']=1;
                         assert received["auth_present"] and received["synthetic_bearer_matches"]
                         print("PASS real Nginx FastCGI backend and absent/present Authorization semantics",identity["version"],flush=True)
                     finally:probe.unlink()
+                if fpm_backend:
+                    asset=status(req(ISSUER+"/src/admin-ui.js"),200,"public admin JavaScript asset")
+                    assert asset[2]==(ROOT/"src/admin-ui.js").read_bytes()
+                    assert asset[1].get("Content-Type","").split(";")[0] in ("application/javascript","text/javascript")
+                    for name in ("bootstrap.php","OAuth.php","admin-ui.css"):
+                        status(req(ISSUER+"/src/"+name),403,"private implementation path denied: "+name)
+                    print("PASS exact admin script allowlist, private src remains denied",flush=True)
                 meta=js(status(req(BASE+"/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"),200,"OAuth discovery"))
                 assert meta["issuer"]==ISSUER and meta["code_challenge_methods_supported"]==["S256"]
                 rm=js(status(req(BASE+"/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php"),200,"resource discovery"))
@@ -1723,9 +1730,15 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         page.locator('input[name="p"]').fill(admin_password)
                         page.locator('input[name="p"]').press("Enter")
                         page.wait_for_load_state("load")
-                        page.goto(admin_url)
-                        assert page.locator("#mcpoauth-overview").is_visible()
-                        assert not page.locator("#mcpoauth-tokens").is_visible()
+                        # Observe the real script load; a generic visibility assertion
+                        # alone obscures blocked assets and JS initialization failures.
+                        with page.expect_response(lambda response: urllib.parse.urlsplit(response.url).path==
+                                                  "/lib/plugins/mcpoauth/src/admin-ui.js") as asset_response:
+                            page.goto(admin_url)
+                        assert asset_response.value.status==200, "Admin JavaScript failed to load"
+                        from playwright.sync_api import expect
+                        expect(page.locator("#mcpoauth-overview")).to_be_visible(timeout=5000)
+                        expect(page.locator("#mcpoauth-tokens")).to_be_hidden(timeout=5000)
                         page.locator('#mcpoauth-admin nav a[href="#mcpoauth-config"]').click()
                         forms=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="save"]'))
                         assert forms.count()==1
@@ -1807,7 +1820,8 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     try:
                         for path in ("/data/mcpoauth/fixture-deny.txt","/%64ata/mcpoauth/fixture-deny.txt",
                                      "/data//mcpoauth/fixture-deny.txt","/data/mcpoauth/../mcpoauth/fixture-deny.txt",
-                                     "/conf/mcpoauth.path","/lib/plugins/mcpoauth/vendor/composer/installed.json"):
+                                     "/conf/mcpoauth.path","/lib/plugins/mcpoauth/vendor/composer/installed.json",
+                                     "/lib/plugins/mcpoauth/src/bootstrap.php"):
                             for method in ("GET","HEAD"):
                                 conn=http.client.HTTPConnection("127.0.0.1",18080,timeout=10)
                                 try:

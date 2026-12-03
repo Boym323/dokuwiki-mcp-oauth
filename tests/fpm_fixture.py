@@ -82,6 +82,12 @@ http {{
         location ^~ /inc/ {{ return 403; }}
         location ^~ /vendor/ {{ return 403; }}
         location ^~ /lib/plugins/mcpoauth/vendor/ {{ return 403; }}
+        # The admin page intentionally loads this one static public script.
+        # An exact match does not expose the rest of the implementation.
+        location = /lib/plugins/mcpoauth/src/admin-ui.js {{
+            try_files $uri =404;
+            add_header X-Content-Type-Options nosniff;
+        }}
         location ^~ /lib/plugins/mcpoauth/src/ {{ return 403; }}
         location ^~ /data/ {{
             # Only for the negative exposure tests, never a deployment example.
