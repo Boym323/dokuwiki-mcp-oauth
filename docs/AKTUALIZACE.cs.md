@@ -101,3 +101,7 @@ Nativní instalátor DokuWiki přepisuje soubory, ale bez seznamu deleted.files 
 ## Přechod v0.8.0 → v0.8.1
 
 Kompatibilní mezikrok zachovává PSR-7 2.13.6 a uzamyká všech 17 produkčních balíčků. Zálohujte kód, konfiguraci, data i privátní OAuth stav. Použijte pouze publikovaný ZIP v0.8.1 s ověřeným SHA-256; pokud není dostupný, neinstalujte kandidáta ani zdrojový ZIP. Aktualizaci provádějte při odstaveném MCP provozu, poté restartujte všechny PHP workery a ověřte verzi, stav OAuth, čtení, oprávnění a diagnostiku. Rollback ověřuje přesný původní strom kódu. PSR-7 3.x není součástí tohoto vydání; před jeho nasazením musí být samostatně ověřena migrace a návrat. Tento mezikrok není nezávislým bezpečnostním auditem ani vydáním v1.0.0.
+
+## Připravovaný přechod na PSR-7 3.x
+
+Serverový plugin v0.8.1 je povinný kompatibilní mezikrok pro aktualizaci prostřednictvím vestavěného updateru. Ze starší verze nejprve výslovně vyberte v0.8.1, ověřte zveřejněný ZIP a SHA-256, restartujte všechny PHP workery a ověřte provoz. Přímý upgrade ze staršího updateru na balíček s PSR-7 3.x není podporovaný: nativní overlay ponechává nadbytečné soubory a přesná kontrola má aktualizaci odmítnout. PR #46 mění závislosti a testuje skutečný přechod z vydané v0.8.1, přesnou kontrolu stromu souborů a rollback. Při přípravě používá vyšší číslo pouze v izolovaném testovacím ZIP (0.8.2), nikoli jako vydanou verzi. Instalujte PSR-7 3.x až po vydání samostatně schváleného a ověřeného release, nikdy z kandidáta CI s VERSION 0.8.1. Produkční nasazení PSR-7 3.x zatím není ověřeno.
