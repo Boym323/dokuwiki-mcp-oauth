@@ -8,7 +8,11 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
-- Aktualizace PSR-7 na 3.6.0 a ověřený lockfile. Povinný upgrade přes publikovanou v0.8.1; skutečná změna vendor, odmítnutí přímého přechodu ze starého updateru a přesný rollback v CI. Nové číslo vydání zatím nepřiřazeno.
+## v0.8.2 – 2026-12-03
+
+- Ověřená migrace ze skutečného vydání v0.8.1, odstranění pěti zastaralých souborů vendor, přesné obnovení původního stromu při rollbacku a opakovaný upgrade. Přímý upgrade z v0.8.0 na v0.8.2 zůstává nepodporovaný; použijte mezikrok v0.8.1.
+
+- Aktualizace PSR-7 na 3.6.0 a ověřený lockfile. Povinný upgrade přes publikovanou v0.8.1; skutečná změna vendor, odmítnutí přímého přechodu ze starého updateru a přesný rollback v CI.
 
 ## v0.8.1 – 2026-12-03
 

@@ -31,7 +31,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_RELEASE_TAG: v0.8.1
+          STABLE_RELEASE_TAG: v0.8.2
         run: |
           set -euo pipefail
           test "v$(tr -d '\r\n' < VERSION)" = "$STABLE_RELEASE_TAG"
@@ -238,6 +238,7 @@ jobs:
           p=Path(os.environ["RUNNER_TEMP"])
           name="mcpoauth-v0.8.0.zip"
           digest=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          assert digest=="d64449116be33098e6fbdce0601a07b0bff3364c65809ac26e6229b21b8e543d", "Published baseline ZIP differs from verified SHA-256"
           assert re.fullmatch(r"[a-f0-9]{64}  mcpoauth-v0\.8\.0\.zip\n?",(p/(name+".sha256")).read_text())
           assert (p/(name+".sha256")).read_text().split()[0]==digest
           print("PASS published v0.8.0 ZIP SHA-256 "+digest)
@@ -279,6 +280,7 @@ jobs:
           p=Path(os.environ["RUNNER_TEMP"])
           name="mcpoauth-v0.8.1.zip"
           digest=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          assert digest=="857cac0505ce3571dd50a17f55d2d41910c93617332ccd29b8a92f971b0bfe7a", "Published baseline ZIP differs from verified SHA-256"
           assert re.fullmatch(r"[a-f0-9]{64}  mcpoauth-v0\.8\.1\.zip\n?",(p/(name+".sha256")).read_text())
           assert (p/(name+".sha256")).read_text().split()[0]==digest
           print("PASS published v0.8.1 ZIP SHA-256 "+digest)
@@ -381,7 +383,7 @@ jobs:
           unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
           echo "PASS candidate upload/download round trip and SHA-256"
 
-  release-v081-stable:
+  release-v082-stable:
     # Publish only from the original repository's main branch after full validation.
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.artifact_roundtrip.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
     needs: [verify, artifact_roundtrip]
@@ -389,7 +391,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.8.1
+      group: mcpoauth-v0.8.2
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v8
@@ -409,12 +411,12 @@ jobs:
             exit 0
           fi
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.8.1"
-          gh release view v0.8.0 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.8.1 >/dev/null 2>&1; then
-            echo "v0.8.1 already exists; refusing to replace published assets."
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.8.2"
+          gh release view v0.8.1 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
+          if gh release view v0.8.2 >/dev/null 2>&1; then
+            echo "v0.8.2 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.8.1.zip
-          sha256sum mcpoauth-v0.8.1.zip > mcpoauth-v0.8.1.zip.sha256
-          gh release create v0.8.1 mcpoauth-v0.8.1.zip mcpoauth-v0.8.1.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.8.1 — Verified dependency transition and stabilization" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.8.2.zip
+          sha256sum mcpoauth-v0.8.2.zip > mcpoauth-v0.8.2.zip.sha256
+          gh release create v0.8.2 mcpoauth-v0.8.2.zip mcpoauth-v0.8.2.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.8.2 — PSR-7 3.6 and verified dependency migration" --notes-file release-notes.md
