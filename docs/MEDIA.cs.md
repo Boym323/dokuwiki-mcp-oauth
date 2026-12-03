@@ -1,4 +1,4 @@
-# Správa příloh – v0.6.4
+# Správa příloh – v0.7.0
 
 **Čeština** | [English](MEDIA.md)
 
@@ -36,7 +36,7 @@ Automatická záloha mime-backup-*.json obsahuje exists, mode, uid, gid, base64,
 | Diskový import vybraných binárních typů | výchozí vypnuto, volitelně 32/64/128/256/512 MiB |
 | Dávka core_uploadMediaFiles | 1–3 soubory, jednotlivý limit dle formátu/režimu, neatomická |
 | Inline Base64 | 64 KiB |
-| Picker export | 1 MiB |
+| Picker export | 1 MiB, až 4 MiB s guardem a dostatečnou pamětí obou procesů |
 | Stažení z HTTPS | connect 5 s, transfer 25 s |
 
 Původní paměťová cesta není streamování ani garance RAM hostu. Před opakováním částečně neúspěšné dávky načtěte skutečné cíle. Export do ChatGPT vyžaduje uživatelský souhlas a podporu klienta; větší přílohy stahujte nativním ACL odkazem. Import ze schválených přesných HTTPS domén nebo explicitně z veřejných HTTPS zdrojů kontroluje veřejnou IPv4, TLS, zakazuje proxy a redirecty. Veřejný režim vyžaduje nezávislou egress ochranu; nevkládejte signed URL do dokumentace.
@@ -47,7 +47,7 @@ V nastavení zvolte limit 32, 64, 128, 256 nebo 512 MiB a časový limit 25–18
 
 Každý přenos z autorizované HTTPS URL zachovává kontrolu originu, připnutí veřejné IPv4, TLS a zákaz redirectů. Bytes se ukládají do soukromého souboru s náhodným nonce, hash se počítá po blocích. Nativní jednorázový intent neobsahuje velký Base64 ani URL, pouze očekávanou velikost/hash a cílové ID. Nativní proces znovu ověří hash, identitu, ACL, guard, revizi a typ a uloží pomocí media_save na stejném filesystemu; neexistující cíl nepřepíše. Velký restore kopíruje historickou revizi po blocích. Předem vyžaduje volné místo na stagingu (limit + 64 MiB), během stahování opakovaně kontroluje rezervu a před archivací velké revize kontroluje volné místo v mediaolddir. Jde o konzervativní kontrolu, ne rezervaci disku nebo kvótu hostitele. Jedna streamovaná proxy operace současně přes privátní lock, nativní mutace stále pod společným výhradním guardem. Nedokončený incoming se odstraní při běžné chybě; osiřelý incoming po 15 minutách při dalším streamu, nativní stage při další nativní streamované mutaci pod výhradním guardem. Neodstraňujte zámky ručně za provozu. Při nejednoznačném timeoutu nejprve ověřte skutečný cíl a digest, neopakujte slepě.
 
-Ověřte core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stream_timeout_seconds. 128 MiB je ověřená cílová hodnota v izolovaném TLS testu (CI 47080332904, před finálním verzováním), 512 MiB je konfigurační strop, ne potvrzená kapacita klienta, DSM, reverse proxy ani PHP-FPM. Doporučený začátek na skutečném hostu 32 MiB, poté měřit 64 a 128 MiB. Sledujte peak RSS obou PHP workerů, dobu, volný disk, logy a historické revize. Export pickerem zůstává 1 MiB, přímá Base64 64 KiB, počet souborů 1–3. Před rollbackem nebo snížením limitu evidujte velké přílohy; soubory zůstávají, ale starší MCP nemusí umět jejich digest/nahrazení/obnovu/smazání. Použijte nativní správu s ACL, nemažte data.
+Ověřte core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stream_timeout_seconds. 128 MiB je ověřená cílová hodnota v izolovaném TLS testu (CI 47080332904, před finálním verzováním), 512 MiB je konfigurační strop, ne potvrzená kapacita klienta, DSM, reverse proxy ani PHP-FPM. Doporučený začátek na skutečném hostu 32 MiB, poté měřit 64 a 128 MiB. Sledujte peak RSS obou PHP workerů, dobu, volný disk, logy a historické revize. Export pickerem 1–4 MiB podle guardu a paměti, přímá Base64 64 KiB, počet souborů 1–3. Před rollbackem nebo snížením limitu evidujte velké přílohy; soubory zůstávají, ale starší MCP nemusí umět jejich digest/nahrazení/obnovu/smazání. Použijte nativní správu s ACL, nemažte data.
 
 ## 4. Nástroje a akceptační test
 
@@ -55,7 +55,7 @@ Ověřte core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, s
 - core_listMedia, core_searchMedia, core_getMediaInfo, core_getMediaHistory, core_getMediaUsage, core_getMedia, core_getMediaDigest a core_getMediaDownloadLink: čtení a metadata pod ACL.
 - core_uploadMedia/core_uploadMediaFile/core_uploadMediaFiles: nový cíl, nikdy nepřepisuje. core_replaceMedia/core_replaceMediaFile, core_deleteMedia a core_restoreMedia vyžadují revizi/hash a nativní oprávnění.
 - core_openMediaPicker a pomocné nástroje core_pickerProbeMediaFile, core_pickerUploadMediaFile, core_pickerReplaceMediaFile, core_pickerExportMedia: interakce klienta; core_probeMediaFile a core_inspectMediaFile pro diagnostiku tvaru vstupu.
-- core_appendMediaLinks: 1–3 odkazy na existující čitelné přílohy s očekávanou revizí a MD5 stránky. Vyžaduje wiki:read, wiki:write a wiki:media:read. Odkazy nemění ACL.
+- core_appendMediaLinks: 1–10 odkazů na existující čitelné přílohy s očekávanou revizí a MD5 stránky. Vyžaduje wiki:read, wiki:write a wiki:media:read. Odkazy nemění ACL.
 
 Ověřte malý syntetický soubor v testovacím namespace, digest, odmítnutí zakázaného cíle a stale revize; teprve poté skutečnou přílohu z ChatGPT. Obsahové kontroly nejsou antivirové: text UTF-8, JSON/XML syntax (bez DTD), ZIP metadata Office/3MF bez známých maker a aktivních komponent, binární hlavičky archivů/SQLite/PCAP/RouterOS backup. Zálohy nejsou ověřené jako obnovitelné. Citlivé soubory ukládejte do chráněných namespace, ideálně šifrované. Nepovolujte HTML, SVG, spustitelné soubory ani Office s makry.
 
@@ -70,3 +70,23 @@ Při aktivním diskovém režimu platí nastavený limit komprimované přílohy
 ### Kratší výhradní zamčení od v0.6.3
 
 Streamovaný upload a náhrada 3MF validují ZIP/XML v privátní fázi proxy před nativním voláním, bez držení výhradního zámku wiki. Jednorázový intent nese interní důkaz validace vázaný na přesnou velikost, SHA-256 a MIME. Nativní proces znovu ověří hash před a po převzetí stage, aktuální MIME, identitu, ACL, revizi a zápis. Důkaz není klientský parametr. Restore, digest, delete a ostatní formáty zachovávají původní rozsah zamčení. Celkový čas klientské operace může zahrnovat stahování, validaci a nativní zápis, nikoli jediný timeout. Sdílený zámek čeká asi 750 ms, výhradní konverze 1500 ms, při neúspěšné konverzi se obnoví sdílený zámek nebo požadavek skončí 503. Dlouhý souběh stále může vést k 503. Automaticky se opakuje pouze získání zámku, ne zápis. Ověřte cíl a digest po nejednoznačném výsledku. Zámek nikdy nemažte ani neměňte jeho inode za provozu.
+
+
+### Od v0.7.0 – čtecí inventář 
+
+`core_getMediaInventory` agreguje pouze aktuální metadata z nativního ACL-filtrovaného `core_listMedia`. Vyžaduje `wiki:read` a `wiki:media:read`, namespace a hloubku 1–3. Vrací počty a bajty za přesný namespace a poslední příponu; kořen má prázdný namespace. Nejvýše 10 000 položek a 200 skupin v každé dimenzi, při překročení zúžit dotaz. Nejde o úplný filesystemový inventář, historii, detekci duplicit ani důkaz pro smazání. Žádné čtení obsahu, další síťové požadavky ani mutace. Změny mezi voláními jsou možné.
+
+
+`core_auditMedia` (od v0.7.0) přijímá 1–3 výslovně zvolené ID a režim `duplicates` nebo `references`. Duplicity porovnává podle SHA-256 a velikosti ověřené revize; max. 32 MiB na soubor, 64 MiB na výzvu, nativní limit platí také. Reference jsou pouze počty viditelných indexovaných odkazů po nativní kontrole ACL a existence. Prázdný výsledek není důkaz osiřelosti. Výsledky mohou být dílčí, při busy se zastaví. Časový rozpočet 12 s pro zahájení další položky není tvrdý timeout již spuštěného RPC. Žádné automatické mazání. V0.7.0 zvyšuje limit `core_appendMediaLinks` na 10; upload zůstává 1–3 soubory.
+
+
+### Od v0.7.0 – bezpečné přenosy a předběžná kontrola
+
+`core_preflightMediaUpload` ověřuje cílovou politiku, nativní ACL, nepřítomnost cíle a MIME mapování bez stažení či zápisu přílohy. `core_uploadMediaFiles` volitelně přijímá `strict_preflight=true`, kdy všechny cíle projdou touto kontrolou ještě před prvním stažením; nejsou rezervovány a následné jednotlivé kontroly zůstávají povinné. Dávka je stále neatomická, 1–3 soubory.
+
+`core_copyMedia` a `core_moveMedia` vyžadují oba mediální scopes, konkrétní `source_media`, `source_revision`, `source_sha256` a nový cílový `media` stejné přípony. Přenos nejvýše 32 MiB a skutečný limit formátu, 3MF není v těchto operacích povoleno (velké soubory využívají stávající upload). Kopie může mít jiné ACL cíle, nepřenáší historii a zdroj nemění. Přesun/přejmenování navíc vyžaduje `confirm=true`, povolení obou ID, nativní ACL DELETE zdroje, historii a úplné stávající kontroly referencí včetně skrytých stránek. Neaktualizuje odkazy. Nejprve ověřená kopie bez přepsání, poté samostatná kontrolovaná delece zdroje s historií. Pokud druhá část selže, potvrzený cíl zůstává a výsledek je neúplný; znovu načíst obě ID, žádný automatický replay. Nejde o atomický přesun nebo bezpečné vymazání tajemství.
+
+
+### Od v0.7.0 – větší privátní export
+
+Picker může s dostupným nativním zámkem a konečným PHP memory_limit s rezervou alespoň 96 MiB v obou procesech exportovat nejvýše 4 MiB. Nativní čtení omezuje skutečné bajty před Base64 a ověřuje revizi/SHA-256 a ACL; pouze privátní `_meta` komponenty, žádná veřejná URL ani bajty v textu odpovědi. Bez zámku původní 1 MiB režim, při nedostatečném rozpočtu nativního procesu může být efektivní limit nižší než diagnostický údaj proxy. Pro větší soubory nativní přihlášený odkaz. Uložení do ChatGPT závisí na podpoře klienta a vyžaduje explicitní potvrzení; skutečný klient nebyl ověřen.

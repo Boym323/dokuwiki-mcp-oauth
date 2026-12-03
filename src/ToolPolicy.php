@@ -18,7 +18,7 @@ final class ToolPolicy
     // Picker fallback keeps URL resolution inside a user-authorized ChatGPT component.
     public const PICKER_URI='ui://mcpoauth/media-picker.html';
     // Media writes are controlled by an independent scope and explicit destination policy.
-    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia'];
+    private const MEDIA_READ = ['core_listMedia', 'core_getMediaInfo', 'core_getMediaHistory', 'core_getMediaUsage', 'core_getMedia', 'core_searchMedia','core_getMediaInventory','core_auditMedia','core_getMediaDigest','core_getMediaDownloadLink','core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile','core_inspectMediaFile','core_pickerExportMedia'];
     // The provider file ID is opaque metadata. It is not used for URL
     // resolution, authorization, destination paths, or native media intents.
     public static function validProviderFileId(mixed $id): bool {
@@ -32,10 +32,12 @@ final class ToolPolicy
         return $version === 'Release 2026-07-14c "Mort"';
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
-    private const MEDIA_WRITE = ['core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];
+    private const MEDIA_WRITE = ['core_preflightMediaUpload','core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];
+    private const MEDIA_TRANSFER=['core_copyMedia','core_moveMedia'];
+    public static function isMediaTransfer(string $name): bool {return in_array($name,self::MEDIA_TRANSFER,true);}
     public static function isBatchUpload(string $name): bool {return $name==='core_uploadMediaFiles';}
     public static function isMediaLink(string $name): bool {return $name==='core_appendMediaLinks';}
-    public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true)||self::isBatchUpload($name);}
+    public static function isMediaWrite(string $name): bool {return in_array($name,self::MEDIA_WRITE,true)||self::isBatchUpload($name)||self::isMediaTransfer($name);}
     public static function isFileWrite(string $name): bool {return in_array($name,['core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'],true);}
     public static function mediaWriteTools(): array {return self::MEDIA_WRITE;}
     private const ARGUMENTS = [
@@ -56,9 +58,14 @@ final class ToolPolicy
         'core_pickerUploadMediaFile'=>['media','file'],
         'core_pickerReplaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_searchMedia'=>['namespace','depth','query','limit','offset'],
+        'core_getMediaInventory'=>['namespace','depth'],
+        'core_auditMedia'=>['media_ids','mode'],
         'core_uploadMedia'=>['media','base64','sha256'],
         'core_uploadMediaFile'=>['media','file'],
-        'core_uploadMediaFiles'=>['media_ids','files'],
+        'core_uploadMediaFiles'=>['media_ids','files','strict_preflight'],
+        'core_preflightMediaUpload'=>['media'],
+        'core_copyMedia'=>['media','source_media','source_revision','source_sha256'],
+        'core_moveMedia'=>['media','source_media','source_revision','source_sha256','confirm'],
         'core_appendMediaLinks'=>['page','media_ids','expected_revision','expected_hash'],
         'core_replaceMediaFile'=>['media','file','expected_revision','expected_sha256'],
         'core_replaceMedia'=>['media','base64','sha256','expected_revision','expected_sha256'],
@@ -108,6 +115,7 @@ final class ToolPolicy
         if(in_array('wiki:write',$scopes,true)) $tools=array_merge($tools,self::WRITE);
         if(in_array('wiki:write',$scopes,true)&&in_array('wiki:delete',$scopes,true)) $tools[]='core_deletePage';
         if(in_array('wiki:media:write',$scopes,true)) $tools=array_merge($tools,self::MEDIA_WRITE,['core_uploadMediaFiles']);
+        if(in_array('wiki:media:write',$scopes,true)&&in_array('wiki:media:read',$scopes,true)) $tools=array_merge($tools,self::MEDIA_TRANSFER);
         if(in_array('wiki:write',$scopes,true)&&in_array('wiki:media:read',$scopes,true)) $tools[]='core_appendMediaLinks';
         return $tools;
     }
@@ -116,6 +124,7 @@ final class ToolPolicy
     public static function requiredScopes(string $name): array {
         if($name==='core_deletePage') return ['wiki:read','wiki:write','wiki:delete'];
         if(self::isMediaLink($name)) return ['wiki:read','wiki:write','wiki:media:read'];
+        if(self::isMediaTransfer($name)) return ['wiki:read','wiki:media:read','wiki:media:write'];
         if(self::isMediaWrite($name)) return ['wiki:read','wiki:media:write'];
         if(self::isMediaRead($name)) return ['wiki:read','wiki:media:read'];
         if(in_array($name,self::WRITE,true)) return ['wiki:read','wiki:write'];
@@ -168,12 +177,13 @@ final class ToolPolicy
         if(self::isBatchUpload($name)||self::isMediaLink($name)) {
             if($privateIntent) throw new DomainException('Composite intent denied');
             $ids=$arguments->media_ids??null;
-            if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>3) throw new DomainException('Invalid media batch');
+            if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>(self::isMediaLink($name)?10:3)) throw new DomainException('Invalid media batch');
             foreach($ids as $id) {
                 if(!is_string($id)||strlen($id)>255||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/D',$id)) throw new DomainException('Invalid media ID');
             }
             if(count(array_unique($ids))!==count($ids)) throw new DomainException('Duplicate media ID');
             if(self::isBatchUpload($name)) {
+                if(property_exists($arguments,'strict_preflight')&&!is_bool($arguments->strict_preflight)) throw new DomainException('Invalid preflight flag');
                 $files=$arguments->files??null;
                 if(!is_array($files)||!array_is_list($files)||count($files)!==count($ids)) throw new DomainException('Invalid file batch');
                 foreach($ids as $i=>$id) self::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call','params'=>(object)['name'=>'core_uploadMediaFile','arguments'=>(object)['media'=>$id,'file'=>$files[$i]]]],$scopes);
@@ -181,6 +191,21 @@ final class ToolPolicy
                 $page=$arguments->page??null;
                 if(!is_string($page)||strlen($page)>255||!preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*$/D',$page)||!is_int($arguments->expected_revision??null)||$arguments->expected_revision<1||!is_string($arguments->expected_hash??null)||!preg_match('/^[a-f0-9]{32}$/D',$arguments->expected_hash)) throw new DomainException('Invalid page link precondition');
             }
+            return;
+        }
+        if($name==='core_getMediaInventory' && $privateIntent) throw new DomainException('Composite intent denied');
+        if($name==='core_auditMedia') {
+            if($privateIntent) throw new DomainException('Composite intent denied');
+            $ids=$arguments->media_ids??null;$mode=$arguments->mode??null;
+            if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>3||
+                !in_array($mode,['duplicates','references'],true)) throw new DomainException('Invalid audit selection');
+            foreach($ids as $id) {
+                if(!is_string($id)) throw new DomainException('Invalid audit ID');
+                self::assertAllowed((object)['jsonrpc'=>'2.0','method'=>'tools/call',
+                    'params'=>(object)['name'=>$mode==='duplicates'?'core_getMediaDigest':'core_getMediaUsage',
+                        'arguments'=>(object)['media'=>$id]]],$scopes);
+            }
+            if(count(array_unique($ids))!==count($ids)) throw new DomainException('Duplicate audit ID');
             return;
         }
         // Deliberately separate, read-only shape inspection. Never forward its
@@ -212,7 +237,7 @@ final class ToolPolicy
         if (self::isMediaRead($name)&&!in_array($name,['core_probeMediaFile','core_openMediaPicker','core_pickerProbeMediaFile'],true)) {
             // Conservative ASCII IDs for the first iteration; no path traversal,
             // wildcard ACL probes, regex patterns, URL encoding or ambiguous IDs.
-            $list = in_array($name,['core_listMedia','core_searchMedia'],true);
+            $list = in_array($name,['core_listMedia','core_searchMedia','core_getMediaInventory'],true);
             $id = $list ? ($arguments->namespace ?? '') : ($arguments->media ?? '');
             if ($name==='core_searchMedia' && (!is_string($arguments->query??null) ||
                 !preg_match('/^[a-zA-Z0-9_.: -]{1,100}$/D',$arguments->query) || trim($arguments->query)==='' ||
@@ -240,7 +265,18 @@ final class ToolPolicy
                     ($stagedIntent?property_exists($arguments,'base64'):(!is_string($b)||strlen($b)<4||strlen($b)>($privateIntent?16777216:87384))))
                     throw new DomainException('Invalid media bytes or SHA-256');
             }
-            if(!in_array($name,['core_uploadMedia','core_uploadMediaFile','core_pickerUploadMediaFile'],true)) {
+            if(self::isMediaTransfer($name)) {
+                $source=$arguments->source_media??null;
+                if(!is_string($source)||strlen($source)>255||$source===$id||
+                    !preg_match('/^[a-z0-9_][a-z0-9_-]*(?::[a-z0-9_][a-z0-9_-]*)*:[a-z0-9_][a-z0-9_-]*(?:\.tar(?=\.gz$|\.bz2$|\.xz$))?\.[a-z0-9]+$/D',$source)||
+                    pathinfo($source,PATHINFO_EXTENSION)!==pathinfo($id,PATHINFO_EXTENSION)||
+                    pathinfo($id,PATHINFO_EXTENSION)==='3mf'||
+                    !is_int($arguments->source_revision??null)||$arguments->source_revision<1||
+                    !$hash($arguments->source_sha256??null)||($name==='core_moveMedia'&&($arguments->confirm??null)!==true))
+                    throw new DomainException('Invalid media transfer');
+                return;
+            }
+            if(!in_array($name,['core_preflightMediaUpload','core_uploadMedia','core_uploadMediaFile','core_pickerUploadMediaFile'],true)) {
                 $rev=$arguments->expected_revision??null;$expected=$arguments->expected_sha256??null;
                 if(!is_int($rev)||$rev<0||($rev===0?
                     ($name!=='core_restoreMedia'||$expected!==''):!$hash($expected)))

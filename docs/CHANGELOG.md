@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.7.0 – 2026-12-03
+
+- Privátní picker export až 4 MiB při dostupném nativním zámku a dostatečné paměti obou PHP procesů; nativní limit skutečných bajtů a SHA-256, původní režim 1 MiB zachován.
+- Předběžná nativní kontrola cíle, volitelný striktní preflight dávky, bezpečná kopie a explicitní neatomický přesun/přejmenování stejné přípony s ověřením zdrojové revize a SHA-256, bez přepisu, s referenční kontrolou a historií při mazání. Limit 32 MiB dle formátu, bez 3MF.
+- Čtecí inventář příloh podle namespace a přípon; omezený SHA-256 audit explicitně vybraných příloh a počty viditelných indexovaných referencí s nativní ACL. Limit nativního digestu pro audit, dílčí výsledky a zastavení při busy; bez automatického mazání. Připojení až 10 odkazů najednou.
+
 ## v0.6.4 – 2026-12-03
 
 - Volitelný režim mazání celé wiki: samotná `*` v seznamu `delete_pages` pouze se zápisem celé wiki (`write_pages=['*']`). Výchozí zákaz, samostatný OAuth scope a revokace při změně, přesné ID jednotlivého cíle, nativní ACL, preconditions, viditelné indexované zpětné odkazy a historie beze změny. Nový diagnostický příznak `page_delete_acl_all`; žádné hromadné mazání ani automatické povolení při aktualizaci.

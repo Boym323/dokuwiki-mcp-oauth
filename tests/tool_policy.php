@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../src/ToolPolicy.php';
+require __DIR__ . '/../src/MediaInventory.php';
+require __DIR__ . '/../src/Upstream.php';
+require __DIR__ . '/../src/MediaAudit.php';
 
 use DokuWikiMcpOAuth\ToolPolicy;
 
@@ -49,7 +52,77 @@ foreach([
         throw new RuntimeException('Wildcard deletion target policy failed');
 }
 echo "PASS wildcard deletion configuration and independent write boundary\n";
+$inventoryItems=[
+    ['id'=>'wiki:a.pdf','size'=>12,'permission'=>1,'author'=>'private'],
+    ['id'=>'wiki:sub:b.pdf','size'=>7,'permission'=>8],
+    ['id'=>'wiki:c.txt','size'=>1,'permission'=>1],
+];
+$report=\DokuWikiMcpOAuth\MediaInventory::summarize($inventoryItems,'wiki',2);
+if($report['count']!==3||$report['bytes']!==20||
+    $report['by_extension']!==[['extension'=>'pdf','count'=>2,'bytes'=>19],['extension'=>'txt','count'=>1,'bytes'=>1]]||
+    $report['by_namespace']!==[['namespace'=>'wiki','count'=>2,'bytes'=>13],['namespace'=>'wiki:sub','count'=>1,'bytes'=>7]]||
+    str_contains(json_encode($report),'private')) throw new RuntimeException('Inventory totals or metadata minimization failed');
+foreach([
+    [['id'=>'secret:a.pdf','size'=>1,'permission'=>1]],
+    [['id'=>'wiki:a.pdf','size'=>1,'permission'=>0]],
+    [['id'=>'wiki:a.pdf','size'=>-1,'permission'=>1]],
+    [$inventoryItems[0],$inventoryItems[0]],
+    array_fill(0,10001,$inventoryItems[0]),
+    array_map(static fn($n)=>['id'=>'wiki:ns'.$n.':a.pdf','size'=>1,'permission'=>1],range(1,201)),
+] as $bad) {
+    try {
+        \DokuWikiMcpOAuth\MediaInventory::summarize($bad,'wiki',2);
+        throw new RuntimeException('Invalid inventory accepted');
+    } catch (DomainException) {}
+}
+echo "PASS inventory totals, minimization and bounds\n";
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf','wiki:c.pdf'],'duplicates',
+    static fn($id,$mode,$cap)=>['ok'=>true,'id'=>$id,'revision'=>123,'size'=>10,'sha256'=>str_repeat($id==='wiki:c.pdf'?'b':'a',64)]);
+if(!$audit['complete']||count($audit['duplicate_groups'])!==1||count($audit['duplicate_groups'][0]['members'])!==2)
+    throw new RuntimeException('Audit exact duplicates failed');
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf'],'references',
+    static fn($id,$mode,$cap)=>$id==='wiki:a.pdf'?[]:['wiki:example']);
+if($audit['items'][0]['reference_state']!=='no_visible_indexed_references'||
+    $audit['items'][1]['visible_indexed_reference_count']!==1) throw new RuntimeException('Reference audit failed');
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf','wiki:c.pdf'],'duplicates',
+    static fn($id,$mode,$cap)=>['ok'=>true,'id'=>$id,'revision'=>123,'size'=>$cap,'sha256'=>str_repeat('a',64)]);
+if($audit['complete']||$audit['items'][2]['status']!=='not_attempted') throw new RuntimeException('Audit byte bound failed');
+$audit=\DokuWikiMcpOAuth\MediaAudit::run(['wiki:a.pdf','wiki:b.pdf'],'duplicates',
+    static fn($id,$mode,$cap)=>['ok'=>false,'error'=>'media_guard_busy']);
+if($audit['complete']||$audit['items'][0]['status']!=='busy'||$audit['items'][1]['status']!=='not_attempted')
+    throw new RuntimeException('Audit busy stop failed');
+echo "PASS bounded duplicate and reference audit\n";
+$transfer=['media'=>'wiki:copy.pdf','source_media'=>'wiki:source.pdf','source_revision'=>123,'source_sha256'=>$sha];
+$transferScopes=['wiki:read','wiki:media:read','wiki:media:write'];
 $cases = [
+    ['preflight valid',$call('core_preflightMediaUpload',['media'=>'wiki:copy.pdf']),$mediaWrite,true],
+    ['preflight read only denied',$call('core_preflightMediaUpload',['media'=>'wiki:copy.pdf']),$read,false],
+    ['strict batch flag',$call('core_uploadMediaFiles',$batch+['strict_preflight'=>true]),$mediaWrite,true],
+    ['strict batch flag string denied',$call('core_uploadMediaFiles',$batch+['strict_preflight'=>'true']),$mediaWrite,false],
+    ['copy valid',$call('core_copyMedia',$transfer),$transferScopes,true],
+    ['copy requires read',$call('core_copyMedia',$transfer),$mediaWrite,false],
+    ['copy requires write',$call('core_copyMedia',$transfer),$read,false],
+    ['copy source equals target',$call('core_copyMedia',array_replace($transfer,['source_media'=>'wiki:copy.pdf'])),$transferScopes,false],
+    ['copy source extension differs',$call('core_copyMedia',array_replace($transfer,['source_media'=>'wiki:source.png'])),$transferScopes,false],
+    ['copy source traversal',$call('core_copyMedia',array_replace($transfer,['source_media'=>'wiki:../source.pdf'])),$transferScopes,false],
+    ['copy 3mf restricted',$call('core_copyMedia',array_replace($transfer,['source_media'=>'wiki:source.3mf','media'=>'wiki:copy.3mf'])),$transferScopes,false],
+    ['copy source revision required',$call('core_copyMedia',array_replace($transfer,['source_revision'=>0])),$transferScopes,false],
+    ['move explicit',$call('core_moveMedia',$transfer+['confirm'=>true]),$transferScopes,true],
+    ['move confirmation required',$call('core_moveMedia',$transfer),$transferScopes,false],
+    ['move false confirmation denied',$call('core_moveMedia',$transfer+['confirm'=>false]),$transferScopes,false],
+    ['audit read',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf','wiki:b.pdf'],'mode'=>'duplicates']),$read,true],
+    ['audit read scope denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf'],'mode'=>'references']),$baseRead,false],
+    ['audit duplicate IDs denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf','wiki:a.pdf'],'mode'=>'duplicates']),$read,false],
+    ['audit traversal denied',$call('core_auditMedia',['media_ids'=>['../a.pdf'],'mode'=>'duplicates']),$read,false],
+    ['audit invalid mode denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf'],'mode'=>'delete']),$read,false],
+    ['audit oversized selection denied',$call('core_auditMedia',['media_ids'=>['wiki:a.pdf','wiki:b.pdf','wiki:c.pdf','wiki:d.pdf'],'mode'=>'duplicates']),$read,false],
+    ['ten links valid',$call('core_appendMediaLinks',array_replace($links,['media_ids'=>array_map(static fn($n)=>'wiki:a'.$n.'.pdf',range(1,10))])),$linkScopes,true],
+    ['eleven links denied',$call('core_appendMediaLinks',array_replace($links,['media_ids'=>array_map(static fn($n)=>'wiki:a'.$n.'.pdf',range(1,11))])),$linkScopes,false],
+    ['inventory read',$call('core_getMediaInventory',['namespace'=>'wiki','depth'=>2]),$read,true],
+    ['inventory denied without media read',$call('core_getMediaInventory',[]),$baseRead,false],
+    ['inventory depth bound',$call('core_getMediaInventory',['depth'=>4]),$read,false],
+    ['inventory traversal denied',$call('core_getMediaInventory',['namespace'=>'../secret']),$read,false],
+    ['inventory extra arg denied',$call('core_getMediaInventory',['hash'=>true]),$read,false],
     ['explicit delete valid',$call('core_deletePage',$delete),$deleteScopes,true],
     ['delete denied without delete scope',$call('core_deletePage',$delete),$write,false],
     ['delete denied without write scope',$call('core_deletePage',$delete),['wiki:read','wiki:delete'],false],
@@ -222,7 +295,7 @@ foreach(range(0,31) as $mask) {
     $all=['wiki:read','wiki:write','wiki:media:read','wiki:media:write','wiki:delete'];$scopes=[];
     foreach($all as $i=>$scope) if($mask&(1<<$i)) $scopes[]=$scope;
     $allowed=ToolPolicy::allowedTools($scopes);
-    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_appendMediaLinks'=>7,'core_deletePage'=>19] as $name=>$bits) {
+    foreach(['core_getPage'=>1,'core_savePage'=>3,'core_getMedia'=>5,'core_uploadMedia'=>9,'core_getAccessStatus'=>1,'core_uploadMediaFiles'=>9,'core_preflightMediaUpload'=>9,'core_copyMedia'=>13,'core_moveMedia'=>13,'core_auditMedia'=>5,'core_getMediaInventory'=>5,'core_appendMediaLinks'=>7,'core_deletePage'=>19] as $name=>$bits) {
         if(in_array($name,$allowed,true)!==(($mask&$bits)===$bits)) throw new RuntimeException('Scope matrix failed');
     }
 }

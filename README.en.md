@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.6.4. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.7.0. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -36,9 +36,11 @@ The administration interface follows the wiki's Czech or English language; other
 
 ## Attachments
 
+- Attachment inventory by namespace and extension, bounded SHA-256 duplicate audit and visible reference counts; empty references do not establish safe deletion.
+- Native destination preflight and optional strict batch preflight; copy and explicit non-atomic same-extension move/rename, no overwrite, up to 32 MiB subject to format (excluding 3MF), retaining original-ID history on deletion.
 - Upload one or a batch of 1–3 real attachments to destinations allowed by ACL and configured attachment policy; batch uploads never overwrite and are not atomic. After partial failure, re-read destinations before retrying.
-- Append 1–3 links to existing readable attachments after reading the current page revision and MD5. Linking does not alter media ACL; filenames may become visible to page readers.
-- Export a readable attachment into ChatGPT via the picker after explicit consent and SHA-256 verification, max 1 MiB. File library availability depends on the client; larger files use native ACL-aware download links.
+- Append 1–10 links to existing readable attachments after reading the current page revision and MD5. Linking does not alter media ACL; filenames may become visible to page readers.
+- Export a readable attachment into ChatGPT via the picker after explicit consent and SHA-256 verification, max 4 MiB with native guard and sufficient memory in both PHP workers, otherwise 1 MiB. File library availability depends on the client; larger files use native ACL-aware download links.
 - Import PDF, ZIP and selected images up to 12 MiB only with a finite PHP memory_limit and at least 192 MiB remaining in both PHP processes; otherwise 8 MiB. Other formats remain at 8 MiB, model Base64 at 64 KiB. This is the legacy buffered path, not a host RAM guarantee. After rollback to v0.5.0, attachments above 8 MiB may require native media management.
 - Admin overview groups saved exact destinations by namespace without broadening permissions.
 

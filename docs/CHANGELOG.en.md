@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.7.0 – 2026-12-03
+
+- Private picker export up to 4 MiB with native guard and sufficient memory in both PHP workers; native actual-byte cap and SHA-256, original 1 MiB path retained.
+- Native destination preflight, optional strict batch preflight, safe same-extension copy and explicit non-atomic move/rename with source revision and SHA-256 checks, no overwrite, reference checks and retained source history on deletion. 32 MiB cap subject to format, excluding 3MF.
+- Read-only attachment inventory by namespace and extension; bounded SHA-256 audit of explicitly selected files and counts of visible indexed references with native ACL. Native digest cap for audits, partial results and stop on busy; no automatic deletion. Append up to 10 attachment links at once.
+
 ## v0.6.4 – 2026-12-03
 
 - Optional wiki-wide page deletion: `*` alone in `delete_pages` only with wiki-wide writes (`write_pages=['*']`). Default deny, independent OAuth scope and revocation on policy changes, exact individual target IDs, native ACL, preconditions, visible indexed backlinks and history unchanged. New `page_delete_acl_all` diagnostic flag; no bulk deletion or implicit enablement on upgrade.

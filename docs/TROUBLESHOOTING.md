@@ -71,7 +71,7 @@ Current limits: ChatGPT connectivity and controlled writes were verified on one 
 | Automatic MIME write blocked | Inspect mode, UID/GID and reason in administration; DSM group ACLs require manual preview. |
 | Missing media scope | core_getAccessStatus and new consent; discovery is not a grant. |
 | ACL / guard / revision | Check target ACL and guard; reread revision/digest. |
-| Large file | STL max 8 MiB, picker export 1 MiB; see limits. |
+| Large file | Disk import subject to configuration and format, up to 512 MiB configuration ceiling; picker 1–4 MiB depending on guard and memory. |
 
 [Attachment management](MEDIA.md).
 
@@ -82,3 +82,6 @@ Disk transfer: stream_busy indicates a held lane or recent orphan stage; stream_
 Streamed 3MF: media_mime_denied means rejected ZIP, CRC, OPC/XML or expansion limits; media_validation_timeout means validation exceeded its time budget. See [3MF limits](MEDIA.md). Raising the attachment size does not raise ZIP/XML safety bounds.
 
 Since v0.6.3: media_guard_busy remains a protective HTTP 503 with Retry-After: 5. Ordinary HTML GET/HEAD navigation gets a bilingual explanation; API JSON is unchanged. core_getAccessStatus reports media_guard_shared_wait_ms=750 and media_guard_exclusive_wait_ms=1500; guard_ready means configured, not presently unlocked. Logs mcpoauth: 3mf prevalidation elapsed_ms and media guard exclusive wait_ms/elapsed_ms allow comparison; elapsed is measured until the shutdown callback begins, not exact full release. No file contents, URLs or tokens are logged. For persistent failures inspect PHP workers/logs; never remove the lock. Reread target and hash after ambiguous writes.
+
+
+Since v0.7.0: an incomplete audit is a partial result, not evidence that a file or references are absent. After an incomplete `core_moveMedia`, re-read source and destination; never automatically retry. Transfer never overwrites the destination or updates links. Preflight is not a reservation. For private export check guard, both PHP workers' memory_limit, client support and `picker_export_max_bytes` (proxy ceiling).
