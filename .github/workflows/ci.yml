@@ -294,43 +294,7 @@ jobs:
           test -s release-notes.md
           sha256sum -c mcpoauth-candidate.zip.sha256
           unzip -tq mcpoauth-candidate.zip
-          unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+    # Publish only from the original repository's main branch after full validation.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: mcpoauth-v0.8.0
-      cancel-in-progress: false
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: mcpoauth-candidate
-          path: release
-      - name: Publish stable once
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          cd release
-          current_main=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
-          if [ "$current_main" != "$GITHUB_SHA" ]; then
-            echo "Main changed during verification; refusing to publish a stale candidate."
-            exit 0
-          fi
-          sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.8.0"
-          gh release view v0.7.3 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.8.0 >/dev/null 2>&1; then
-            echo "v0.8.0 already exists; refusing to replace published assets."
-            exit 0
-          fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.8.0.zip
-          sha256sum mcpoauth-v0.8.0.zip > mcpoauth-v0.8.0.zip.sha256
-          gh release create v0.8.0 mcpoauth-v0.8.0.zip mcpoauth-v0.8.0.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.8.0 — Monitoring and diagnostics" --notes-file release-notes.md
-
+          unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
           echo "PASS candidate upload/download round trip and SHA-256"
 
   release-v080-stable:
