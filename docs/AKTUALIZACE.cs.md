@@ -74,3 +74,8 @@ Dosavadní konfigurace i oprávnění zůstávají beze změny. Režim mazání 
 ## Přechod v0.6.4 → v0.7.0
 
 Zálohujte kód, data, historii a stav OAuth; ponechte existující lock inode a ACL. Po instalaci odstavte/restartujte PHP workery. Nastavení a scopes se nemění, nové přenosy vyžadují oba mediální scopes a platnou ACL/politiku. Ověřte inventář, audit v testovacím namespace, preflight dávky, kopii a přesun pouze postradatelných nereferencovaných příloh, digest a historii; skutečný export pickerem vyžaduje podporu klienta. Před rollbackem ověřte neúplné operace a oba cíle/zdroje; návrat kódu nevrací soubory ani odkazy. [Správa příloh](MEDIA.cs.md).
+
+
+## Přechod v0.7.0 → v0.7.1
+
+Zálohujte kód, data a OAuth stav, zachovejte guard a jeho ACL. Po instalaci odstavte/restartujte PHP workery. Oprávnění a konfigurace se nemění. Obnovte katalog nástrojů a ověřte nedestruktivní `core_preflightMediaMove` s čerstvou testovací přílohou a přesnou revizí/SHA-256; při blokaci zkontrolujte administrátorský PHP log (reason=). Neznámá syntaxe zůstává blokována, nejde o automatickou kompatibilitu všech pluginů. Při rollbacku nepřepisujte přílohy ani historii.

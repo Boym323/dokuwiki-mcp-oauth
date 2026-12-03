@@ -74,3 +74,8 @@ Existing configuration and permissions remain unchanged. Explicitly opt in to wi
 ## Upgrade v0.6.4 → v0.7.0
 
 Back up code, data, history and OAuth state; preserve the existing lock inode and ACL. Drain/restart PHP workers after installation. Settings/scopes remain unchanged; new transfers require both media scopes and native ACL/policy. Verify inventory, audit in a test namespace, batch preflight, copy and move of disposable unreferenced files, digests and history; actual picker export requires client support. Before rollback review incomplete operations and both source/destination IDs; code rollback does not revert files or links. [Attachment management](MEDIA.md).
+
+
+## Upgrade v0.7.0 → v0.7.1
+
+Back up code, data and OAuth state; preserve guard and ACL. Drain/restart PHP workers after installation. Permissions and configuration do not change. Refresh tool discovery and run non-mutating `core_preflightMediaMove` on a fresh disposable attachment with exact revision/SHA-256; on denial inspect administrator PHP logs (reason=). Unknown syntax remains blocked; this is not automatic compatibility with all plugins. Code rollback does not overwrite attachments or history.

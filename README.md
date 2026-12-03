@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.7.0. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.7.1. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -36,6 +36,7 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 
 ## Přílohy
 
+- Nedestruktivní preflight přesunu a kategorizace blokací referenční kontroly v serverovém logu; ochrany skrytých referencí zachovány.
 - Inventář příloh podle namespace a přípon, omezený SHA-256 audit duplicit a viditelných referencí; prázdné reference nejsou důkazem bezpečného smazání.
 - Předběžná kontrola cíle a volitelný striktní preflight dávky; kopie a explicitní neatomický přesun/přejmenování stejné přípony, bez přepisu, do 32 MiB dle formátu (bez 3MF), s historií původního ID při smazání.
 - Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do cílů podle ACL a nastaveného režimu příloh; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.

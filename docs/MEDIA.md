@@ -1,4 +1,4 @@
-# Attachment management – v0.7.0
+# Attachment management – v0.7.1
 
 [Čeština](MEDIA.cs.md) | **English**
 
@@ -90,3 +90,8 @@ Streamed 3MF upload/replace validates ZIP/XML in the private proxy phase before 
 ### Since v0.7.0 – larger private export
 
 With the native guard and a finite PHP memory_limit leaving at least 96 MiB in both workers, the picker can export up to 4 MiB. Native reads cap actual bytes before Base64 and verify revision/SHA-256 and ACL; private component `_meta` only, no public URL or response-text bytes. Without a guard the original 1 MiB path remains; a lower native worker budget can reduce the effective limit below the proxy diagnostic. Larger files use a native authenticated download link. Saving into ChatGPT depends on client support and explicit user confirmation; the real client remains unverified.
+
+
+### Move diagnostics – v0.7.1
+
+`core_preflightMediaMove` takes the same destination, source, revision and SHA-256 as move (without `confirm`). Under the native guard checks source DELETE permission, both ID policies, target absence, MIME mapping, source revision/digest, history setting and the full conservative reference scan. Does not validate file content or move or reserve the target; all checks repeat on move. In PHP logs look for `mcpoauth: media reference scan blocked reason=`; e.g. `unreviewed_plugin` (optional sanitized syntax identifier), `dynamic_html_php`, `deadline`, `page_size_limit`, `page_count_limit`, `total_size_limit`, `symlink`, `page_path_mismatch`, `page_read_failed`, `scan_exception`, `literal_name_match`, `indexed_reference`, `parsed_reference`. MCP error remains generic; logs omit hidden page IDs, paths, contents and exception messages. Do not allow unknown syntax without review. A literal filename in documentation still conservatively blocks deletion even without indexed links; test with a fresh ID not yet recorded in wiki pages.

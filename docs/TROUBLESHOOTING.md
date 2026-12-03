@@ -85,3 +85,6 @@ Since v0.6.3: media_guard_busy remains a protective HTTP 503 with Retry-After: 5
 
 
 Since v0.7.0: an incomplete audit is a partial result, not evidence that a file or references are absent. After an incomplete `core_moveMedia`, re-read source and destination; never automatically retry. Transfer never overwrites the destination or updates links. Preflight is not a reservation. For private export check guard, both PHP workers' memory_limit, client support and `picker_export_max_bytes` (proxy ceiling).
+
+
+For `media_reference_check_incomplete`, use `core_preflightMediaMove` (since v0.7.1) and look for `mcpoauth: media reference scan blocked reason=` in administrator PHP logs. The reason is not returned to the client to avoid exposing hidden pages. An `unreviewed_plugin` identifier is for subsequent security review only. Zero indexed references do not establish safe move or deletion. See [attachment management](MEDIA.md).

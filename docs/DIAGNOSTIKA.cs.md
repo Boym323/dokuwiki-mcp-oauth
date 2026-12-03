@@ -85,3 +85,6 @@ Od v0.6.3: media_guard_busy je nadále bezpečnostní HTTP 503 s Retry-After: 5.
 
 
 Od v0.7.0: neúplný audit znamená dílčí výsledek, nikoli neexistenci souboru nebo referencí. U `core_moveMedia` s neúplným výsledkem načtěte zdroj i cíl, neprovádějte automatické opakování. Přenos nepřepisuje cíl a neaktualizuje odkazy. Preflight není rezervace cíle. U privátního exportu ověřte guard, memory_limit obou PHP workerů, podporu klienta a skutečný `picker_export_max_bytes` (horní hranice proxy).
+
+
+Při `media_reference_check_incomplete` použijte `core_preflightMediaMove` (od v0.7.1) a v administrátorském PHP logu vyhledejte `mcpoauth: media reference scan blocked reason=`. Příčina se nevrací klientovi, aby neprozradila skryté stránky. Pokud je důvod `unreviewed_plugin`, identifikátor pluginu slouží pouze k následné bezpečnostní revizi. Nelze automaticky považovat nulové indexované reference za bezpečný přesun nebo mazání. Viz [správa příloh](MEDIA.cs.md).

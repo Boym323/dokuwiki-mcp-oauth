@@ -2,7 +2,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v0.7.0. See GitHub Releases for publication status and verified installation packages.**
+**Code version: v0.7.1. See GitHub Releases for publication status and verified installation packages.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -36,6 +36,7 @@ The administration interface follows the wiki's Czech or English language; other
 
 ## Attachments
 
+- Non-mutating move preflight and categorized reference-scan blockers in server logs; hidden-reference protections retained.
 - Attachment inventory by namespace and extension, bounded SHA-256 duplicate audit and visible reference counts; empty references do not establish safe deletion.
 - Native destination preflight and optional strict batch preflight; copy and explicit non-atomic same-extension move/rename, no overwrite, up to 32 MiB subject to format (excluding 3MF), retaining original-ID history on deletion.
 - Upload one or a batch of 1–3 real attachments to destinations allowed by ACL and configured attachment policy; batch uploads never overwrite and are not atomic. After partial failure, re-read destinations before retrying.

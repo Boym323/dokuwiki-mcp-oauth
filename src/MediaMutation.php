@@ -319,6 +319,15 @@ final class MediaMutation {
         $copy=self::snapshot($old,$limit);
         if($copy===null||$copy['size']!==$current['size']||!hash_equals($current['sha256'],$copy['sha256'])) self::denied('media_archive_unconfirmed');
     }
+    // Server-side diagnostic only. Never return page IDs, paths, raw syntax,
+    // parser payloads, exception messages or reference locations to MCP.
+    private static function referenceBlocked(string $reason,string $code='media_reference_check_incomplete',mixed $plugin=null): never {
+        $suffix='';
+        if(is_string($plugin)&&preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$plugin)===1)
+            $suffix=' plugin='.$plugin;
+        error_log('mcpoauth: media reference scan blocked reason='.$reason.$suffix);
+        self::denied($code);
+    }
     private static function inspectInstructions(array $nodes,string $page,string $id): void {
         foreach($nodes as $node) {
             if(!is_array($node)) continue;
@@ -330,57 +339,60 @@ final class MediaMutation {
                 // escaped text/external links, never wiki media.
                 if(($node[1][0]??null)==='info'&&($node[1][1]??null)===['syntaxplugins']&&
                     ($node[1][3]??null)==='~~INFO:syntaxplugins~~') continue;
-                error_log('mcpoauth: media reference scan blocked by unreviewed syntax');
-                self::denied('media_reference_check_incomplete');
+                self::referenceBlocked('unreviewed_plugin','media_reference_check_incomplete',$node[1][0]??null);
             }
-            if(in_array($method,['html','php','htmlblock','phpblock'],true)) self::denied('media_reference_check_incomplete');
+            if(in_array($method,['html','php','htmlblock','phpblock'],true)) self::referenceBlocked('dynamic_html_php');
             $src=null;
             if(in_array($method,['internalmedia','internalmedialink'],true)) $src=$node[1][0]??null;
             if(($node['type']??null)==='internalmedia') $src=$node['src']??null;
             if(is_string($src)) {
                 $resolved=(new \dokuwiki\File\MediaResolver($page))->resolveId(explode('#',$src,2)[0]);
-                if($resolved===$id) self::denied('media_in_use');
+                if($resolved===$id) self::referenceBlocked('parsed_reference','media_in_use');
             }
             self::inspectInstructions($node,$page,$id);
         }
     }
     private static function checkReferences(string $id): void {
         global $conf,$ID;
-        if(empty($conf['refcheck'])) self::denied('media_reference_check_disabled');
-        if(media_inuse($id)) self::denied('media_in_use');
+        if(empty($conf['refcheck'])) self::referenceBlocked('disabled','media_reference_check_disabled');
+        if(media_inuse($id)) self::referenceBlocked('indexed_reference','media_in_use');
         require_once DOKU_INC.'inc/search.php';
         require_once DOKU_INC.'inc/parserutils.php';
         // Index may be stale. Scan all current page sources, including hidden/ACL-
         // denied pages, without returning their names or contents to the caller.
         $root=realpath($conf['datadir']);
-        if(!$root) self::denied('media_reference_check_incomplete');
+        if(!$root) self::referenceBlocked('data_root_unavailable');
         $count=0;$total=0;$deadline=microtime(true)+10;
         $basename=strtolower(substr($id,strrpos($id,':')+1));
         $keep=$ID;
         try {
             $it=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
             foreach($it as $entry) {
-                if(microtime(true)>$deadline||$entry->isLink()) self::denied('media_reference_check_incomplete');
+                if(microtime(true)>$deadline) self::referenceBlocked('deadline');
+                if($entry->isLink()) self::referenceBlocked('symlink');
                 if($entry->isDir()) continue;
-                if(!$entry->isFile()) self::denied('media_reference_check_incomplete');
+                if(!$entry->isFile()) self::referenceBlocked('non_regular_entry');
                 if(!str_ends_with($entry->getFilename(),'.txt')) continue;
                 $size=$entry->getSize();
-                if(++$count>5000||$size>1048576||($total+=$size)>33554432) self::denied('media_reference_check_incomplete');
+                if(++$count>5000) self::referenceBlocked('page_count_limit');
+                if($size>1048576) self::referenceBlocked('page_size_limit');
+                if(($total+=$size)>33554432) self::referenceBlocked('total_size_limit');
                 $file=$entry->getPathname();
                 $raw=@file_get_contents($file,false,null,0,1048577);
-                if(!is_string($raw)||strlen($raw)!==$size) self::denied('media_reference_check_incomplete');
+                if(!is_string($raw)||strlen($raw)!==$size) self::referenceBlocked('page_read_failed');
                 // Also catch ordinary literal links and encoded fetch URLs.
                 $plain=strtolower(html_entity_decode(rawurldecode(rawurldecode($raw)),ENT_QUOTES|ENT_HTML5,'UTF-8'));
-                if(str_contains($plain,$basename)) self::denied('media_in_use');
+                if(str_contains($plain,$basename)) self::referenceBlocked('literal_name_match','media_in_use');
                 $page=pathID(substr($file,strlen($root)));
-                if(!is_string($page)||$page===''||realpath(wikiFN($page))!==$file) self::denied('media_reference_check_incomplete');
+                if(!is_string($page)||$page===''||realpath(wikiFN($page))!==$file) self::referenceBlocked('page_path_mismatch');
                 $ID=$page;
                 $instructions=p_get_instructions($raw);
-                if(!is_array($instructions)) self::denied('media_reference_check_incomplete');
+                if(!is_array($instructions)) self::referenceBlocked('parser_result_invalid');
                 self::inspectInstructions($instructions,$page,$id);
+                if(microtime(true)>$deadline) self::referenceBlocked('deadline');
             }
         } catch(MediaMutationException $e) {throw $e;}
-        catch(\Throwable $e) {error_log('mcpoauth: media reference scan failed type='.get_class($e));self::denied('media_reference_check_incomplete');}
+        catch(\Throwable) {self::referenceBlocked('scan_exception');}
         finally {$ID=$keep;}
     }
     private static function apply(array $c,string $name,array $args,?array $stage=null,string $nonce='',?array $validated=null): array {
@@ -403,6 +415,7 @@ final class MediaMutation {
             return ['ok'=>true,'id'=>$id,'ready'=>true,'note'=>'Advisory only; no file fetched or written. Native checks repeat at upload.'];
         }
         $transfer=ToolPolicy::isMediaTransfer($name);
+        $moveChecks=in_array($name,['core_moveMedia','core_preflightMediaMove'],true);
         $new=$name==='core_uploadMedia'||$transfer;
         $limit=self::snapshotLimit($c,$id);
         $current=self::snapshot($target,$limit);
@@ -414,7 +427,7 @@ final class MediaMutation {
                 pathinfo($src,PATHINFO_EXTENSION)!==pathinfo($id,PATHINFO_EXTENSION)||pathinfo($id,PATHINFO_EXTENSION)==='3mf'||
                 auth_quickaclcheck(mediaAclPath($src))<AUTH_READ)
                 self::denied('media_read_denied');
-            if($name==='core_moveMedia'&&(!self::destinationAllowed($c,$src)||
+            if($moveChecks&&(!self::destinationAllowed($c,$src)||
                 auth_quickaclcheck(mediaAclPath($src))<AUTH_DELETE))
                 self::denied('media_write_acl_denied');
             $source=mediaFN($src);
@@ -422,11 +435,20 @@ final class MediaMutation {
             $sourceLimit=min(33554432,self::snapshotLimit($c,$src),max(self::transferLimit($id),StreamMedia::limit($c,$id)));
             $sourceSnapshot=self::snapshot($source,$sourceLimit);
             self::matchExpected($sourceSnapshot,$args['source_revision'],$args['source_sha256']);
-            if($name==='core_moveMedia') {
+            if($moveChecks) {
                 if(empty($conf['mediarevisions'])||$sourceSnapshot['revision']>=time())
                     self::denied('media_revision_unavailable');
                 self::safePath(mediaMetaFN($src,'.changes'),$conf['mediametadir']);
                 self::checkReferences($src);
+                if($name==='core_preflightMediaMove') {
+                    $ext=pathinfo($id,PATHINFO_EXTENSION);
+                    if(!array_key_exists($ext,getMimeTypes())) self::denied('media_extension_denied');
+                    [$nativeExt,$mime,$download]=mimetype($id);
+                    if($nativeExt!==$ext||!MediaFormats::nativeMimeAllowed($ext,$mime,(bool)$download)) self::denied('media_mime_denied');
+                    return ['ok'=>true,'id'=>$id,'ready'=>true,'source_id'=>$src,
+                        'source_revision'=>$sourceSnapshot['revision'],'source_sha256'=>$sourceSnapshot['sha256'],
+                        'note'=>'Advisory only: ACL, target absence, MIME mapping, source revision/digest, history setting and reference scan checked. No media or page changed; content validation and all mutation checks run again on move.'];
+                }
             }
         }
         if($name==='core_deleteMedia') {
