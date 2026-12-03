@@ -1,4 +1,4 @@
-# Attachment management – v0.6.4
+# Attachment management – v0.7.0
 
 [Čeština](MEDIA.cs.md) | **English**
 
@@ -36,7 +36,7 @@ Automatic mime-backup-*.json contains exists, mode, uid, gid, base64, sha256, re
 | Disk import of reviewed binary formats | off by default; 32/64/128/256/512 MiB opt-in |
 | core_uploadMediaFiles batch | 1–3 files, per-format/mode limit, non-atomic |
 | Inline Base64 | 64 KiB |
-| Picker export | 1 MiB |
+| Picker export | 1 MiB, up to 4 MiB with native guard and sufficient memory in both workers |
 | HTTPS download | 5 s connect, 25 s transfer |
 
 The legacy buffered path is not streaming or a host RAM guarantee. Re-read destinations after partial batch failure before retrying. ChatGPT export requires explicit consent and client support; larger files use native ACL links. Imports from exact approved HTTPS hosts or explicitly public HTTPS origins validate public IPv4 and TLS, prohibit redirects/proxies. Public mode needs independent egress protection; never document signed URLs.
@@ -47,7 +47,7 @@ Select 32, 64, 128, 256 or 512 MiB and per-phase timeout 25–180 s (download an
 
 Authorized HTTPS downloads keep origin checks, pinned public IPv4, TLS and no redirects. Bytes enter a private nonce file and are hashed incrementally. Native one-time intent contains no large Base64 or URL, only size/hash and destination. Native worker rechecks hash, identity, ACL, guard, revision and type and saves through media_save on the same filesystem without clobbering new destinations. Large restore copies historical bytes in chunks. Initial staging free space must exceed limit + 64 MiB; reserve is rechecked during download and before archiving large revisions on mediaolddir. This is a conservative check, not a reserved disk quota. One proxy stream at a time through a private lock, native mutations under the common exclusive guard. Ordinary failures remove incoming files; stale incoming remnants are reaped after 15 minutes on next stream and native stages on the next native stream mutation under exclusive guard. Never remove lock files while serving requests. On ambiguous timeout reread the target and digest before retrying.
 
-Check core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stream_timeout_seconds. 128 MiB is the verified isolated TLS test target (CI 47080332904 before final version metadata); 512 MiB is a configuration ceiling, not proven client, DSM, reverse proxy or PHP-FPM capacity. Start at 32 MiB on the real host, then measure 64 and 128 MiB. Observe both workers' peak RSS, elapsed time, free disk, logs and historical revisions. Picker export remains 1 MiB, inline Base64 64 KiB, batch 1–3. Before lowering limits or rolling back, inventory large attachments: files remain, but older MCP may not support digest/replace/restore/delete. Use native ACL-aware media management; do not delete data.
+Check core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stream_timeout_seconds. 128 MiB is the verified isolated TLS test target (CI 47080332904 before final version metadata); 512 MiB is a configuration ceiling, not proven client, DSM, reverse proxy or PHP-FPM capacity. Start at 32 MiB on the real host, then measure 64 and 128 MiB. Observe both workers' peak RSS, elapsed time, free disk, logs and historical revisions. Picker export 1–4 MiB depending on guard and memory, inline Base64 64 KiB, batch 1–3. Before lowering limits or rolling back, inventory large attachments: files remain, but older MCP may not support digest/replace/restore/delete. Use native ACL-aware media management; do not delete data.
 
 ## 4. Tools and acceptance tests
 
@@ -55,7 +55,7 @@ Check core_getAccessStatus: stream_upload_max_bytes, stream_upload_formats, stre
 - core_listMedia, core_searchMedia, core_getMediaInfo, core_getMediaHistory, core_getMediaUsage, core_getMedia, core_getMediaDigest, core_getMediaDownloadLink: ACL-aware reads.
 - core_uploadMedia/core_uploadMediaFile/core_uploadMediaFiles: new destinations, never overwrite. core_replaceMedia/core_replaceMediaFile, core_deleteMedia and core_restoreMedia require revision/hash and native permissions.
 - core_openMediaPicker and core_pickerProbeMediaFile, core_pickerUploadMediaFile, core_pickerReplaceMediaFile, core_pickerExportMedia: client UI; core_probeMediaFile and core_inspectMediaFile diagnose input shape.
-- core_appendMediaLinks: 1–3 links to existing readable attachments with expected page revision and MD5; needs wiki:read, wiki:write and wiki:media:read. Links do not change ACL.
+- core_appendMediaLinks: 1–10 links to existing readable attachments with expected page revision and MD5; needs wiki:read, wiki:write and wiki:media:read. Links do not change ACL.
 
 Use a small synthetic test attachment, verify digest, denied destination and stale revision, then real ChatGPT file handoff. Validators are not malware scanners: UTF-8, JSON/XML syntax (no DTD), bounded Office/3MF ZIP metadata without known macros/active components, archive/SQLite/PCAP/RouterOS backup signatures. No restore guarantee. Store sensitive files in protected namespaces, ideally encrypted. Do not enable HTML, SVG, executables or macro-enabled Office.
 
@@ -72,21 +72,21 @@ When streaming is enabled, the configured compressed attachment limit also appli
 Streamed 3MF upload/replace validates ZIP/XML in the private proxy phase before native dispatch, without the wiki-wide exclusive guard. The one-time intent carries an internal validation receipt bound to exact size, SHA-256 and MIME. Native claim rechecks hash before and after taking ownership, current MIME, identity, ACL, revision and save. The receipt is not a client argument. Restore, digest, delete and other formats retain their previous guard scope. Total client operation time may include download, validation and native save, not one timeout. Shared acquisition waits about 750 ms, exclusive conversion 1500 ms; failed conversion restores the shared lock or ends the request with 503. Longer contention can still produce 503. Only lock acquisition is retried, never the write. Reread target and digest after ambiguous results. Never delete or replace the live lock inode.
 
 
-### v0.7.0 development – read-only inventory (candidate)
+### Since v0.7.0 – read-only inventory 
 
 `core_getMediaInventory` aggregates only current metadata returned by native ACL-filtered `core_listMedia`. Requires `wiki:read` and `wiki:media:read`, namespace and depth 1–3. Returns counts and bytes by exact namespace and final extension; root namespace is empty. At most 10,000 items and 200 groups per dimension; narrow the query on error. Not a complete filesystem inventory, history, duplicate detection or deletion evidence. No content reads, additional network requests or mutations. Results may change between calls.
 
 
-`core_auditMedia` (v0.7.0 candidate) accepts 1–3 explicit IDs and `duplicates` or `references` mode. Duplicates compare SHA-256 and size of checked revisions, max 32 MiB per file and 64 MiB per call, additionally subject to native limits. References count visible indexed links after native ACL and existence checks; an empty result is not proof of orphan status. Partial results are possible; stop on busy. A 12-second budget for starting the next item is not a hard timeout of an already running RPC. No automatic deletion. The candidate raises `core_appendMediaLinks` to 10; upload remains 1–3 files.
+`core_auditMedia` (since v0.7.0) accepts 1–3 explicit IDs and `duplicates` or `references` mode. Duplicates compare SHA-256 and size of checked revisions, max 32 MiB per file and 64 MiB per call, additionally subject to native limits. References count visible indexed links after native ACL and existence checks; an empty result is not proof of orphan status. Partial results are possible; stop on busy. A 12-second budget for starting the next item is not a hard timeout of an already running RPC. No automatic deletion. v0.7.0 raises `core_appendMediaLinks` to 10; upload remains 1–3 files.
 
 
-### v0.7.0 development – safe transfers and preflight
+### Since v0.7.0 – safe transfers and preflight
 
 `core_preflightMediaUpload` checks destination policy, native ACL, target absence and MIME mapping without downloading or writing an attachment. `core_uploadMediaFiles` optionally accepts `strict_preflight=true`, checking all destinations before the first download; these are not reservations and per-operation checks still apply. The batch remains non-atomic, 1–3 files.
 
 `core_copyMedia` and `core_moveMedia` require both media scopes, explicit `source_media`, `source_revision`, `source_sha256` and a new same-extension target `media`. Up to 32 MiB subject to format limits; 3MF is not allowed in these operations (large files use the existing upload path). Copy may have different destination ACL, does not transfer history and leaves the source unchanged. Move/rename additionally requires `confirm=true`, policy for both IDs, native source DELETE ACL, revision history and the existing full reference checks including hidden pages. Does not rewrite links. Confirm the new no-clobber copy first, then separately checked source deletion retaining history. If the second part fails, the confirmed destination remains and the result is incomplete; re-read both IDs, never automatically replay. Not an atomic move or secure erasure.
 
 
-### v0.7.0 development – larger private export
+### Since v0.7.0 – larger private export
 
 With the native guard and a finite PHP memory_limit leaving at least 96 MiB in both workers, the picker can export up to 4 MiB. Native reads cap actual bytes before Base64 and verify revision/SHA-256 and ACL; private component `_meta` only, no public URL or response-text bytes. Without a guard the original 1 MiB path remains; a lower native worker budget can reduce the effective limit below the proxy diagnostic. Larger files use a native authenticated download link. Saving into ChatGPT depends on client support and explicit user confirmation; the real client remains unverified.

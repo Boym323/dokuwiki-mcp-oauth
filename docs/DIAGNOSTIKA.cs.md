@@ -71,7 +71,7 @@ Aktuální omezení: připojení ChatGPT a řízený zápis byly ověřeny na je
 | MIME automatický zápis zablokován | Zkontrolujte mode, UID/GID a důvod v administraci; DSM skupinová ACL vyžadují ruční náhled. |
 | Chybí media scope | core_getAccessStatus, nový OAuth souhlas; discovery není grant. |
 | ACL / guard / revize | Ověřte cílovou ACL a guard, znovu načtěte revizi a digest. |
-| Velký soubor | STL max 8 MiB, picker export 1 MiB; viz limity. |
+| Velký soubor | Diskový import podle nastavení a formátu, až 512 MiB jako konfigurační strop; picker 1–4 MiB podle guardu a paměti. |
 
 [Správa příloh](MEDIA.cs.md).
 
@@ -82,3 +82,6 @@ Diskový přenos: stream_busy znamená obsazenou lane nebo nedávný osiřelý s
 3MF při diskovém režimu: media_mime_denied znamená nevyhovující ZIP, CRC, OPC/XML či limit dekomprese; media_validation_timeout překročení času validace. Viz [limity 3MF](MEDIA.cs.md). Samotná vyšší velikostní konfigurace bezpečnostní limity ZIP/XML nezvyšuje.
 
 Od v0.6.3: media_guard_busy je nadále bezpečnostní HTTP 503 s Retry-After: 5. Běžná HTML GET/HEAD navigace zobrazí česko-anglické vysvětlení, API JSON zůstává stejné. core_getAccessStatus uvádí media_guard_shared_wait_ms=750 a media_guard_exclusive_wait_ms=1500; guard_ready znamená připravenou konfiguraci, nikoli momentálně volný zámek. Log mcpoauth: 3mf prevalidation elapsed_ms a media guard exclusive wait_ms/elapsed_ms umožní porovnat fáze; elapsed je do začátku shutdown callbacku, nikoli přesné měření úplného uvolnění. Neobsahují soubor, URL ani token. Při dlouhých výpadcích ověřte PHP workery a logy, zámek neodstraňujte. Při nejednoznačném zápisu ověřte cíl a hash.
+
+
+Od v0.7.0: neúplný audit znamená dílčí výsledek, nikoli neexistenci souboru nebo referencí. U `core_moveMedia` s neúplným výsledkem načtěte zdroj i cíl, neprovádějte automatické opakování. Přenos nepřepisuje cíl a neaktualizuje odkazy. Preflight není rezervace cíle. U privátního exportu ověřte guard, memory_limit obou PHP workerů, podporu klienta a skutečný `picker_export_max_bytes` (horní hranice proxy).

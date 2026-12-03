@@ -69,3 +69,8 @@ Změna guardu a interního intentu vyžaduje obvyklé odstavení/odtok požadavk
 ## Přechod v0.6.3 → v0.6.4
 
 Dosavadní konfigurace i oprávnění zůstávají beze změny. Režim mazání celé wiki zapněte pouze výslovně: nastavte samotnou `*` v seznamu povolených stránek pro zápis a také v samostatném seznamu pro mazání. Změna odvolá tokeny; znovu autorizujte `wiki:delete` společně s `wiki:read` a `wiki:write`. V `core_getAccessStatus` ověřte `page_delete_acl_all`, `page_delete_configured` a `page_delete_authorized`. Nadále platí ACL, konkrétní ID cíle, kontrola revize a MD5, potvrzení a historie. Před rollbackem na v0.6.3 vypněte wildcard mazání nebo jej nahraďte přesnými ID; starší verze tuto konfiguraci nepodporuje. [Postup](CHATGPT.cs.md).
+
+
+## Přechod v0.6.4 → v0.7.0
+
+Zálohujte kód, data, historii a stav OAuth; ponechte existující lock inode a ACL. Po instalaci odstavte/restartujte PHP workery. Nastavení a scopes se nemění, nové přenosy vyžadují oba mediální scopes a platnou ACL/politiku. Ověřte inventář, audit v testovacím namespace, preflight dávky, kopii a přesun pouze postradatelných nereferencovaných příloh, digest a historii; skutečný export pickerem vyžaduje podporu klienta. Před rollbackem ověřte neúplné operace a oba cíle/zdroje; návrat kódu nevrací soubory ani odkazy. [Správa příloh](MEDIA.cs.md).

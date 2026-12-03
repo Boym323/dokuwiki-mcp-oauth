@@ -31,7 +31,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_RELEASE_TAG: v0.6.4
+          STABLE_RELEASE_TAG: v0.7.0
         run: |
           set -euo pipefail
           test "v$(tr -d '\r\n' < VERSION)" = "$STABLE_RELEASE_TAG"
@@ -179,6 +179,11 @@ jobs:
             --output "$RUNNER_TEMP/mcpoauth-v0.6.3.zip"
           echo "d1dfa63933fea09df04c5ffaed0b20cb77f2d6a3486ae38b821dd9c688279ca9  $RUNNER_TEMP/mcpoauth-v0.6.3.zip" | sha256sum -c -
           echo "MCP_STABLE_063_ZIP=$RUNNER_TEMP/mcpoauth-v0.6.3.zip" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.6.4/mcpoauth-v0.6.4.zip \
+            --output "$RUNNER_TEMP/mcpoauth-v0.6.4.zip"
+          echo "42d76e0996278c7bb333e2967ab57035592764d69b107503299781edc1770075  $RUNNER_TEMP/mcpoauth-v0.6.4.zip" | sha256sum -c -
+          echo "MCP_STABLE_064_ZIP=$RUNNER_TEMP/mcpoauth-v0.6.4.zip" >> "$GITHUB_ENV"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -243,7 +248,7 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v064-stable:
+  release-v070-stable:
     # Publish only from the original repository's main branch after full validation.
     if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
     needs: verify
@@ -251,7 +256,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: mcpoauth-v0.6.4
+      group: mcpoauth-v0.7.0
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
@@ -271,12 +276,12 @@ jobs:
             exit 0
           fi
           sha256sum -c mcpoauth-candidate.zip.sha256
-          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.6.4"
-          gh release view v0.6.3 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          if gh release view v0.6.4 >/dev/null 2>&1; then
-            echo "v0.6.4 already exists; refusing to replace published assets."
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.7.0"
+          gh release view v0.6.4 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
+          if gh release view v0.7.0 >/dev/null 2>&1; then
+            echo "v0.7.0 already exists; refusing to replace published assets."
             exit 0
           fi
-          mv mcpoauth-candidate.zip mcpoauth-v0.6.4.zip
-          sha256sum mcpoauth-v0.6.4.zip > mcpoauth-v0.6.4.zip.sha256
-          gh release create v0.6.4 mcpoauth-v0.6.4.zip mcpoauth-v0.6.4.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.6.4 — Explicit wiki-wide page deletion with independent OAuth authorization" --notes-file release-notes.md
+          mv mcpoauth-candidate.zip mcpoauth-v0.7.0.zip
+          sha256sum mcpoauth-v0.7.0.zip > mcpoauth-v0.7.0.zip.sha256
+          gh release create v0.7.0 mcpoauth-v0.7.0.zip mcpoauth-v0.7.0.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.7.0 — Advanced attachment management" --notes-file release-notes.md

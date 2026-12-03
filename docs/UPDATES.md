@@ -69,3 +69,8 @@ Guard and internal intent changes require the usual drain and PHP worker restart
 ## Upgrade v0.6.3 → v0.6.4
 
 Existing configuration and permissions remain unchanged. Explicitly opt in to wiki-wide deletion by entering `*` alone in both the writable page list and the separate deletion list. Saving revokes tokens; authorize `wiki:delete` alongside `wiki:read` and `wiki:write` again. Check `page_delete_acl_all`, `page_delete_configured` and `page_delete_authorized` through `core_getAccessStatus`. ACL, concrete target ID, revision and MD5, confirmation and revision history still apply. Before rollback to v0.6.3, disable wildcard deletion or replace it with exact IDs; older versions do not support this configuration. [Procedure](CHATGPT.md).
+
+
+## Upgrade v0.6.4 → v0.7.0
+
+Back up code, data, history and OAuth state; preserve the existing lock inode and ACL. Drain/restart PHP workers after installation. Settings/scopes remain unchanged; new transfers require both media scopes and native ACL/policy. Verify inventory, audit in a test namespace, batch preflight, copy and move of disposable unreferenced files, digests and history; actual picker export requires client support. Before rollback review incomplete operations and both source/destination IDs; code rollback does not revert files or links. [Attachment management](MEDIA.md).

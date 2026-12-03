@@ -2,7 +2,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v0.6.4. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
+**Verze kódu: v0.7.0. Stav publikace a ověřené instalační balíčky najdete v GitHub Releases.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 
@@ -36,9 +36,11 @@ Administrace pluginu se automaticky zobrazuje v češtině nebo angličtině pod
 
 ## Přílohy
 
+- Inventář příloh podle namespace a přípon, omezený SHA-256 audit duplicit a viditelných referencí; prázdné reference nejsou důkazem bezpečného smazání.
+- Předběžná kontrola cíle a volitelný striktní preflight dávky; kopie a explicitní neatomický přesun/přejmenování stejné přípony, bez přepisu, do 32 MiB dle formátu (bez 3MF), s historií původního ID při smazání.
 - Nahrání jednoho souboru nebo dávky 1–3 skutečných příloh do cílů podle ACL a nastaveného režimu příloh; dávka nepřepisuje a není atomická. Po částečném selhání ověřte cíle před opakováním.
-- Vložení 1–3 odkazů na existující čitelné přílohy do stránky po načtení její aktuální revize a MD5. Odkaz nemění ACL médií; názvy mohou být viditelné čtenářům stránky.
-- Export čitelné přílohy do ChatGPT pomocí pickeru s výslovným souhlasem a ověřením SHA-256, max 1 MiB. Knihovna souborů závisí na podpoře klienta; větší přílohy lze stáhnout nativním ACL odkazem.
+- Vložení 1–10 odkazů na existující čitelné přílohy do stránky po načtení její aktuální revize a MD5. Odkaz nemění ACL médií; názvy mohou být viditelné čtenářům stránky.
+- Export čitelné přílohy do ChatGPT pomocí pickeru s výslovným souhlasem a ověřením SHA-256, max 4 MiB s nativním guardem a dostatečnou pamětí obou PHP procesů, jinak 1 MiB. Knihovna souborů závisí na podpoře klienta; větší přílohy lze stáhnout nativním ACL odkazem.
 - Import PDF, ZIP a vybraných obrázků až 12 MiB pouze při konečném PHP memory_limit a nejméně 192 MiB volné rezervy v každém z obou PHP procesů; jinak 8 MiB. Ostatní formáty 8 MiB, modelové Base64 64 KiB. Jde o původní bufferovanou cestu; nejde o záruku RAM celého hostu. Při rollbacku do v0.5.0 mohou přílohy nad 8 MiB vyžadovat nativní správu médií.
 - Přehled uložených přesných cílů podle namespace v administraci bez rozšiřování oprávnění. [Podrobný postup](docs/MEDIA.cs.md).
 
