@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.7.2 – 2026-12-03
+
 - Referenční kontrola kompatibilní s ověřenými strukturálními instrukcemi WRAP 2026-06-02 (připnutý upstream commit a SHA-256 skutečných PHP souborů). Obsah a neznámé pluginy uvnitř obalů se dále kontrolují; upravené verze WRAP zůstávají blokované.
 
 ## v0.7.1 – 2026-12-03

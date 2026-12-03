@@ -88,3 +88,6 @@ Od v0.7.0: neúplný audit znamená dílčí výsledek, nikoli neexistenci soubo
 
 
 Při `media_reference_check_incomplete` použijte `core_preflightMediaMove` (od v0.7.1) a v administrátorském PHP logu vyhledejte `mcpoauth: media reference scan blocked reason=`. Příčina se nevrací klientovi, aby neprozradila skryté stránky. Pokud je důvod `unreviewed_plugin`, identifikátor pluginu slouží pouze k následné bezpečnostní revizi. Nelze automaticky považovat nulové indexované reference za bezpečný přesun nebo mazání. Viz [správa příloh](MEDIA.cs.md).
+
+
+Na DSM se při produkční diagnostice 3. 12. 2026 zprávy PHP `mcpoauth:` objevily v `/volume1/@appdata/WebStation/log/apache24_error_log`. Pro `reason=unreviewed_plugin plugin=wrap_divwrap` obsahuje v0.7.2 výjimku pouze pro skutečné ověřené zdrojové soubory WRAP 2026-06-02. Pokud blokace přetrvá, ověřte SHA-256 zdrojů a skutečný restart PHP workerů; další neznámou syntaxi nepovolujte automaticky.

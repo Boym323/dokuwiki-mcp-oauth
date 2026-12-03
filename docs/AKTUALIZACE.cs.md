@@ -79,3 +79,8 @@ Zálohujte kód, data, historii a stav OAuth; ponechte existující lock inode a
 ## Přechod v0.7.0 → v0.7.1
 
 Zálohujte kód, data a OAuth stav, zachovejte guard a jeho ACL. Po instalaci odstavte/restartujte PHP workery. Oprávnění a konfigurace se nemění. Obnovte katalog nástrojů a ověřte nedestruktivní `core_preflightMediaMove` s čerstvou testovací přílohou a přesnou revizí/SHA-256; při blokaci zkontrolujte administrátorský PHP log (reason=). Neznámá syntaxe zůstává blokována, nejde o automatickou kompatibilitu všech pluginů. Při rollbacku nepřepisujte přílohy ani historii.
+
+
+## Přechod v0.7.1 → v0.7.2
+
+Ověřená výjimka pro WRAP 2026-06-02 nemění ACL ani nastavení OAuth. Instalujte pouze ověřený ZIP a restartujte PHP workery. Ověřte `core_preflightMediaMove` na čerstvé testovací kopii; případný jiný důvod blokace hledejte v PHP logu. Nesnižujte ochranu a nepoužívejte již dokumentovaný název testovací přílohy. Změněné verze WRAP vyžadují novou revizi.

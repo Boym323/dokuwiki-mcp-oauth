@@ -1,4 +1,4 @@
-# Správa příloh – v0.7.1
+# Správa příloh – v0.7.2
 
 **Čeština** | [English](MEDIA.md)
 
@@ -97,6 +97,6 @@ Picker může s dostupným nativním zámkem a konečným PHP memory_limit s rez
 `core_preflightMediaMove` používá stejné cílové ID, zdroj, revizi a SHA-256 jako přesun (bez `confirm`). Pod nativním guardem ověří oprávnění DELETE zdroje, politiku obou ID, nepřítomnost cíle, MIME mapování, zdrojovou revizi/digest, nastavení historie a úplnou konzervativní kontrolu referencí. Neprovádí validaci obsahu ani přesun, nevytváří rezervaci cíle. Přesun všechny kontroly opakuje. V PHP logu hledejte `mcpoauth: media reference scan blocked reason=`; např. `unreviewed_plugin` (volitelně bezpečný identifikátor syntaxe), `dynamic_html_php`, `deadline`, `page_size_limit`, `page_count_limit`, `total_size_limit`, `symlink`, `page_path_mismatch`, `page_read_failed`, `scan_exception`, `literal_name_match`, `indexed_reference`, `parsed_reference`. Kód MCP zůstává obecný; log nezahrnuje názvy skrytých stránek, cesty, obsah ani výjimkové zprávy. Nepovolujte neznámou syntaxi bez revize. Doslovný název souboru v dokumentaci je nadále konzervativní blokace i bez indexovaného odkazu; testujte s čerstvým ID, které ještě není zapsáno na wiki.
 
 
-### Kompatibilita WRAP – kandidát v0.7.2
+### Kompatibilita WRAP – v0.7.2
 
 Ověřená strukturální syntaxe WRAP 2026-06-02 ([upstream commit](https://github.com/selfthinker/dokuwiki_plugin_wrap/commit/fa67e7a80de989acd188fa6e714eba9b92d74a2b)) nepřerušuje referenční kontrolu. Povolené jsou pouze přesné tvary instrukcí div, block, WRAP, span, inline, wrap a interní closesection. Při prvním výskytu v každém skenu se kontroluje přesná velikost a SHA-256 12 zdrojových souborů, nikoli pouze datum verze. Obsah obalu parser vydává samostatně, proto všechny vnořené odkazy a neznámé pluginy zůstávají kontrolovány. Odlišný či změněný WRAP zůstane blokovaný; po aktualizaci pluginu je nutná nová revize a po instalaci restart PHP workerů. Kontrola se týká referencí ve zdrojích wiki stránek, nikoli libovolných odkazů generovaných externími CSS/JS, šablonami nebo styly exportu ODT. Žádné automatické povolení pluginů podle prefixu.

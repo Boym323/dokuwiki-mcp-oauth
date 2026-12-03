@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v0.7.2 – 2026-12-03
+
 - Reference scans accept only reviewed structural instructions of WRAP 2026-06-02 (pinned upstream commit and actual PHP source SHA-256). Nested content and unknown plugins remain checked; modified WRAP code stays blocked.
 
 ## v0.7.1 – 2026-12-03
