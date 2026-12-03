@@ -173,6 +173,15 @@ def main():
         upstream=wiki/"lib/plugins/mcp"
         subprocess.run(["git","clone","--depth","1","https://github.com/cosmocode/dokuwiki-plugin-mcp.git",str(upstream)],check=True)
         print("Upstream MCP fixture:",command("git","-C",str(upstream),"rev-parse","HEAD"),flush=True)
+        # Actual WRAP release matching the production plugin.info date. No floating HEAD.
+        wrap=wiki/"lib/plugins/wrap"
+        wrap_commit="fa67e7a80de989acd188fa6e714eba9b92d74a2b"
+        subprocess.run(["git","init","-q",str(wrap)],check=True)
+        subprocess.run(["git","-C",str(wrap),"fetch","--depth","1","https://github.com/selfthinker/dokuwiki_plugin_wrap.git",wrap_commit],check=True)
+        subprocess.run(["git","-C",str(wrap),"checkout","--detach","FETCH_HEAD"],check=True)
+        assert command("git","-C",str(wrap),"rev-parse","HEAD")==wrap_commit
+        shutil.rmtree(wrap/".git")
+        print("PASS pinned WRAP 2026-06-02 installed in fixture",flush=True)
         plugin=wiki/"lib/plugins/mcpoauth";plugin.mkdir()
         for f in ("VERSION","plugin.info.txt","README.md","README.en.md","composer.json","composer.lock","oauth.php","mcp.php","config.example.php","admin.php","admin.svg","logo.svg","storage-check.php","action.php","remote.php"):
             shutil.copy(ROOT/f,plugin/f)
@@ -872,17 +881,75 @@ $conf['mediarevisions']=1;
                 time.sleep(1.1)
                 rejected(tool("core_moveMedia",{**move_args,"confirm":False},mt),"move requires explicit confirm")
                 move_check={k:v for k,v in move_args.items() if k!="confirm"}
+                # Keep an actual unreferencing WRAP page for the remainder of
+                # all move/delete checks; exercise six aliases and header helper.
+                wrap_page=wiki/"data/pages/secret/wrap_structure.txt"
+                wrap_text="<WRAP group>\n\n==== Header ====\n\n<WRAP half column>\n\n<wrap hi>inline</wrap> <span hi>span</span> <inline hi>inline</inline>\n\n</WRAP>\n\n</WRAP>\n\n<div box>\n\nPlain text\n\n</div>\n\n<block box>\n\nPlain text\n\n</block>\n\n<WRAP clear/>\n"
+                wrap_page.write_text(wrap_text)
+                # Independent real parser check bypasses the literal-name
+                # shortcut. Prove the allowed container calls do not hide a
+                # parsed sibling media reference, even inside a hidden page.
+                parser_test=tmp/"wrap-parser-check.php"
+                parser_test.write_text("""<?php
+define('DOKU_INC',$argv[1].'/'); define('NOSESSION',true);
+$_SERVER['HTTP_HOST']='localhost:18443'; $_SERVER['DOCUMENT_ROOT']=$argv[1];
+require DOKU_INC.'inc/init.php'; require_once DOKU_INC.'inc/parserutils.php';
+require DOKU_PLUGIN.'mcpoauth/src/MediaMutation.php';
+$method=new ReflectionMethod(\\DokuWikiMcpOAuth\\MediaMutation::class,'inspectInstructions');
+$raw=file_get_contents($argv[2]); $nodes=p_get_instructions($raw);
+$seen=[]; $walk=function($nodes) use (&$walk,&$seen) {
+    foreach($nodes as $node) {
+        if(!is_array($node)) continue;
+        if(($node[0]??null)==='plugin') $seen[]=$node[1][0]??'';
+        $walk($node);
+    }
+};
+$walk($nodes);
+foreach(['wrap_divwrap','wrap_spanwrap','wrap_span','wrap_spaninline','wrap_div','wrap_divblock','wrap_closesection'] as $name)
+    if(!in_array($name,$seen,true)) throw new RuntimeException('missing actual instruction '.$name);
+$verified=null;
+$method->invokeArgs(null,[$nodes,'secret:wrap_structure','mediawrite:move-source.png',&$verified]);
+if($verified!==true) throw new RuntimeException('WRAP not verified');
+$nodes=p_get_instructions("<WRAP box>\\n\\n<wrap hi>{{:mediawrite:move-source.png}}</wrap>\\n\\n</WRAP>\\n");
+$verified=null;
+try {
+    $method->invokeArgs(null,[$nodes,'secret:wrap_structure','mediawrite:move-source.png',&$verified]);
+    throw new RuntimeException('nested parsed reference missed');
+} catch(\\DokuWikiMcpOAuth\\MediaMutationException $e) {
+    if($e->getMessage()!=='media_in_use') throw $e;
+}
+$verified=null;
+if(\\DokuWikiMcpOAuth\\ReferenceSyntax::isReviewedWrapCall(['wrap_unknown',[DOKU_LEXER_ENTER,''],DOKU_LEXER_ENTER,'<WRAP>'],$verified))
+    throw new RuntimeException('unknown WRAP component accepted');
+echo 'PASS real WRAP parser aliases and nested parsed reference protection';
+""")
+                assert "PASS real WRAP parser aliases and nested parsed reference protection" in command("php",str(parser_test),str(wiki),str(wrap_page))
+                print("PASS real WRAP parser aliases and nested parsed reference protection",flush=True)
                 rejected(tool("core_preflightMediaMove",move_check,token),"move preflight requires media write")
                 checked=result(tool("core_preflightMediaMove",move_check,mt))
                 assert checked["ready"] and checked["source_revision"]==ms["revision"] and checked["source_sha256"]==ms["sha256"]
                 assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
                 assert not (wiki/"data/media/mediawrite/move-target.png").exists()
-                hidden_page.write_text("{{:mediawrite:move-source.png}}\n")
+                # Alter one byte of an already-installed source file, keeping
+                # size and plugin.info date. Hash validation must fail closed.
+                wrap_helper=wrap/"helper.php";original_wrap_helper=wrap_helper.read_bytes()
+                wrap_helper.write_bytes(original_wrap_helper.replace(b"Helper Component",b"Helper Xomponent",1))
+                try:
+                    assert wrap_helper.stat().st_size==len(original_wrap_helper) and wrap_helper.read_bytes()!=original_wrap_helper
+                    bad_wrap=tool("core_preflightMediaMove",move_check,mt)
+                    rejected(bad_wrap,"same-size modified WRAP source blocked")
+                    assert "media_reference_check_incomplete" in json.dumps(bad_wrap)
+                    assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
+                    assert not (wiki/"data/media/mediawrite/move-target.png").exists()
+                finally:
+                    wrap_helper.write_bytes(original_wrap_helper)
+                assert result(tool("core_preflightMediaMove",move_check,mt))["ready"]
+                hidden_page.write_text("<WRAP box>\n\n<wrap hi>{{:mediawrite:move-source.png}}</wrap>\n\n</WRAP>\n")
                 rejected(tool("core_preflightMediaMove",move_check,mt),"move preflight blocks hidden source reference")
                 rejected(tool("core_moveMedia",move_args,mt),"move blocks hidden source reference")
                 assert (wiki/"data/media/mediawrite/move-source.png").exists() and not (wiki/"data/media/mediawrite/move-target.png").exists()
                 hidden_page.unlink()
-                hidden_page.write_text("~~INFO:datetime~~\n")
+                hidden_page.write_text("<WRAP box>\n\n~~INFO:datetime~~\n\n</WRAP>\n")
                 blocked=tool("core_preflightMediaMove",move_check,mt)
                 rejected(blocked,"move preflight blocks unreviewed dynamic syntax")
                 assert "media_reference_check_incomplete" in json.dumps(blocked)
@@ -900,7 +967,10 @@ $conf['mediarevisions']=1;
                 assert not (wiki/"data/media/mediawrite/move-source.png").exists() and (wiki/"data/media/mediawrite/move-target.png").read_bytes()==first
                 assert result(tool("core_getMediaDigest",{"media":move_src,"rev":ms["revision"]},mt))["sha256"]==ms["sha256"]
                 assert not list(state.glob("media-intent-*.json")) and not list(state.glob("media-stream-stage-*"))
-                print("PASS native same-extension copy, confirmed move, retained history, ACL and hidden reference denial",flush=True)
+                print("PASS native same-extension copy, confirmed move, retained history, ACL and hidden reference denial with pinned WRAP page present",flush=True)
+                # Older published versions do not recognize WRAP; remove fixture
+                # before upgrade/rollback scenarios exercising their mutations.
+                wrap_page.unlink()
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 assert "Original content" in result(tool("core_getPage",{"page":"nodered"},token))
                 rejected(tool("core_getPage",{"page":"secret:private"},token),"wiki ACL enforced")
