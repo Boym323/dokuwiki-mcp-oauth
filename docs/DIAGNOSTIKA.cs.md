@@ -94,3 +94,7 @@ Na DSM se při produkční diagnostice 3. 12. 2026 zprávy PHP `mcpoauth:` objev
 
 
 Ve v0.7.3 `native_deleted_media_history_available` hlásí dostupnost nativní chráněné alternativy. `Media history unavailable.` může znamenat nepřístupné ID, chybějící/velký changelog, guard, omezení mediarevisions nebo neplatnou cestu. Nepoužívejte změnu ACL jako obcházení; historie dostupných revizí není zálohou ani seznamem všech smazaných souborů.
+
+## Monitoring MCP (v0.8.0)
+
+Administrace → MCP OAuth → Diagnostika: souhrn požadavků, chyb, bajtů a zámků za nejvýše sedm UTC dnů, retence 0–90 dnů. Metriky jsou best-effort a nezahrnují všechna HTTP spojení. Viz [Monitoring a diagnostika](MONITORING.cs.md).

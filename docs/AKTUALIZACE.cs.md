@@ -89,3 +89,7 @@ Ověřená výjimka pro WRAP 2026-06-02 nemění ACL ani nastavení OAuth. Insta
 ## Přechod v0.7.2 → v0.7.3
 
 Oprava seznamu historie odstraněného média nemění OAuth ani ACL. Po instalaci ověřte `core_getAccessStatus` (native_deleted_media_history_available) a výpis dříve odstraněného testovacího zdroje, jeho historickou revizi a digest. Není nutná další autorizace.
+
+## Přechod v0.7.3 → v0.8.0
+
+Monitor využívá stávající chráněný state_dir; nevyžaduje migraci OAuth databáze nebo nový souhlas. Před nasazením zálohujte privátní data. Při rollbacku zůstanou monitorovací soubory v state_dir a starší kód je nebude spravovat; případné odstranění musí provést správce. Viz [Monitoring](MONITORING.cs.md).

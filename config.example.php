@@ -29,4 +29,6 @@ return [
     'media_stream_mib' => 0,
     'media_stream_timeout' => 120,
     'media_file_public_https' => false,
+    // Metadata-only monitoring, 0 disables; administrator setting takes precedence.
+    'monitor_retention_days' => 30,
 ];

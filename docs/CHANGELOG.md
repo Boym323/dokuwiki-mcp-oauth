@@ -8,6 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v0.8.0 – 2026-12-03
+
+- Měření přijatých mediálních bajtů a ověřených exportů, čekání/držení výhradního nativního zámku a konflikty z upstreamu; změna retence v administraci bez revokace OAuth.
+
+- První iterace monitoringu autentizovaných MCP operací: omezený metadatový audit, JSON bajty, latence, chybové odpovědi a přehled v diagnostice. Retence v privátní konfiguraci; bez obsahu a tajných údajů.
+- [Monitoring a diagnostika](MONITORING.cs.md).
+
 ## v0.7.3 – 2026-12-03
 
 - Oprava výpisu archivovaných revizí přílohy po smazání nebo přesunu: nativní chráněná alternativa pro chybějící aktuální ID, kontrola identity, READ ACL, guardu, cest a limitů; bez zápisu changelogu a bez osobních údajů. Stávající historie aktuálních souborů nezměněna.
