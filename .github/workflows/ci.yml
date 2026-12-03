@@ -50,7 +50,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.4", "8.5"]
+        include:
+          - php: "8.4"
+            backend: cli
+          - php: "8.5"
+            backend: cli
+          - php: "8.4"
+            backend: nginx-fpm
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,6 +68,21 @@ jobs:
           extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader
           tools: composer:v2
           coverage: none
+      - name: Install isolated Nginx and matching PHP-FPM
+        if: matrix.backend == 'nginx-fpm'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nginx php8.4-fpm
+          fpm=$(command -v php-fpm8.4 || command -v php-fpm)
+          nginx=$(command -v nginx)
+          test -x "$fpm" && test -x "$nginx"
+          php -v
+          "$fpm" -v
+          "$nginx" -v
+          test "$(php -r 'echo PHP_VERSION;')" = "$("$fpm" -v | sed -n '1s/^PHP \([^ ]*\).*/\1/p')"
+          echo "MCP_FIXTURE_FPM=$fpm" >> "$GITHUB_ENV"
+          echo "MCP_FIXTURE_NGINX=$nginx" >> "$GITHUB_ENV"
       - name: Release recovery unit tests
         run: python3 tests/release_recovery_check.py --self-test
       - name: Bilingual changelog
@@ -328,6 +349,7 @@ jobs:
           p=Path(os.environ["RUNNER_TEMP"])
           name="mcpoauth-v0.8.2.zip"
           digest=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          assert digest=="39d0a2a1158251f12ecacec57be2738c79a98d2e680643eb1ab7077225c55d54", "Published baseline ZIP differs from verified SHA-256"
           assert re.fullmatch(r"[a-f0-9]{64}  mcpoauth-v0\.8\.2\.zip\n?",(p/(name+".sha256")).read_text())
           assert (p/(name+".sha256")).read_text().split()[0]==digest
           print("PASS published v0.8.2 ZIP SHA-256 "+digest)
@@ -374,6 +396,7 @@ jobs:
           MCP_FILE_IMPORT_TEST: '1'
           MCP_MIGRATION_TEST: '1'
           MCP_HTTP_LOAD_TEST: '1'
+          MCP_HTTP_BACKEND: ${{ matrix.backend }}
         run: |
           set -euo pipefail
           # Disposable runner only: reserved DNS names point to an isolated local
@@ -393,14 +416,14 @@ jobs:
           printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
           python3 tests/dokuwiki_smoke.py
       - name: Candidate package
-        if: matrix.php == '8.4'
+        if: matrix.php == '8.4' && matrix.backend == 'cli'
         run: |
           mkdir -p build/mcpoauth
           cp -a VERSION plugin.info.txt README.md README.en.md composer.json composer.lock config.example.php oauth.php mcp.php admin.php admin.svg logo.svg storage-check.php action.php remote.php src docs lang vendor build/mcpoauth/
           (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
           (cd build && sha256sum mcpoauth-candidate.zip > mcpoauth-candidate.zip.sha256)
       - uses: actions/upload-artifact@v7
-        if: matrix.php == '8.4'
+        if: matrix.php == '8.4' && matrix.backend == 'cli'
         with:
           name: mcpoauth-candidate
           path: |
