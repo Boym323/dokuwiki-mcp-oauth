@@ -891,9 +891,14 @@ $conf['mediarevisions']=1;
                 # parsed sibling media reference, even inside a hidden page.
                 parser_test=tmp/"wrap-parser-check.php"
                 parser_test.write_text("""<?php
+ini_set('display_errors','stderr');
+register_shutdown_function(static function() {if(($e=error_get_last())!==null && in_array($e['type'],[E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR],true)) fwrite(STDERR,'WRAP parser fatal: '.$e['message'].PHP_EOL);});
+try {
 define('DOKU_INC',$argv[1].'/'); define('NOSESSION',true);
 $_SERVER['HTTP_HOST']='localhost:18443'; $_SERVER['DOCUMENT_ROOT']=$argv[1];
 require DOKU_INC.'inc/init.php'; require_once DOKU_INC.'inc/parserutils.php';
+$conf['maxseclevel']=6;
+$ID='secret:wrap_structure';
 require DOKU_PLUGIN.'mcpoauth/src/MediaMutation.php';
 $method=new ReflectionMethod(\\DokuWikiMcpOAuth\\MediaMutation::class,'inspectInstructions');
 $raw=file_get_contents($argv[2]); $nodes=p_get_instructions($raw);
@@ -906,7 +911,7 @@ $seen=[]; $walk=function($nodes) use (&$walk,&$seen) {
 };
 $walk($nodes);
 foreach(['wrap_divwrap','wrap_spanwrap','wrap_span','wrap_spaninline','wrap_div','wrap_divblock','wrap_closesection'] as $name)
-    if(!in_array($name,$seen,true)) throw new RuntimeException('missing actual instruction '.$name);
+    if(!in_array($name,$seen,true)) throw new RuntimeException('missing actual instruction '.$name.'; seen='.implode(',',$seen));
 $verified=null;
 $method->invokeArgs(null,[$nodes,'secret:wrap_structure','mediawrite:move-source.png',&$verified]);
 if($verified!==true) throw new RuntimeException('WRAP not verified');
@@ -922,8 +927,10 @@ $verified=null;
 if(\\DokuWikiMcpOAuth\\ReferenceSyntax::isReviewedWrapCall(['wrap_unknown',[DOKU_LEXER_ENTER,''],DOKU_LEXER_ENTER,'<WRAP>'],$verified))
     throw new RuntimeException('unknown WRAP component accepted');
 echo 'PASS real WRAP parser aliases and nested parsed reference protection';
+} catch(Throwable $e) { fwrite(STDERR,'WRAP parser check failed: '.get_class($e).': '.$e->getMessage().PHP_EOL); exit(1); }
 """)
-                assert "PASS real WRAP parser aliases and nested parsed reference protection" in command("php",str(parser_test),str(wiki),str(wrap_page))
+                parser_run=subprocess.run(["php",str(parser_test),str(wiki),str(wrap_page)],text=True,capture_output=True,cwd=wiki)
+                assert parser_run.returncode==0 and "PASS real WRAP parser aliases and nested parsed reference protection" in parser_run.stdout, (parser_run.returncode,parser_run.stdout[-2000:],parser_run.stderr[-2000:])
                 print("PASS real WRAP parser aliases and nested parsed reference protection",flush=True)
                 rejected(tool("core_preflightMediaMove",move_check,token),"move preflight requires media write")
                 checked=result(tool("core_preflightMediaMove",move_check,mt))
