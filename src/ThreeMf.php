@@ -62,7 +62,7 @@ final class ThreeMf {
         $old=libxml_use_internal_errors(true);libxml_clear_errors();
         try {
             $flags=LIBXML_NONET|LIBXML_COMPACT|(defined('LIBXML_NO_XXE')?constant('LIBXML_NO_XXE'):0);
-            $r=\XMLReader::fromStream($f,null,$flags);
+            $r=\XMLReader::fromStream($f,'UTF-8',$flags);
             foreach([\XMLReader::LOADDTD,\XMLReader::DEFAULTATTRS,\XMLReader::VALIDATE,\XMLReader::SUBST_ENTITIES] as $prop)
                 if(!$r->setParserProperty($prop,false)) self::deny();
             $name=$s['name'];$lower=strtolower($name);

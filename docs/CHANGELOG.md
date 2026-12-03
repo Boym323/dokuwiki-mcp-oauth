@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Diskový import a obnova 3MF při aktivovaném limitu: validace privátního původního ZIP bez extrakce, předběžná kontrola centrálního adresáře (max 4096 položek, 8 MiB), pouze STORE/DEFLATE bez šifrování, max 512 MiB dekomprimovaný model, 768 MiB celkem, 32 MiB ostatní položka, 256 KiB povinná metadata, poměr max 200:1 (výjimka do 1 MiB), skutečná velikost a CRC po blocích. XMLReader::fromStream v PHP 8.4, bez DTD/entit/externích vztahů, omezený čas, hloubka, počet uzlů; povinný model 3D/3dmodel.model a OPC typ/vztah. Originální bytes a slicer metadata se nemění. Nejde o úplnou validaci 3MF specifikace ani antivir. Výchozí režim a ostatní typy beze změny.
+
 ## v0.6.0 – 2026-12-03
 
 - Volitelný diskový přenos vybraných binárních příloh s privátním nonce stagingem, průběžným SHA-256, omezením souběhu, kontrolou velikosti a volného místa, nativním ACL a revizemi. Výchozí režim beze změny. Konfigurovatelný limit 32–512 MiB a časový limit 25–180 s pro jednotlivé fáze. Velké texty, Office, obrázky a ASCII STL nad dosavadní limity nejsou v této iteraci podporovány. Export a inline limity beze změny. Skutečné klientské a DSM limity vyžadují měření.

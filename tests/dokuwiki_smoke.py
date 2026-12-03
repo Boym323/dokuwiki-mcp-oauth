@@ -98,6 +98,15 @@ class AttachmentFixture(http.server.BaseHTTPRequestHandler):
             self.send_header("Location","https://127.0.0.1/private")
             self.end_headers()
             return
+        if self.path in ("/large.3mf","/small.3mf","/dtd.3mf","/ratio.3mf","/crc.3mf"):
+            fixture=Path(os.environ["MCP_3MF_FIXTURES"])/self.path[1:]
+            self.send_response(200)
+            self.send_header("Content-Type","application/octet-stream")
+            self.send_header("Content-Length",str(fixture.stat().st_size))
+            self.end_headers()
+            with contextlib.suppress(BrokenPipeError,ConnectionResetError,ssl.SSLError):
+                with fixture.open("rb") as f: shutil.copyfileobj(f,self.wfile,65536)
+            return
         if self.path in ("/stream.stl","/stream-small.stl","/stream-invalid.stl","/stream-overflow.stl"):
             import struct
             limit=128*1048576 if self.path in ("/stream.stl","/stream-overflow.stl") else 16*1048576
@@ -887,7 +896,7 @@ $conf['mediarevisions']=1;
                     ast=result(tool("core_getAccessStatus",token=at))
                     assert ast["media_write_acl_all"] and ast["media_write_authorized"] and ast["file_upload_authorized"]
                     assert ast["stream_upload_max_bytes"]==128*1048576 and ast["stream_timeout_seconds"]==60
-                    assert "stl" in ast["stream_upload_formats"] and "json" not in ast["stream_upload_formats"]
+                    assert {"stl","3mf"}<=set(ast["stream_upload_formats"]) and "json" not in ast["stream_upload_formats"]
                     anames={t["name"] for t in js(status(rpc(MCP,"tools/list",token=at),200,"ACL-only discovery"))["result"]["tools"]}
                     assert {"core_uploadMedia","core_uploadMediaFile","core_uploadMediaFiles","core_pickerUploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=anames
                     # Native MIME configuration is independent of the catalog.
@@ -965,6 +974,31 @@ $conf['mediarevisions']=1;
                         assert result(tool("core_getMediaDigest",{"media":sid,"rev":restored_stream["revision"]},at))["sha256"]==expected_sha
                         assert not list(state.glob("media-incoming-*")) and not list(state.glob("media-stream-stage-*")) and not list(state.glob("media-intent-*.json"))
                         print("PASS real TLS 128 MiB binary STL stream, digest, replace, historical restore, delete, limits and cleanup",flush=True)
+                        # Exercise the actual proxy and native file-backed 3MF validator.
+                        tid="mediawrite:stream-model.3mf";tf=wiki/"data/media/mediawrite/stream-model.3mf"
+                        fixtures=Path(os.environ["MCP_3MF_FIXTURES"])
+                        original3=fixtures/"large.3mf"
+                        with original3.open("rb") as fp: sha3=hashlib.file_digest(fp,"sha256").hexdigest()
+                        for invalid in ("dtd","ratio","crc"):
+                            rejected(tool("core_uploadMediaFile",stream_args("/"+invalid+".3mf",tid),at),"3MF invalid package "+invalid)
+                            assert not tf.exists()
+                        rejected(tool("core_uploadMediaFile",stream_args("/small.3mf","secret:stream-denied.3mf"),at),"3MF native ACL denied")
+                        model3=result(tool("core_uploadMediaFile",stream_args("/large.3mf",tid),at))
+                        assert model3["size"]==original3.stat().st_size and model3["sha256"]==sha3
+                        with tf.open("rb") as fp: assert hashlib.file_digest(fp,"sha256").hexdigest()==sha3
+                        assert result(tool("core_getMediaDigest",{"media":tid},at))["sha256"]==sha3
+                        rejected(tool("core_uploadMediaFile",stream_args("/small.3mf",tid),at),"3MF no-clobber")
+                        time.sleep(1.1)
+                        small3=result(tool("core_replaceMediaFile",{**stream_args("/small.3mf",tid),**expect(model3)},at))
+                        assert small3["size"]==(fixtures/"small.3mf").stat().st_size
+                        assert result(tool("core_getMediaDigest",{"media":tid,"rev":model3["revision"]},at))["sha256"]==sha3
+                        time.sleep(1.1)
+                        restored3=result(tool("core_restoreMedia",{"media":tid,"source_revision":model3["revision"],"source_sha256":sha3,**expect(small3)},at))
+                        assert restored3["sha256"]==sha3
+                        time.sleep(1.1)
+                        assert result(tool("core_deleteMedia",{"media":tid,**expect(restored3)},at))["deleted"]
+                        assert not tf.exists() and not list(state.glob("media-incoming-*")) and not list(state.glob("media-stream-stage-*"))
+                        print("PASS actual TLS 3MF upload with 220 MiB XML, unchanged SHA-256, replace, historical restore, ACL and cleanup",flush=True)
 
                     finally:
                         if saved_mime is None: native_mime.unlink()
