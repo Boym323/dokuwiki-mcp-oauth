@@ -24,7 +24,7 @@ jobs:
     outputs:
       needed: ${{ steps.check.outputs.needed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check exact stable release
@@ -47,7 +47,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'schedule' || (needs.release_recovery_check.result == 'success' && needs.release_recovery_check.outputs.needed == 'true')) }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
@@ -264,7 +264,7 @@ jobs:
           cp -a VERSION plugin.info.txt README.md README.en.md composer.json composer.lock config.example.php oauth.php mcp.php admin.php admin.svg logo.svg storage-check.php action.php remote.php src docs lang vendor build/mcpoauth/
           (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
           (cd build && sha256sum mcpoauth-candidate.zip > mcpoauth-candidate.zip.sha256)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mcpoauth-candidate
           path: |
@@ -273,10 +273,70 @@ jobs:
             build/release-notes.md
           if-no-files-found: error
 
-  release-v080-stable:
-    # Publish only from the original repository's main branch after full validation.
+  artifact_roundtrip:
+    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcpoauth-candidate
+          path: candidate
+      - name: Validate downloaded candidate without publishing
+        run: |
+          set -euo pipefail
+          cd candidate
+          test -s mcpoauth-candidate.zip
+          test -s mcpoauth-candidate.zip.sha256
+          test -s release-notes.md
+          sha256sum -c mcpoauth-candidate.zip.sha256
+          unzip -tq mcpoauth-candidate.zip
+          unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+    # Publish only from the original repository's main branch after full validation.
     if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
     needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: mcpoauth-v0.8.0
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcpoauth-candidate
+          path: release
+      - name: Publish stable once
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release
+          current_main=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+          if [ "$current_main" != "$GITHUB_SHA" ]; then
+            echo "Main changed during verification; refusing to publish a stale candidate."
+            exit 0
+          fi
+          sha256sum -c mcpoauth-candidate.zip.sha256
+          test "$(unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | tr -d '\r\n')" = "0.8.0"
+          gh release view v0.7.3 --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
+          if gh release view v0.8.0 >/dev/null 2>&1; then
+            echo "v0.8.0 already exists; refusing to replace published assets."
+            exit 0
+          fi
+          mv mcpoauth-candidate.zip mcpoauth-v0.8.0.zip
+          sha256sum mcpoauth-v0.8.0.zip > mcpoauth-v0.8.0.zip.sha256
+          gh release create v0.8.0 mcpoauth-v0.8.0.zip mcpoauth-v0.8.0.zip.sha256 --target "$GITHUB_SHA" --latest --title "v0.8.0 — Monitoring and diagnostics" --notes-file release-notes.md
+
+          echo "PASS candidate upload/download round trip and SHA-256"
+
+  release-v080-stable:
+    # Publish only from the original repository's main branch after full validation.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.artifact_roundtrip.result == 'success' && github.ref == 'refs/heads/main' && github.repository == 'Boym323/dokuwiki-mcp-oauth' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_stable == true)) }}
+    needs: [verify, artifact_roundtrip]
     runs-on: ubuntu-latest
     permissions:
       contents: write
