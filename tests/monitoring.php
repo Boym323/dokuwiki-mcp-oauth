@@ -42,4 +42,8 @@ try {
     check((fileperms($p)&0777)===0600,'private file mode');
     unlink($p);symlink('/dev/null',$p);
     check(!Monitoring::record($c,$r),'reject symlink');
+    unlink($p);file_put_contents($p,str_repeat('x',Monitoring::MAX_DAY_BYTES));chmod($p,0600);
+    check(!Monitoring::record($c,$r)&&filesize($p)===Monitoring::MAX_DAY_BYTES,'daily cap enforced');
+    unlink($p);file_put_contents($p,'');chmod($p,0644);
+    check(!Monitoring::record($c,$r),'reject permissive existing file');
 } finally {foreach(glob($dir.'/*')?:[] as $p) unlink($p);rmdir($dir);}

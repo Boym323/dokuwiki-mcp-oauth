@@ -23,6 +23,7 @@ final class Monitoring {
         return is_int($n)&&$n>=0&&$n<=90?$n:0;
     }
     public static function begin(array $c,int $started): void {
+        self::$context=null;
         if(self::retention($c)>0) self::$context=['config'=>$c,'started'=>$started,'method'=>'unknown','tool'=>'','in'=>0,'media_in'=>0,'media_out'=>0,'guard_hits'=>0];
     }
     public static function input(int $bytes,mixed $rpc=null,array $allowed=[]): void {
@@ -162,6 +163,8 @@ final class Monitoring {
             $lock=self::locked($dir);
             if(!$lock) return false;
             try {
+                $days=self::retention($c);
+                if(!$days) return false;
                 self::prune($dir,$days,$now);
                 $f=self::open(self::path($dir,gmdate('Y-m-d',$now)),true);
                 if(!$f) return false;
@@ -182,18 +185,35 @@ final class Monitoring {
         if(!$days) return $result;
         $dir=self::dir($c);$lock=self::locked($dir);
         if(!$lock) throw new \RuntimeException('Monitoring busy');
+        $snapshots=[];
         try {
+            $days=self::retention($c);
+            $result['retention']=$days;$result['days']=min(7,$days);
+            if(!$days) return $result;
             self::prune($dir,$days,time());
-            for($i=0;$i<$result['days'];$i++) {
-                $p=self::path($dir,gmdate('Y-m-d',time()-$i*86400));
+            $now=time();
+            for($i=$result['days']-1;$i>=0;$i--) {
+                $p=self::path($dir,gmdate('Y-m-d',$now-$i*86400));
                 if(!file_exists($p)&&!is_link($p)) continue;
                 $f=self::open($p,false);
                 if(!$f) throw new \RuntimeException('Monitoring unavailable');
-                try {
-                    $size=fstat($f)['size'];
-                    if($size>self::MAX_DAY_BYTES) throw new \RuntimeException('Monitoring unavailable');
-                    if($size>=self::MAX_DAY_BYTES-1024) $result['full_days']++;
-                    while(($line=@fgets($f,1024))!==false) {
+                $size=fstat($f)['size'];
+                if($size>self::MAX_DAY_BYTES) {fclose($f);throw new \RuntimeException('Monitoring unavailable');}
+                $snapshots[]=[$f,$size];
+            }
+        } catch(\Throwable $e) {
+            foreach($snapshots as [$f]) fclose($f);
+            throw $e;
+        } finally {fclose($lock);}
+        // Snapshot descriptors and lengths under lock; process outside it.
+        // Appends after the captured length cannot enter the summary.
+        try {
+            foreach($snapshots as [$f,$size]) {
+                if($size>=self::MAX_DAY_BYTES-1024) $result['full_days']++;
+                $remaining=$size;
+                while($remaining>0&&($line=@fgets($f,min(1024,$remaining+1)))!==false) {
+                        $remaining-=strlen($line);
+                        if(!str_ends_with($line,"\n")) continue;
                         $r=json_decode($line,true);
                         if(!is_array($r)||!self::valid($r)) continue;
                         if($r['method']==='native_guard') {
@@ -212,9 +232,8 @@ final class Monitoring {
                         $label=$r['tool']!==''?$r['tool']:$r['method'];
                         $result['tools'][$label]=($result['tools'][$label]??0)+1;
                     }
-                } finally {fclose($f);}
             }
-        } finally {fclose($lock);}
+        } finally {foreach($snapshots as [$f]) fclose($f);}
         arsort($result['tools']);
         return $result;
     }

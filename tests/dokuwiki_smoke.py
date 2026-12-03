@@ -486,6 +486,22 @@ $conf['mediarevisions']=1;
                 assert set(re.search(r'scope="([^"]+)"',hint).group(1).split())=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"}
                 assert not (wiki/"data/media/mediawrite/sample.png").exists()
                 print("PASS configured discovery without grant, metadata mirror and scope challenge before side effects",flush=True)
+                def monitoring_rows():
+                    paths=list(state.glob("monitor-????-??-??.txt"))
+                    assert paths
+                    for p in paths: assert p.stat().st_mode&0o777==0o600
+                    raw="\n".join(p.read_text() for p in paths)
+                    for secret_value in (token,native,SECRET,"https://files.example.com/signed","mediawrite:sample.png"):
+                        assert secret_value not in raw
+                    rows=[json.loads(line) for line in raw.splitlines() if line.strip()]
+                    assert all(set(r)=={"ts","method","tool","outcome","http","in","out","ms","media_in","media_out","guard_hits","hold_ms"} for r in rows)
+                    return rows
+                records=monitoring_rows()
+                assert any(r["method"]=="initialize" and r["outcome"]=="ok" and r["in"]>0 and r["out"]>0 for r in records)
+                assert any(r["method"]=="notifications/initialized" and r["http"]==202 and r["out"]==0 for r in records)
+                assert any(r["tool"]=="core_uploadMediaFile" and r["outcome"]=="tool_error" for r in records)
+                assert all(r["http"]!=401 for r in records), "unauthenticated requests must not create audit records"
+                print("PASS authenticated MCP audit records, error classification and secret redaction",flush=True)
                 public=result(tool("core_getMediaInfo",{"media":"mediaopen:sample.txt","hash":True},token))
                 assert public["id"]=="mediaopen:sample.txt"
                 assert public["size"]==len(b"fixture-media-allowed")
@@ -1055,6 +1071,12 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert result(tool("core_getPageHistory",{"page":page},token))
                 assert "error" in js(rpc(MCP,"core.savePage",args,token))
                 print("PASS direct RPC bypass denied",flush=True)
+                records=monitoring_rows()
+                assert any(r["method"]=="native_guard" and r["outcome"]=="ok" for r in records)
+                assert any(r["media_out"]>0 for r in records)
+                assert any(r["media_in"]>0 for r in records)
+                assert any(r["outcome"] in ("tool_error","rpc_error") for r in records)
+                print("PASS real media transfer counters and native exclusive guard telemetry",flush=True)
                 refreshed=js(status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":CLIENT,
                     "client_secret":SECRET,"refresh_token":tokens["refresh_token"],"resource":MCP}),200,"OAuth refresh"))
                 status(rpc(MCP,"tools/list",token=token),401,"old access token revoked")
@@ -1070,6 +1092,18 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     ap=status(req(au),200,"public HTTPS administrator form")
                     assert b'name="media_file_mode"' in ap[2] and b'value="exact" selected' in ap[2]
                     csrf=re.search(rb'name="sectok" value="([^"]+)"',ap[2]).group(1).decode()
+                    setting=state/"monitor-retention.txt"
+                    oldcfg_bytes=conf.read_bytes()
+                    form={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"monitor_retention","monitor_retention":"3"}
+                    status(req(au,{**form,"sectok":"bad"}),200,"monitor retention CSRF denied")
+                    assert not setting.exists()
+                    monitor_admin=status(req(au,{**form,"sectok":csrf}),200,"admin retention configuration")
+                    assert setting.read_text()=="3\n" and setting.stat().st_mode&0o777==0o600
+                    assert conf.read_bytes()==oldcfg_bytes
+                    assert result(tool("core_whoAmI",token=refreshed["access_token"]))["login"]==USER
+                    assert b'name="monitor_retention"' in monitor_admin[2]
+                    csrf=re.search(rb'name="sectok" value="([^"]+)"',monitor_admin[2]).group(1).decode()
+                    print("PASS admin-only retention change with CSRF and existing OAuth token preserved",flush=True)
                     save={"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
                           "callback":CALLBACK,"enable_writes":"yes","write_pages":"playground:mcpoauth_fixture\nnodered",
                           "media_write_ids":lid,"media_file_hosts":"","media_file_mode":"public",
