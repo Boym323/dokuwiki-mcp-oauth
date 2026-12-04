@@ -1907,6 +1907,41 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 rejected(tool("core_savePage",{"page":ppage,"text":" ","expected_revision":0,"expected_hash":""},token),"wiki-wide blank write denied")
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 print("PASS wiki-wide creation with native ACL and deletion protection",flush=True)
+                if fpm_backend:
+                    # Small real pool, protected portable data, one writer and one reader.
+                    # Existing 20-worker profiles remain unchanged.
+                    os.killpg(proc.pid,signal.SIGTERM)
+                    proc.wait(timeout=10)
+                    proc=start_backend(wiki,4,logf)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except (OSError,urllib.error.URLError):pass
+                        time.sleep(.25)
+                    else:raise RuntimeError("Small FPM fixture startup failed")
+                    import concurrent.futures
+                    barrier=threading.Barrier(2)
+                    def portable_write():
+                        barrier.wait(timeout=10)
+                        return result(tool("core_savePage",{"page":"playground:mcpoauth_small_pool",
+                            "text":"Isolated portable FPM fixture","expected_revision":0,"expected_hash":""},token))
+                    def portable_read():
+                        barrier.wait(timeout=10)
+                        return result(tool("core_getPage",{"page":ppage},token))
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                        write=pool.submit(portable_write);read=pool.submit(portable_read)
+                        write.result(timeout=90)
+                        assert read.result(timeout=90)=="Before migration"
+                    assert result(tool("core_getPage",{"page":"playground:mcpoauth_small_pool"},token))=="Isolated portable FPM fixture"
+                    print("PASS portable storage with four FPM workers, concurrent page read/write and static data deny",flush=True)
+                    os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10)
+                    proc=start_backend(wiki,20,logf)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except (OSError,urllib.error.URLError):pass
+                        time.sleep(.25)
+                    else:raise RuntimeError("Normal FPM fixture restart failed")
                 # Simulate host losing its data deny rule. Only synthetic fixture data exists.
                 set_data_denial(False)
                 status(rpc(MCP,"tools/list",token=token),500,"portable runtime guard blocks unprotected storage")

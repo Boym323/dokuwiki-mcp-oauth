@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Doplněna skutečná HTTPS cesta downloaderu publikované 0.8.2 a omezený čtyřworkerový portable FPM profil čtení/zápisu. Nejde o úplný síťový install test, souběh velkých streamů ani DSM akceptaci. RAR síťová matice, nezávislý audit a reálný klient zůstávají otevřené. CI čeká.
+
 - Opravy po statické oponentuře: jednotná signalizace media_guard_busy pro čtecí nástroje včetně pozdní kolize a monitoringu, CLI guard STDERR/exit 1 a předběžná kontrola shodného filesystemu bez oslabení atomického zápisu. Nové regrese, CI nového head čeká; bez vydání/nasazení.
 
 ## v1.0.0 – 2026-12-04

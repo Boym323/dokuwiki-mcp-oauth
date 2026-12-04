@@ -54,3 +54,7 @@ Nahoře je skutečné číslo instalované verze (bez pevného označení předb
 ## Přílohy a navigace
 
 Vyberte sekci nebo Všechny sekce. Přílohy nastavte odděleně: mediální zámek připravte pouze při vypnutých mediálních zápisech, restartujte všechny PHP workery, aktivujte zámek a povolte přesná ID nebo ACL režim. Uložení konfigurace odvolá tokeny, změna MIME nikoli. V sekci MIME lze filtrovat a vybrat formáty; na DSM může být automatický zápis zablokován. Použijte [ruční náhled a ověřovací postup](MEDIA.cs.md).
+
+## Provozní upřesnění kandidáta 1.0.0
+
+Kandidát 1.0.0: kolize čtecích mediálních nástrojů vracejí HTTP 503, Retry-After: 5 a media_guard_busy; bezpečné čtení lze opakovat po uvolnění. Zápisy při nejednoznačném výsledku neopakujte bez ověření. CLI údržbu (např. bin/indexer.php) spouštějte pod skutečným účtem PHP-FPM, nikoli jiným UID; neplatný/obsazený guard končí na STDERR s kódem 1. Zámky nikdy neodstraňujte ani neměňte za provozu. Chyba media_filesystem_mismatch znamená, že staging state_dir a cílový adresář médií neleží na stejném souborovém systému nebo stav nelze ověřit. Přesuňte úložiště schválenou offline migrací; žádný neatomický fallback. U přenositelného úložiště zajistěte statickou blokaci data na webserveru, kapacitu pro vnořené požadavky a měřte souběh na cílovém hostu. Preferujte soukromý externí state_dir mimo všechny webrooty a aliasy, na stejném filesystemu; runtime HTTPS ochranu nevypínejte.

@@ -112,3 +112,7 @@ Reviewed structural syntax of WRAP 2026-06-02 ([upstream commit](https://github.
 ### PCAPNG MIME on Debian
 
 On hosts where libmagic cannot distinguish valid PCAPNG from generic binary data, it may report `application/octet-stream`. When the extension is explicitly mapped to `!application/x-pcapng`, validation accepts that generic result only together with the PCAPNG magic and byte-order marker.
+
+## Candidate 1.0.0 operational notes
+
+Candidate 1.0.0: contention on media read tools returns HTTP 503, Retry-After: 5 and media_guard_busy; retry safe reads after release. Never replay ambiguous writes before checking the result. Run CLI maintenance (e.g. bin/indexer.php) as the actual PHP-FPM user, not another UID; an invalid/busy guard reports STDERR and exits 1. Never remove or change locks online. media_filesystem_mismatch means staging state_dir and the destination media directory are not on the same filesystem or cannot be verified. Move storage through an approved offline migration; no non-atomic fallback. For portable storage enforce static web-server denial of data, provide capacity for nested requests and measure concurrency on the target host. Prefer private external state_dir outside every webroot and alias on the same filesystem; do not disable runtime HTTPS protection.

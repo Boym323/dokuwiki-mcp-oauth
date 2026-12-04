@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Add the actual HTTPS downloader path for published 0.8.2 and a bounded four-worker portable FPM read/write profile. Not a complete network install test, concurrent large-stream profile or DSM acceptance. RAR network matrix, independent audit and actual client remain open. CI pending.
+
 - Static-review remediation: consistent media_guard_busy for reads including late contention and monitoring, CLI guard STDERR/exit 1 and early same-filesystem check without weakening atomic writes. New regressions, fresh exact-head CI pending; no release/deployment.
 
 ## v1.0.0 – 2026-12-04

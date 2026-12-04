@@ -155,4 +155,22 @@ try {
     denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','file-directory collision rejected');
     $sha=$make([],true);
     denied(fn()=>Updater::inspect($path,'0.2.4',$sha),'update_archive','symlink rejected');
+    if(getenv('MCP_UPDATER_NETWORK_TEST')==='1') {
+        $get=new ReflectionMethod(Updater::class,'get');
+        $url='https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/mcpoauth-v0.8.2.zip';
+        $name='mcpoauth-v0.8.2.zip';
+        $expected='39d0a2a1158251f12ecacec57be2738c79a98d2e680643eb1ab7077225c55d54';
+        $api=$get->invoke(null,'https://api.github.com/repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v0.8.2',1048576,true);
+        $release=Updater::select([json_decode($api,true,512,JSON_THROW_ON_ERROR)]);
+        check($release!==null&&$release['version']==='0.8.2','real HTTPS exact predecessor metadata');
+        $sidecar=$get->invoke(null,$url.'.sha256',4096);
+        check(Updater::checksum($sidecar,$name)===$expected,'real HTTPS predecessor checksum sidecar');
+        $bytes=$get->invoke(null,$url,16*1024*1024);
+        check(strlen($bytes)===$release['size']&&hash('sha256',$bytes)===$expected&&
+            ($release['digest']===null||$release['digest']==='sha256:'.$expected),'real HTTPS predecessor asset and digest');
+        file_put_contents($path,$bytes);
+        check(count(Updater::inspect($path,'0.8.2',$expected))>0,'real downloaded predecessor inspected without installation');
+        denied(fn()=>$get->invoke(null,'https://untrusted.example.invalid/fixture',4096),'update_network','foreign downloader host denied before network');
+        denied(fn()=>$get->invoke(null,$url,16),'update_network','real downloader response limit enforced');
+    }
 } finally {if(is_file($dir.'/test.zip')) unlink($dir.'/test.zip');rmdir($dir);}
