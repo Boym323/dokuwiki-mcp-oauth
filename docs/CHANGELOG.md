@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- PCAPNG validace přijímá na systémech, kde libmagic vrací `application/octet-stream`, také explicitně nakonfigurovaný nativní MIME typ; obsah zůstává omezen kontrolou PCAPNG hlavičky. Regresní test pokrývá inline i stream cestu.
+
 - Zátěžová akceptace na Debian 13 / PHP 8.4 odhalila při osmi souběžných zapisovačích 3,55 % vynechaných auditních záznamů s původním 5ms rozpočtem. Zvýšen omezený neblokující retry na 20 ms. Následný hostitelský HTTPS E2E profil při 1/4/8 klientech přijal všechna očekávaná auditní čtení (24/96/192), bez neočekávaných chyb; přímé zátěžové opakování přijalo 250/250, 1000/1000 a 1999/2000. p95 record() při opakování kolísal až na 7,814 ms, proto 5ms není garantováno. CI nového commitu čeká.
 
 

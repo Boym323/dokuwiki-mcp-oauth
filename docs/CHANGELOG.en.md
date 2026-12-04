@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- PCAPNG validation now accepts hosts where libmagic reports `application/octet-stream` when the explicit native MIME mapping is configured; content remains constrained by PCAPNG header checks. Regression coverage includes inline and streamed validation.
+
 - Debian 13 / PHP 8.4 acceptance observed 3.55% dropped audit records with eight concurrent writers under the former 5 ms budget. Increased the bounded non-blocking retry to 20 ms. The subsequent hosted HTTPS E2E profile at 1/4/8 clients accepted all expected audit reads (24/96/192), with no unexpected errors; direct load reruns accepted 250/250, 1000/1000 and 1999/2000. record() p95 varied up to 7.814 ms on reruns, so 5 ms is not guaranteed. CI for the new commit remains pending.
 
 

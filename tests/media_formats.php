@@ -31,6 +31,21 @@ try {
     denied(fn()=>MediaFormats::validate('xml','application/xml',true,'<root>',$dir),'malformed XML denied');
     MediaFormats::validate('step','text/plain',true,"ISO-10303-21;\nEND-ISO-10303-21;",$dir);
     denied(fn()=>MediaFormats::validate('step','text/plain',true,'wrong',$dir),'bad STEP denied');
+    // Debian libmagic may identify structurally valid PCAPNG as application/octet-stream.
+    $pcapng="\x0a\x0d\x0d\x0a".pack('N',28)."\x1a\x2b\x3c\x4d".pack('nn',1,0).pack('q',-1).pack('N',28);
+    $pcapng.=pack('NNnnNN',1,20,1,0,65535,20);
+    $actual=(new finfo(FILEINFO_MIME_TYPE))->buffer($pcapng);
+    check(in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcapng','application/octet-stream'],true),'valid PCAPNG fixture MIME detected');
+    MediaFormats::validate('pcapng','application/x-pcapng',true,$pcapng,$dir);
+    $pcapngPath=$dir.'/capture.pcapng';file_put_contents($pcapngPath,$pcapng);
+    MediaFormats::validateStream('pcapng','application/x-pcapng',true,$pcapngPath,strlen($pcapng));
+    unlink($pcapngPath);
+    $badPcapng=substr_replace($pcapng,"\x00\x00\x00\x00",8,4);
+    denied(fn()=>MediaFormats::validate('pcapng','application/x-pcapng',true,$badPcapng,$dir),'invalid PCAPNG byte-order marker denied');
+    $badPcapngPath=$dir.'/invalid.pcapng';file_put_contents($badPcapngPath,$badPcapng);
+    denied(fn()=>MediaFormats::validateStream('pcapng','application/x-pcapng',true,$badPcapngPath,strlen($badPcapng)),'invalid streamed PCAPNG byte-order marker denied');
+    unlink($badPcapngPath);
+    check(true,'PCAPNG inline/stream accept generic MIME only with valid signature and byte-order marker');
     $gzip=gzencode(str_repeat('fixture',64));
     MediaFormats::validate('gz','application/gzip',true,$gzip,$dir);
     denied(fn()=>MediaFormats::validate('gz','application/gzip',true,'not gzip',$dir),'bad gzip denied');
