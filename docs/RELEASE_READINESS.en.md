@@ -29,6 +29,10 @@ Ubuntu 24.04 with a local TLS proxy and actual loopback Nginx/FPM under the same
 
 A proposed additional CI leg adds full Nginx/FPM regression with active OPcache and a focused direct Apache TLS probe with separate UID. CI pending. Actual additional hosting is recommended to extend declared compatibility; a particular LXC is not mandatory. Independent audit and real production/client acceptance remain open.
 
+### RC preparation (2026-12-04)
+
+PR #54 approved and merged to main c249a0d1b0a4964fc13f04d1d8aeca80afaabf21; final PR CI 4/4 PASS, fourth Nginx/FPM leg with OPcache and targeted Apache TLS/UID probe. Main CI on that revision was still running during preparation. v1.0.0-rc.1 is for isolated acceptance and does not close unverified gates. Retain published historical migrations via v0.8.1 to v0.8.2; new tests verify old updater RC rejection, exact offline replacement and return to v0.8.2, repeated RC installation, OAuth state, ACL and grants. Updated updater restricts RC syntax, skips RC in automatic discovery, requires prerelease for explicit RC selection. Prepare separate manual prerelease publication, never publish on merge. RC CI results pending.
+
 ## Release gates
 
 Each gate needs exact commit/CI, sanitized evidence, environment, date and result. Do not use production secrets. A PASS on another revision is not automatically a candidate PASS. The owner approves documented closure or explicit limitations; independent audit and blocking security findings cannot be waived merely by approval.

@@ -30,8 +30,10 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT_VERSION = (ROOT / "VERSION").read_text().strip()
-_version_parts = CURRENT_VERSION.split(".")
-NEXT_VERSION = ".".join(_version_parts[:2] + [str(int(_version_parts[2]) + 1)])
+_core_version, _rc_sep, _rc_number = CURRENT_VERSION.partition("-rc.")
+_version_parts = _core_version.split(".")
+NEXT_VERSION = (_core_version+"-rc."+str(int(_rc_number)+1) if _rc_sep else
+                ".".join(_version_parts[:2] + [str(int(_version_parts[2]) + 1)]))
 BASE = "https://localhost:18443"
 ISSUER = BASE + "/lib/plugins/mcpoauth"
 MCP = ISSUER + "/mcp.php"
@@ -2337,15 +2339,21 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     with zipfile.ZipFile(stable081_zip) as z:
                         assert z.read("mcpoauth/VERSION").strip()==b"0.8.1"
                     # Test the actual release version, with the locked candidate dependencies.
-                    migration_target=CURRENT_VERSION
-                    assert migration_target=="0.8.2"
-                    candidate_zip=tmp/f"candidate-{migration_target}.zip"
-                    with zipfile.ZipFile(candidate_zip,"w",zipfile.ZIP_DEFLATED) as z:
+                    # Published numeric updaters cannot parse RC versions. Preserve
+                    # the original migration regression against the exact published
+                    # 0.8.2 and separately test the candidate's offline transition.
+                    migration_target="0.8.2"
+                    candidate_zip=Path(os.environ["MCP_STABLE_082_ZIP"]).resolve()
+                    assert hashlib.sha256(candidate_zip.read_bytes()).hexdigest()=="39d0a2a1158251f12ecacec57be2738c79a98d2e680643eb1ab7077225c55d54"
+                    with zipfile.ZipFile(candidate_zip) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"0.8.2"
+                    rc_zip=tmp/f"candidate-{CURRENT_VERSION}.zip"
+                    with zipfile.ZipFile(rc_zip,"w",zipfile.ZIP_DEFLATED) as z:
                         for f in (*roots,"action.php","remote.php"):
                             if f=="VERSION":
-                                z.writestr("mcpoauth/VERSION",migration_target+"\n")
+                                z.writestr("mcpoauth/VERSION",CURRENT_VERSION+"\n")
                             elif f=="plugin.info.txt":
-                                z.writestr("mcpoauth/"+f,(ROOT/f).read_text().replace("v"+CURRENT_VERSION,"v"+migration_target))
+                                z.write(ROOT/f,"mcpoauth/"+f)
                             else:
                                 z.write(ROOT/f,"mcpoauth/"+f)
                         for d in ("src","docs","lang","vendor"):
@@ -2357,6 +2365,29 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     os.killpg(proc.pid,signal.SIGTERM)
                     proc.wait(timeout=10)
                     root=moved/"lib/plugins/mcpoauth"
+                    # The preceding native update/rollback keeps previous.json.
+                    # Numeric-only historical updaters correctly refuse an RC
+                    # pointer. Archive that unrelated disposable transaction
+                    # before starting the pinned historical migration chain.
+                    state_dir=moved/"data/mcpoauth"
+                    preserved=[state_dir/n for n in ("local.php","private.pem","public.pem","oauth.sqlite")]
+                    preserved.append(moved/"conf/mcpoauth.path")
+                    state_hashes={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in preserved}
+                    updates=state_dir/"updates"
+                    archived_updates=tmp/"candidate-transaction-updates"
+                    assert not (moved/"conf/mcpoauth-update.pending").exists()
+                    assert updates.is_dir() and not updates.is_symlink() and not archived_updates.exists()
+                    previous=updates/"previous.json"
+                    assert previous.is_file() and not previous.is_symlink()
+                    pointer=json.loads(previous.read_text())
+                    assert pointer["version"]==CURRENT_VERSION, "unexpected candidate rollback pointer"
+                    backup=updates/pointer["backup"]
+                    assert backup.is_dir() and (backup/"code/VERSION").read_text().strip()==CURRENT_VERSION
+                    updates.rename(archived_updates)
+                    assert not updates.exists()
+                    assert json.loads((archived_updates/"previous.json").read_text())==pointer
+                    assert all(hashlib.sha256(p.read_bytes()).hexdigest()==h for p,h in state_hashes.items())
+                    print("PASS candidate rollback backup isolated from historical migration; OAuth state unchanged",flush=True)
                     shutil.rmtree(root)
                     with zipfile.ZipFile(stable_zip) as z:z.extractall(root.parent)
                     (moved/"conf/mcpoauth-media.lock").unlink(missing_ok=True)
@@ -2539,7 +2570,8 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                                 assert [r["uri"] for r in lr]==["ui://mcpoauth/media-picker.html"]
                                 lc=js(status(rpc(MCP,"resources/read",{"uri":lr[0]["uri"]},legacy_token),200,"legacy token static template after upgrade"))["result"]["contents"][0]
                                 if expected==migration_target:
-                                    assert lc["text"]==(ROOT/"src/media-picker.html").read_text()
+                                    with zipfile.ZipFile(candidate_zip) as z:
+                                        assert lc["text"]==z.read("mcpoauth/src/media-picker.html").decode()
                                 else:
                                     with zipfile.ZipFile(stable081_zip if expected=="0.8.1" else stable080_zip if expected=="0.8.0" else stable073_zip if expected=="0.7.3" else stable072_zip if expected=="0.7.2" else stable071_zip if expected=="0.7.1" else stable070_zip if expected=="0.7.0" else stable064_zip if expected=="0.6.4" else stable063_zip if expected=="0.6.3" else stable062_zip if expected=="0.6.2" else stable061_zip if expected=="0.6.1" else stable060_zip if expected=="0.6.0" else stable056_zip if expected=="0.5.6" else stable055_zip if expected=="0.5.5" else stable054_zip if expected=="0.5.4" else stable053_zip if expected=="0.5.3" else stable052_zip if expected=="0.5.2" else stable051_zip if expected=="0.5.1" else stable050_zip if expected=="0.5.0" else updater_zip) as z:
                                         assert lc["text"]==z.read("mcpoauth/src/media-picker.html").decode()
@@ -2574,7 +2606,42 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
 
                     print("PASS actual published v0.8.0 to v0.8.1 and rollback with OAuth state preserved",flush=True)
 
-                    print(f"PASS actual published v0.8.1 to candidate v{migration_target} with PSR-7 3.6.0, exact rollback and repeated upgrade",flush=True)
+                    print(f"PASS actual published v0.8.1 to published v{migration_target} with PSR-7 3.6.0, exact rollback and repeated upgrade",flush=True)
+
+                    # Stable 0.8.2 deliberately rejects an RC tag/archive. Prove
+                    # denial without changing its code or OAuth state.
+                    before_rc=package_files(candidate_zip)
+                    subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
+                        str(moved),"deny_rc","0.8.2",CURRENT_VERSION,str(rc_zip)],cwd=str(moved),check=True,timeout=120)
+                    assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
+                            for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==before_rc
+                    # Offline, exact-tree replacement with real published backup.
+                    # Never apply this to a running wiki or use a production token.
+                    for archive,expected in ((rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION)):
+                        os.killpg(proc.pid,signal.SIGTERM)
+                        proc.wait(timeout=10)
+                        state_files=[moved/"data/mcpoauth"/n for n in ("local.php","private.pem","public.pem","oauth.sqlite")]
+                        state_files.append(moved/"conf/mcpoauth.path")
+                        before_state={f:hashlib.sha256(f.read_bytes()).hexdigest() for f in state_files}
+                        shutil.rmtree(root)
+                        with zipfile.ZipFile(archive) as z:z.extractall(root.parent)
+                        assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
+                                for f in root.rglob("*") if f.is_file()}==package_files(archive)
+                        assert all(hashlib.sha256(f.read_bytes()).hexdigest()==h for f,h in before_state.items())
+                        proc=start_backend(moved,5,logf)
+                        for attempt in range(40):
+                            try:
+                                if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                            except Exception:pass
+                            time.sleep(.25)
+                        else:raise RuntimeError("RC offline replacement restart failed")
+                        assert result(tool("core_getAccessStatus",token=token))["version"]==expected
+                        assert result(tool("core_whoAmI",token=token))["login"]==USER
+                        assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                        rejected(tool("core_getPage",{"page":"secret:private"},token),"RC transition preserves forbidden ACL")
+                        assert set(result(tool("core_getAccessStatus",token=legacy_token))["granted_scopes"])=={"wiki:read","wiki:write"}
+                        print("PASS offline exact code replacement, OAuth state and ACL",expected,flush=True)
+                    print("PASS stable-to-RC offline install, exact stable restore and repeated RC install",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.

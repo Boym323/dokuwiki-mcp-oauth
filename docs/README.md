@@ -1,6 +1,6 @@
 # Documentation / Dokumentace
 
-Published baseline: v0.8.2 (3 December 2026); main may contain unreleased changes. Check Releases for current availability. Install only the [verified release ZIP](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), not an automatic source archive.
+Published stable baseline: v0.8.2 (3 December 2026); candidate code v1.0.0-rc.1 is for isolated acceptance only. Check Releases for current availability. Install only the [verified release ZIP](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), not an automatic source archive.
 
 | Oblast / Topic | Čeština | English |
 |---|---|---|

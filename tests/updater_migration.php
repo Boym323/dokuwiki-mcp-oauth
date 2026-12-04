@@ -27,7 +27,20 @@ if($mode==='deny') {
         throw new RuntimeException('Direct upgrade should be denied by v0.3.0');
     } catch(UpdateException $e) {if($e->getMessage()!=='update_archive') throw $e;}
     $to=$from;
- } elseif($mode==='deny_restored') {
+  } elseif($mode==='deny_rc') {
+    // Published 0.8.2 rejects nonnumeric tags before network and archives
+    // before native installation. Keep the two distinct failure checks.
+    try {
+        Updater::check($to);
+        throw new RuntimeException('Old updater accepted RC tag');
+    } catch(UpdateException $e) {if($e->getMessage()!=='update_tag_invalid') throw $e;}
+    try {
+        Updater::applyPackage($cfg,$archive,$to,hash_file('sha256',$archive));
+        throw new RuntimeException('Old updater accepted RC archive');
+    } catch(UpdateException $e) {if($e->getMessage()!=='update_checksum') throw $e;}
+    $to=$from;
+    echo "PASS published updater denies RC tag and archive before mutation\n";
+} elseif($mode==='deny_restored') {
     // An old overlay updater must fail closed on a real removed dependency.
     $snapshot=static function()use($root):array {
         $files=[];

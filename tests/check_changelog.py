@@ -9,7 +9,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("docs/CHANGELOG.md", "docs/CHANGELOG.en.md")
-VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
+VERSION = r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})(?:-rc\.[1-9][0-9]{0,5})?"
+
+def version_key(v):
+    core, sep, rc = v.partition("-rc.")
+    return (*map(int, core.split(".")), 0 if sep else 1, int(rc) if sep else 0)
 
 
 def fail(message):
@@ -41,7 +45,7 @@ def read(path, unreleased):
     keys = list(sections)
     if not keys or keys[0] != "unreleased":
         fail(f"{path}: missing top unreleased section")
-    if keys[1:] != sorted(keys[1:], key=lambda v: tuple(map(int, v.split("."))), reverse=True):
+    if keys[1:] != sorted(keys[1:], key=version_key, reverse=True):
         fail(f"{path}: releases must be newest first")
     for v in keys[1:]:
         if not any(line.startswith("- ") and not line.startswith("- [PR #") for line in sections[v][1:]):
@@ -50,6 +54,8 @@ def read(path, unreleased):
 
 
 def main():
+    assert version_key("1.0.0-rc.1") < version_key("1.0.0-rc.2") < version_key("1.0.0")
+    assert version_key("0.8.2") < version_key("1.0.0-rc.1")
     current = (ROOT / "VERSION").read_text().strip()
     if not re.fullmatch(VERSION, current):
         fail("invalid VERSION")

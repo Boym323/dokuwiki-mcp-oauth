@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Isolate RC transaction backup metadata from historical numeric migrations; archive the backup after stopping PHP, verify unchanged OAuth state and retain all existing security and migration tests. CI 47317982501 failed with `update_backup` at 0.3.0 → 0.3.1; fix pending fresh CI.
+
+## v1.0.0-rc.1 – 2026-12-04
+
+- Preliminary v1.0.0-rc.1 for isolated acceptance only, not a stable release. Strict RC format, explicit RC selection in the new updater, no automatic RC offering, transition and restoration checks. Publish only by separately authorized manual CI dispatch as a prerelease; scheduled stable publication disabled. Published v0.8.2 remains the stable baseline. Independent audit, actual client transfers, host load/restore and licence remain open.
+
 - v1.0.0 stabilization: a fourth mandatory E2E leg retains the complete Nginx/FPM suite with OPcache enabled and adds a direct Apache TLS probe with separate UID, OAuth, ACL and private-path checks. CI pending; not full Apache E2E or production hosting.
 
 - v1.0.0 stabilization: third full E2E leg using actual Nginx + PHP-FPM 8.4, SAPI and restart checks, direct private-path denial in the isolated backend. Pin verified Mort c and v0.8.2 archive SHA-256 values; no production change.

@@ -15,3 +15,7 @@
 Instalaci schvaluje správce cílového prostředí: zálohovat kód, conf/data a privátní OAuth stav konzistentně, odstavit provoz a workery podle [aktualizace](AKTUALIZACE.cs.md), restartovat a ověřit verzi, identitu, scope, ACL, guard, čtení, povolené testovací operace a monitoring. Při chybě použít ověřený rollback; návrat kódu neobnovuje data. Výsledek, důkaz a zbývající riziko evidovat v autorizované provozní dokumentaci. Pouhé vydání není nasazení.
 
 Veřejná licence a katalog vyžadují vlastní rozhodnutí a [kontrolu](CATALOG.cs.md). Žádné automatické vydání v1.0.0 pouze na základě zeleného CI.
+
+## Předběžné vydání RC
+
+v1.0.0-rc.1 je testovací kandidát, nikoli stabilní release. Během RC etapy je plánovaná stabilní obnova vypnutá. Merge a push vytvářejí pouze ověřený CI artefakt, nikoli veřejné vydání. Teprve po zvláštním schválení spustí správce ručně workflow na aktuálním main s `publish_rc=true`; všechny čtyři E2E větve a roundtrip musejí projít. Job ověří main SHA a VERSION, existující stabilní v0.8.2 a skutečný stav API (pouze 404 dovolí vytvoření); publikuje jako prerelease bez příznaku latest. Assety se nepřepisují. Stabilní 1.0.0 vyžaduje samostatný PR, uzavření bran a obnovení výslovného stabilního mechanismu.
