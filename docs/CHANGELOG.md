@@ -8,6 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v1.0.0-rc.1 – 2026-12-04
+
+- Předběžný kandidát v1.0.0-rc.1 pouze pro izolovanou akceptaci; nikoli stabilní vydání. Podpora přesného formátu RC, výslovný výběr RC v novém updateru, odmítnutí RC v automatické nabídce, kontrola přechodu a obnovy. Publikace pouze po zvlášť schváleném ručním spuštění CI jako prerelease; plánovaná stabilní publikace vypnuta. Původní v0.8.2 zůstává stabilní baseline. Nezávislý audit, reálné klientské přenosy, zátěž a obnova hostu a licence otevřeny.
+
 - Stabilizace v1.0.0: čtvrtá povinná E2E větev zachovává plnou sadu Nginx/FPM se zapnutou OPcache a přidává přímou Apache TLS sondu s odlišným UID, kontrolou OAuth, ACL a soukromých cest. Výsledek čeká na CI; nejde o úplnou Apache E2E ani produkční hosting.
 
 - Stabilizace v1.0.0: třetí plný E2E běh na skutečném Nginx + PHP-FPM 8.4, kontrola SAPI, restartů a přímého zákazu přístupu k soukromým souborům v izolovaném backendu. Připnuté SHA-256 ověřených archivů Mort c a v0.8.2; žádná změna produkce.
