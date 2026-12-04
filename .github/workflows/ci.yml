@@ -57,6 +57,8 @@ jobs:
             backend: cli
           - php: "8.4"
             backend: nginx-fpm
+          - php: "8.4"
+            backend: nginx-fpm-opcache-apache
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,11 +67,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader
+          extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader, opcache
           tools: composer:v2
           coverage: none
       - name: Install isolated Nginx and matching PHP-FPM
-        if: matrix.backend == 'nginx-fpm'
+        if: matrix.backend != 'cli'
         run: |
           set -euo pipefail
           # setup-php uses php-builder builds on runners without the PHP PPA.
@@ -100,6 +102,15 @@ jobs:
           echo "PASS matching PHP-FPM binary $fpm ($cli_version)"
           echo "MCP_FIXTURE_FPM=$fpm" >> "$GITHUB_ENV"
           echo "MCP_FIXTURE_NGINX=$nginx" >> "$GITHUB_ENV"
+      - name: Install Apache for the isolated native TLS and UID probe
+        if: matrix.backend == 'nginx-fpm-opcache-apache'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends apache2 acl
+          test -x /usr/sbin/apache2
+          /usr/sbin/apache2 -v
+          id www-data
+          test "$(id -u)" != "$(id -u www-data)"
       - name: Release recovery unit tests
         run: python3 tests/release_recovery_check.py --self-test
       - name: Bilingual changelog

@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Stabilizace v1.0.0: čtvrtá povinná E2E větev zachovává plnou sadu Nginx/FPM se zapnutou OPcache a přidává přímou Apache TLS sondu s odlišným UID, kontrolou OAuth, ACL a soukromých cest. Výsledek čeká na CI; nejde o úplnou Apache E2E ani produkční hosting.
+
 - Stabilizace v1.0.0: třetí plný E2E běh na skutečném Nginx + PHP-FPM 8.4, kontrola SAPI, restartů a přímého zákazu přístupu k soukromým souborům v izolovaném backendu. Připnuté SHA-256 ověřených archivů Mort c a v0.8.2; žádná změna produkce.
 
 - CI kontroluje povinné komunitní soubory, lokální odkazy a obrázky, odkazy instalovaného balíčku, shodu obou API tabulek s kontraktem a oba changelogy také pro změny testů, workflow a nativních vstupních bodů.

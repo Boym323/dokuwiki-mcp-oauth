@@ -14,6 +14,8 @@ In an isolated development copy run `composer install --no-interaction --no-dev 
 
 ## Criteria and evidence
 
+The fourth `nginx-fpm-opcache-apache` leg repeats the complete E2E suite with active OPcache (timestamp validation, revalidate_freq=0, file_update_protection=0). A focused real Apache loopback probe terminates TLS directly, checks distinct webserver UID, actual cached PHP script, Authorization forwarding, OAuth identity, ACL and private-path protection. It shares FPM and the synthetic wiki; the original proxy remains for race injection. Not full Apache E2E; no new hosting claim before CI results.
+
 - Test success and denial; do not weaken ACL/preconditions to pass tests. Re-read state and verify rollback after failures.
 - Report p50/p95/p99/max, denials, data integrity and environment; compare monitoring on/off. Intentional ACL denials are not unexpected errors.
 - PR #51 isolated read-only HTTPS profile: 1/4/8 clients, at most 1% audit loss when enabled, no new audited reads when disabled; no unexpected errors or changed hashes. No approved latency SLA. Actual transfers and concurrent writes require separate testing.
