@@ -53,6 +53,7 @@ def php_string(value):
 class Proxy(http.server.BaseHTTPRequestHandler):
     deny_data = False
     native_intent_hook = None
+    native_read_hook = None
     def log_message(self, *_):
         pass
     def do_GET(self):
@@ -85,6 +86,10 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             payload=json.loads(body)
             if payload.get("params",{}).get("name")=="plugin_mcpoauth_executeMediaIntent":
                 hook(payload["params"]["arguments"]["nonce"])
+        read_hook=type(self).native_read_hook
+        if read_hook is not None and body and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
+            payload=json.loads(body)
+            read_hook(payload.get("params",{}).get("name"))
         headers = {k:v for k,v in self.headers.items()
                    if k.lower() not in ("connection", "transfer-encoding", "host")}
         headers.update({"Host":"localhost:18443","X-Forwarded-Proto":"https"})
@@ -1001,6 +1006,35 @@ $conf['mediarevisions']=1;
                     timer.start()
                     status(req(BASE+"/doku.php?id=nodered"),200,"short exclusive contention clears without HTTP 503")
                     timer.join()
+                # Acquire contention only after version/discovery checks have passed.
+                # A guard held from the start would never exercise the local catches.
+                for name,args,native_name in (
+                    ("core_searchMedia",{"query":"sample","namespace":"mediawrite"},"core_listMedia"),
+                    ("core_getMediaInventory",{"namespace":"mediawrite"},"core_listMedia"),
+                    ("core_getMediaHistory",{"media":mid},"core_getMediaHistory"),
+                    ("core_getMedia",{"media":mid},"core_getMediaInfo"),
+                    ("core_getMediaDownloadLink",{"media":mid},"core_getMediaInfo"),
+                    ("core_getMediaDigest",{"media":mid},"plugin_mcpoauth_mediaDigest"),
+                    ("core_pickerExportMedia",{"media":mid},"plugin_mcpoauth_mediaExport"),
+                ):
+                    with guard.open("r+b") as held:
+                        hit=[]
+                        def hold_for_read(called):
+                            if called==native_name and not hit:
+                                fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                                hit.append(called)
+                        before=len(monitoring_rows())
+                        Proxy.native_read_hook=hold_for_read
+                        try:
+                            blocked=status(rpc(MCP,"tools/call",{"name":name,"arguments":args},mt),503,
+                                           "late native contention: "+name)
+                            assert hit==[native_name] and js(blocked)=={"error":"media_guard_busy"}
+                            assert blocked[1]["Retry-After"]=="5"
+                        finally:
+                            Proxy.native_read_hook=None
+                            fcntl.flock(held,fcntl.LOCK_UN)
+                        rows=monitoring_rows()[before:]
+                        assert any(row["tool"]==name and row["outcome"]=="guard_busy" and row["http"]==503 for row in rows), rows
                 # Release a competing native reader only after the actual
                 # mutation dispatch, proving the exclusive conversion retries.
                 with guard.open("r+b") as held:

@@ -59,6 +59,8 @@ final class Upstream {
         $limit=self::exportLimit();
         $media=$args['media'];$rev=$args['rev']??0;
         $value=$this->call('plugin_mcpoauth_mediaExport',['media'=>$media,'rev'=>$rev,'maxBytes'=>$limit]);
+        if(is_array($value)&&($value['ok']??null)===false&&($value['error']??null)==='media_guard_busy')
+            throw new WikiToolException('media_guard_busy');
         if(!is_array($value)||($value['ok']??false)!==true||($value['id']??null)!==$media||
             !is_int($value['revision']??null)||$value['revision']<1||($rev!==0&&$value['revision']!==$rev)||
             !is_int($value['size']??null)||$value['size']<1||$value['size']>$limit||
