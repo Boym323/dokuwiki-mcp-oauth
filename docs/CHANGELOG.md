@@ -138,7 +138,21 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v0.4.8 – 2026-12-02
 
-### Kompatibilita discovery se st}��h��춻�q�^t, mediální guard, přesná ID a síťová omezení beze změny.
+### Kompatibilita discovery se staršími OAuth tokeny
+- v0.4.7 vyžadovala wiki:media:read i pro seznam a načtení statické HTML šablony pickeru, přestože ji deklarovala již při discovery. To může zablokovat obnovení aplikace před získáním nového scope. v0.4.8 umožňuje ověřenému tokenu wiki:read načíst pouze tuto pevnou statickou šablonu a seznam; neobsahuje wiki data, tajemství ani individuální konfiguraci. Čtení a zápis příloh, spuštění pickeru a jeho RPC nadále vyžadují původní příslušné scopes. Libovolné URI zůstává odmítnuté; při vypnutém binárním režimu je seznam prázdný.
+- Test celého initialize/tools/list/resources/list/resources/read s base-only tokenem a skutečným starým tokenem po migraci, samostatné odmítnutí čtení a zápisu dat bez scope. Příčina konkrétní chyby klienta při refresh zatím není potvrzena jeho logy.
+
+### Přímé ověření a instalace konkrétního vydání
+- Automatická kontrola kromě seznamu vydání prověří nejvýše jeden následující patch tag od vyšší z nainstalované a nalezené verze. Řeší pozorovaný nesoulad seznamu a detailu GitHub API; neprohledává neomezené rozsahy tagů. Přímá kontrola konkrétní vyšší verze v administraci seznam úplně obchází.
+- Instalace znovu ověřuje přesný tag a potvrzená metadata (verze, název, velikost, digest a příznak preview), nikoli nejvyšší verzi ze seznamu. Zachována výslovná autorizace správce, CSRF, zámky, limity, TLS, kontrola ZIP a SHA-256, transakční záloha a rollback. Žádné libovolné URL ani downgrade přes instalaci.
+- Zobrazuje zdroj kontroly (seznam/tag) a rozlišuje chybějící tag, neplatná metadata, odmítnutí API/limit a nedostupnost serveru. 404 je považována za nepřítomnost jen u detailu tagu.
+- Testy simulují zastaralý seznam a funkční detail tagu, ověřují přesný výběr, chybové stavy, změnu potvrzených metadat a přechod z publikovaných v0.4.6 a v0.4.7 s rollbackem. Zachovává OAuth opravy v0.4.7. Předběžná verze; starší instalovaný updater tuto novou funkcionalitu nemá, může být nutný jednorázový ověřený přechod.
+
+## v0.4.7 – 2026-12-02
+
+### OAuth discovery a nezávislé čtení příloh
+- Nový rozsah wiki:media:read; wiki:read zůstává povinný pro všechny nástroje, čtení příloh již samo nezahrnuje. Staré tokeny zůstávají platné pro dříve výslovně udělené rozsahy, pro čtení příloh musí správce uživatele nově autorizovat; bez automatického rozšíření tokenu.
+- Discovery po základní autentizaci nabízí nástroje podle konfigurace správce, nikoli podle již udělených rozsahů. Každý nástroj deklaruje vlastní securitySchemes i zrcadlo v _meta; chybějící rozsah vrací MCP mcp/www_authenticate s požadavkem na zachování dosavadních oprávnění a doplnění potřebného. Volání bez potřebného oprávnění je odmítnuto před předáním upstreamu nebo stažením souboru. ACL, mediální guard, přesná ID a síťová omezení beze změny.
 - Nový core_getAccessStatus vrací skutečně udělené a povolené scopes, verzi a příznaky připravenosti guardu, nativních metod a importu, bez tajemství, cest a konkrétních ID.
 - Testy všech 16 kombinací rozsahů, OAuth step-up, explicitního souhlasu, nulových vedlejších účinků při odmítnutí, upgradu z vydané v0.4.6 a rollbacku. Předběžná verze; podpora skutečného ChatGPT klienta musí být ověřena.
 
