@@ -40,7 +40,12 @@ try {
     $pcapngPath=$dir.'/capture.pcapng';file_put_contents($pcapngPath,$pcapng);
     MediaFormats::validateStream('pcapng','application/x-pcapng',true,$pcapngPath,strlen($pcapng));
     unlink($pcapngPath);
-    check(true,'PCAPNG accepted for inline and stream validation when finfo returns octet-stream');
+    $badPcapng=substr_replace($pcapng,"\x00\x00\x00\x00",8,4);
+    denied(fn()=>MediaFormats::validate('pcapng','application/x-pcapng',true,$badPcapng,$dir),'invalid PCAPNG byte-order marker denied');
+    $badPcapngPath=$dir.'/invalid.pcapng';file_put_contents($badPcapngPath,$badPcapng);
+    denied(fn()=>MediaFormats::validateStream('pcapng','application/x-pcapng',true,$badPcapngPath,strlen($badPcapng)),'invalid streamed PCAPNG byte-order marker denied');
+    unlink($badPcapngPath);
+    check(true,'PCAPNG inline/stream accept generic MIME only with valid signature and byte-order marker');
     $gzip=gzencode(str_repeat('fixture',64));
     MediaFormats::validate('gz','application/gzip',true,$gzip,$dir);
     denied(fn()=>MediaFormats::validate('gz','application/gzip',true,'not gzip',$dir),'bad gzip denied');
