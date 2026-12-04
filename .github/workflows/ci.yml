@@ -354,6 +354,39 @@ jobs:
               print("MCP_STABLE_082_ZIP="+str(p/name),file=out)
               print("MCP_STABLE_082_SHA256="+digest,file=out)
           PY
+      - name: Retrieve exact published v1.0.0-rc.1 for final-upgrade rehearsal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'v1.0.0-rc.1^{commit}')" = "97103bfd87e4d2a6eed67e64939bf055b871318b"
+          gh api repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v1.0.0-rc.1 > "$RUNNER_TEMP/mcpoauth-rc1-release.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          d=json.loads((p/"mcpoauth-rc1-release.json").read_text())
+          assert d["tag_name"]=="v1.0.0-rc.1" and d["draft"] is False and d["prerelease"] is True
+          assert d["target_commitish"]=="97103bfd87e4d2a6eed67e64939bf055b871318b"
+          pins={"mcpoauth-v1.0.0-rc.1.zip":(901535,"33bfc3769f36a0ae99dec7c141d266deeab8b97ec890b98aef7f2287a0132dde"),
+                "mcpoauth-v1.0.0-rc.1.zip.sha256":(91,"c83765d2d842b85dff0d4689243dd74f4532b954a7ae69d710f54dcf6901f4bf")}
+          for name,(size,digest) in pins.items():
+              entries=[a for a in d["assets"] if a["name"]==name]
+              assert len(entries)==1
+              a=entries[0]
+              assert a["state"]=="uploaded" and a["size"]==size and a["digest"]=="sha256:"+digest
+              assert a["browser_download_url"]=="https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0-rc.1/"+name
+              (p/(name+".api-digest")).write_text(digest+"  "+name+"\n")
+          PY
+          cd "$RUNNER_TEMP"
+          for name in mcpoauth-v1.0.0-rc.1.zip mcpoauth-v1.0.0-rc.1.zip.sha256; do
+            curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+              "https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0-rc.1/$name" --output "$name"
+            sha256sum -c "$name.api-digest"
+          done
+          sha256sum -c mcpoauth-v1.0.0-rc.1.zip.sha256
+          echo "MCP_PUBLISHED_RC1_ZIP=$RUNNER_TEMP/mcpoauth-v1.0.0-rc.1.zip" >> "$GITHUB_ENV"
+          echo "PASS exact published RC1 ZIP and checksum downloaded and verified"
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit

@@ -33,6 +33,11 @@ A proposed additional CI leg adds full Nginx/FPM regression with active OPcache 
 
 PR #54 approved and merged to main c249a0d1b0a4964fc13f04d1d8aeca80afaabf21; final PR CI 4/4 PASS, fourth Nginx/FPM leg with OPcache and targeted Apache TLS/UID probe. Main CI on that revision was still running during preparation. v1.0.0-rc.1 is for isolated acceptance and does not close unverified gates. Retain published historical migrations via v0.8.1 to v0.8.2; new tests verify old updater RC rejection, exact offline replacement and return to v0.8.2, repeated RC installation, OAuth state, ACL and grants. Updated updater restricts RC syntax, skips RC in automatic discovery, requires prerelease for explicit RC selection. Prepare separate manual prerelease publication, never publish on merge. RC CI results pending.
 
+
+### Published RC1 and final-version format rehearsal
+
+[v1.0.0-rc.1](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0-rc.1) is a prerelease at commit `97103bfd87e4d2a6eed67e64939bf055b871318b`. [Main CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47323494559) and [publication CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47324415508) passed. The new regression downloads actual RC1 and checksum, checks the tag, metadata and both pinned hashes, rehearses native upgrade to an isolated numeric VERSION 1.0.0 fixture and repeated exact RC1 rollback, including identity, ACL and OAuth state. The disposable ZIP changes only two metadata files; it is not the final package and must never be published. New regression results pending CI. Independent audit, actual client and host recovery remain separate gates.
+
 ## Release gates
 
 Each gate needs exact commit/CI, sanitized evidence, environment, date and result. Do not use production secrets. A PASS on another revision is not automatically a candidate PASS. The owner approves documented closure or explicit limitations; independent audit and blocking security findings cannot be waived merely by approval.

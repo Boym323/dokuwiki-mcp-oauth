@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- CI: ověření skutečně publikovaného RC1 (tag, velikost, oba připnuté SHA-256, stažení ZIP a checksum), nativní aktualizace a opakovaný rollback mezi RC1 a čistě testovacím numerickým 1.0.0 se změnou pouze metadat verze. Žádné stabilní vydání, produkční nasazení ani změna runtime kódu; čeká na CI.
+
 - Izolace zálohovacích metadat testovací transakce RC od historických numerických migrací; archivace zálohy po zastavení PHP, kontrola zachování OAuth stavu a ponechání všech původních bezpečnostních a migračních testů. CI 47317982501 selhalo na `update_backup` při 0.3.0 → 0.3.1; oprava čeká na nové CI.
 
 ## v1.0.0-rc.1 – 2026-12-04
