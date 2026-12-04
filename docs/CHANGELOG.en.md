@@ -8,7 +8,7 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- CI: verify the actual published RC1 (tag, size, both pinned SHA-256 digests, downloaded ZIP and checksum), native update and repeated rollback between RC1 and a disposable numeric 1.0.0 fixture with version metadata changes only. No stable release, production deployment or runtime code change; CI pending.
+- CI: verify the actual published RC1 (tag, size, both pinned SHA-256 digests, downloaded ZIP and checksum), native update and repeated rollback from both published 0.8.2 and RC1 to a disposable numeric 1.0.0 fixture with version metadata changes only. No stable release, production deployment or runtime code change; CI pending.
 
 - Isolate RC transaction backup metadata from historical numeric migrations; archive the backup after stopping PHP, verify unchanged OAuth state and retain all existing security and migration tests. CI 47317982501 failed with `update_backup` at 0.3.0 → 0.3.1; fix pending fresh CI.
 

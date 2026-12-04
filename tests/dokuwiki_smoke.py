@@ -2662,37 +2662,37 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         rejected(tool("core_getPage",{"page":"secret:private"},token),"RC transition preserves forbidden ACL")
                         assert set(result(tool("core_getAccessStatus",token=legacy_token))["granted_scopes"])=={"wiki:read","wiki:write"}
                         print("PASS offline exact code replacement, OAuth state and ACL",expected,flush=True)
+                        # Rehearse both supported starting points, using their
+                        # actual published code. Keep the final fixture private.
+                        if archive in (candidate_zip,published_rc):
+                            baseline_manifest=package_files(archive)
+                            for mode,from_v,to_v,expected_manifest in (
+                                ("install",expected,"1.0.0",final_manifest),
+                                ("rollback","1.0.0",expected,baseline_manifest),
+                                ("install",expected,"1.0.0",final_manifest),
+                                ("rollback","1.0.0",expected,baseline_manifest),
+                            ):
+                                subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
+                                    str(moved),mode,from_v,to_v,str(final_fixture)],cwd=str(moved),check=True,timeout=120)
+                                assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
+                                        for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==expected_manifest
+                                os.killpg(proc.pid,signal.SIGTERM)
+                                proc.wait(timeout=10)
+                                proc=start_backend(moved,5,logf)
+                                for attempt in range(40):
+                                    try:
+                                        if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                                    except Exception:pass
+                                    time.sleep(.25)
+                                else:raise RuntimeError("Final-version rehearsal restart failed")
+                                assert result(tool("core_getAccessStatus",token=token))["version"]==to_v
+                                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                                assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                                rejected(tool("core_getPage",{"page":"secret:private"},token),"final rehearsal preserves forbidden ACL")
+                                assert set(result(tool("core_getAccessStatus",token=legacy_token))["granted_scopes"])=={"wiki:read","wiki:write"}
+                                print("PASS published baseline native final-version rehearsal",mode,from_v,to_v,flush=True)
+                            print("PASS published baseline native update and exact rollback repeated; fixture only",expected,flush=True)
                     print("PASS stable-to-RC offline install, exact stable restore and repeated RC install",flush=True)
-
-                    # Exercise the native updater of the exact published RC,
-                    # not a re-labelled checkout. Preserve the running RC at the
-                    # end so the subsequent guard regressions still execute.
-                    for mode,from_v,to_v,expected_manifest in (
-                        ("install","1.0.0-rc.1","1.0.0",final_manifest),
-                        ("rollback","1.0.0","1.0.0-rc.1",original_manifest),
-                        ("install","1.0.0-rc.1","1.0.0",final_manifest),
-                        ("rollback","1.0.0","1.0.0-rc.1",original_manifest),
-                    ):
-                        subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
-                            str(moved),mode,from_v,to_v,str(final_fixture)],cwd=str(moved),check=True,timeout=120)
-                        assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
-                                for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==expected_manifest
-                        os.killpg(proc.pid,signal.SIGTERM)
-                        proc.wait(timeout=10)
-                        proc=start_backend(moved,5,logf)
-                        for attempt in range(40):
-                            try:
-                                if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
-                            except Exception:pass
-                            time.sleep(.25)
-                        else:raise RuntimeError("Final-version rehearsal restart failed")
-                        assert result(tool("core_getAccessStatus",token=token))["version"]==to_v
-                        assert result(tool("core_whoAmI",token=token))["login"]==USER
-                        assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
-                        rejected(tool("core_getPage",{"page":"secret:private"},token),"final rehearsal preserves forbidden ACL")
-                        assert set(result(tool("core_getAccessStatus",token=legacy_token))["granted_scopes"])=={"wiki:read","wiki:write"}
-                        print("PASS published RC1 native final-version rehearsal",mode,from_v,to_v,flush=True)
-                    print("PASS published RC1 native update and exact rollback repeated; fixture only",flush=True)
 
                     # Production-style first preparation in an existing wiki with
                     # page write token and no guard. All data is disposable.
