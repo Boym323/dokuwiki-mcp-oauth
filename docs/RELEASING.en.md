@@ -13,3 +13,7 @@
 The host administrator approves deployment: consistent backup of code, conf/data and private OAuth state; drain traffic/workers, install and restart per [updates](UPDATES.md). Verify version, identity, scopes, ACL, guard, reads, authorized test operations and monitoring. Use verified rollback on failure; code rollback does not restore data. Record evidence and residual risks in authorized private operational documentation. Publication is not deployment.
 
 Licence and public catalogue require separate approval and [checks](CATALOG.md). Green CI alone does not authorize v1.0.0.
+
+## RC publication
+
+v1.0.0-rc.1 is a test candidate, not stable. Scheduled stable recovery is disabled during the RC phase. Merge and push produce a verified CI artifact only, not a public release. After separate approval, a maintainer manually dispatches the workflow on current main with `publish_rc=true`; all four E2E legs and roundtrip must pass. The job checks exact main SHA, VERSION, existing stable v0.8.2 and API status (only 404 permits creation); publishes as prerelease without latest. No asset replacement. Stable 1.0.0 requires a separate PR, gate closure and restoration of the explicit stable mechanism.

@@ -2589,7 +2589,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     # denial without changing its code or OAuth state.
                     before_rc=package_files(candidate_zip)
                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
-                        str(moved),"deny","0.8.2",CURRENT_VERSION,str(rc_zip)],cwd=str(moved),check=True,timeout=120)
+                        str(moved),"deny_rc","0.8.2",CURRENT_VERSION,str(rc_zip)],cwd=str(moved),check=True,timeout=120)
                     assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
                             for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==before_rc
                     # Offline, exact-tree replacement with real published backup.

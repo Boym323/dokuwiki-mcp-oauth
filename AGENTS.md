@@ -11,7 +11,7 @@ Czech is the primary documentation language; maintain an equivalent English vers
 
 ## CI/CD recovery / Obnova CI/CD
 
-- Scheduled release recovery checks the exact explicitly configured stable tag twice per hour, on the original main branch only. Keep `STABLE_RELEASE_TAG`, VERSION and the stable publishing job aligned when preparing a stable release. Do not enable scheduled stable publishing for a preview. Existing releases, malformed responses and API failures must never cause replacement of assets; full verification is mandatory before publication.
+- Scheduled release recovery checks the exact explicitly configured stable tag twice per hour, on the original main branch only. Keep `STABLE_RELEASE_TAG`, VERSION and the stable publishing job aligned when preparing a stable release. Do not enable scheduled stable publishing for a preview. During the v1.0.0-rc.1 phase scheduled recovery is disabled; only a separately approved explicit main workflow dispatch with publish_rc=true may publish a prerelease, never latest. Existing releases, malformed responses and API failures must never cause replacement of assets; full verification is mandatory before publication.
 - Plánovaná obnova kontroluje výslovně určený stabilní tag dvakrát za hodinu pouze na původní hlavní větvi. Při přípravě stabilního vydání slaďte `STABLE_RELEASE_TAG`, VERSION a publikační job. Nepoužívejte plánovanou stabilní publikaci pro preview. Existující vydání, neplatná odpověď ani chyba API nesmí vyvolat přepsání assetů; před publikací je povinné úplné CI.
 
 ## Mandatory development workflow / Povinný postup vývoje

@@ -29,6 +29,10 @@ Test běží na Ubuntu 24.04 s lokální TLS proxy, skutečným Nginx/FPM na loo
 
 Další navržená CI větev přidává plnou Nginx/FPM regresi s aktivní OPcache a cílenou přímou Apache TLS sondu s rozdílným UID. Čeká na CI. Skutečný alternativní hosting zůstává doporučený pro rozšíření deklarované kompatibility; konkrétní LXC není povinný. Brány nezávislého auditu a skutečné produkční/klientské akceptace tím nejsou uzavřeny.
 
+### Příprava RC (4. 12. 2026)
+
+PR #54 schválen a sloučen do main c249a0d1b0a4964fc13f04d1d8aeca80afaabf21; finální PR CI 4/4 PASS, čtvrtá Nginx/FPM větev s OPcache a cílená Apache TLS/UID sonda. Main CI na této revizi při přípravě RC ještě nedokončeno. Kandidát v1.0.0-rc.1 je určen pro izolovanou akceptaci, nezavírá žádnou neověřenou bránu. Zachovány původní publikované migrace přes v0.8.1 k v0.8.2; nové testy ověřují odmítnutí RC starým updaterem, offline přesnou náhradu a návrat k v0.8.2, opakovaný RC, OAuth stav, ACL a granty. Aktualizovaný updater omezuje formát RC, automatická nabídka RC je vypnuta, výslovný výběr vyžaduje prerelease. Připraven ruční publikační job oddělený od stabilní verze; žádné publikování při merge. Výsledky RC CI zatím otevřeny.
+
 ## Brány pro vydání
 
 Každá brána potřebuje konkrétní důkaz (commit/CI, sanitizovaný protokol, testovací prostředí, datum, výsledek). Nepoužívat produkční tajemství. PASS na jiné revizi nepřenášet automaticky na kandidáta. Před zveřejněním vlastník schválí uzavření nebo explicitní omezení všech relevantních bran; nezávislý audit a bezpečnostní blokery nelze nahradit pouhým souhlasem.

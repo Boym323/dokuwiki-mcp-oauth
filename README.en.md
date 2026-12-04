@@ -4,7 +4,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v1.0.0-rc.1 (candidate for isolated testing, not yet published). Stable release remains v0.8.2.**
+**Code version: v1.0.0-rc.1 (candidate for isolated testing; check Releases for availability). Stable release remains v0.8.2.**
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
