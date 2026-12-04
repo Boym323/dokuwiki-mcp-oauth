@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Following owner approval, prepare GPL-2.0-only for project-owned code, identical complete GPLv2 text in the repository and installer `docs/`, Composer metadata and an inventory of 17 original vendor notices checked at pinned upstream revisions. CI checks the inventory against the lockfile and unchanged notices in the built ZIP. Preserve existing updater allowlist and third-party licences. Code/artwork provenance and distribution-rights review remain release conditions; new CI not yet verified.
+
 - Align current compatibility and v1.0.0 gate evidence after PR #58; prepare independent audit scope and licence inventory. No runtime, licence, VERSION or publication mechanism change, and no claim of completed independent audit.
 
 - PCAPNG validation now accepts hosts where libmagic reports `application/octet-stream` when the explicit native MIME mapping is configured; content remains constrained by PCAPNG header checks. Regression coverage includes inline and streamed validation.

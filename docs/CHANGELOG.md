@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Po schválení vlastníkem připravena licence GPL-2.0-only pro vlastní kód, identický úplný GPLv2 text v repozitáři a v `docs/` instalačního balíčku, Composer metadata a inventář 17 originálních vendor notices ověřených na připnutých upstream revizích. CI kontroluje shodu inventáře s lockfile a nezměněné notices v sestaveném ZIP. Zachován allowlist starého updateru a licence třetích stran. Kontrola původu kódu/grafiky a distribučních práv zůstává podmínkou vydání; nové CI zatím neověřeno.
+
 - Sjednocen aktuální stav kompatibility a bran v1.0.0 po PR #58; připraven rozsah nezávislého auditu a licenční inventář. Bez změny runtime, licence, VERSION, publikačního mechanismu nebo tvrzení o dokončeném nezávislém auditu.
 
 - PCAPNG validace přijímá na systémech, kde libmagic vrací `application/octet-stream`, také explicitně nakonfigurovaný nativní MIME typ; obsah zůstává omezen kontrolou PCAPNG hlavičky. Regresní test pokrývá inline i stream cestu.

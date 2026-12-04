@@ -25,4 +25,6 @@ Published stable baseline: v0.8.2 (3 December 2026); candidate code v1.0.0-rc.1 
 
 Project policies: [Repository instructions](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md) · [Contributing](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CONTRIBUTING.md) · [Support](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SUPPORT.md) · [Security](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Code of conduct](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/CODE_OF_CONDUCT.md).
 
+Licence / License: [GPL-2.0-only](LICENSE.txt) · [Third-party notice inventory](THIRD_PARTY.json). Third-party libraries retain the original licence terms and notices.
+
 Maintainer checklist: [GitHub repository configuration](GITHUB_CONFIGURATION.md). This records proposed settings, not proof they are enabled.
