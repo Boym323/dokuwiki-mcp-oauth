@@ -109,3 +109,7 @@ Serverový plugin v0.8.1 je povinný kompatibilní mezikrok pro vestavěný upda
 ## Kandidát v1.0.0-rc.1 (pouze izolované testování)
 
 Stabilní v0.8.2 neakceptuje verze s příponou `-rc.N` ve vestavěném updateru. Kandidát se do produkce nenabízí automaticky. V testovací kopii bez produkčních dat a tokenů ověřte dostupnost výslovně schváleného prerelease ZIP a SHA-256, zastavte provoz a všechny PHP workery, zálohujte kód, conf/data a privátní OAuth stav. Nahraďte celý adresář pluginu ověřeným balíčkem (nikoli overlay; privátní stav musí zůstat mimo něj), ověřte manifest, restartujte a proveďte OAuth, ACL, guard, čtení a mediální akceptaci. Pro návrat zastavte workery a obnovte přesný zálohovaný strom v0.8.2; neobnovujte starý stav tokenů bez samostatného posouzení. Nový updater přijímá přesně `-rc.N` jen při výslovném výběru a správném označení prerelease, automatické vyhledávání RC vynechá. Nezávislý audit a skutečná provozní akceptace ještě nejsou uzavřeny. Používejte pouze testovací prostředí.
+
+## Numerický kandidát v1.0.0 (nevydáno)
+
+Připravovaná 1.0.0 dosud není stabilním release. CI sestavuje skutečný ZIP a zkouší opakovanou nativní aktualizaci a přesný rollback z publikovaných v0.8.2 a RC1, bez oslabení původních bezpečnostních kontrol. Výsledky přesného kandidáta a nezávislý audit jsou podmínky vydání. Pro izolovanou akceptaci kontrolujte SHA-256, manifest a revizi artefaktu; neinstalujte vývojový ZIP na produkci. Po vydání používejte jen schválený release ZIP.

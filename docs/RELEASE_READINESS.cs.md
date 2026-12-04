@@ -46,7 +46,7 @@ Výchozí commit `067d77848c4e5851be74d814ea60d24fc2adfa8d`, strom `33eda9b3e333
 - PR #57: omezený auditní retry 5 → 20 ms, zátěžová regrese PASS. V doložených opakováních osmi zapisovačů nejvýše 0,1 % ztrát; nejde o bezvýpadkový bezpečnostní log.
 - PR #58: PCAPNG MIME a kontrola hlavičky, kladné i záporné inline/stream testy PASS; nikoli úplná analýza formátu.
 - Interní akceptace v odděleném Debian 13 / PHP 8.4 / Nginx-FPM s umělými daty: nativní HTTPS, obnova izolované kopie, OAuth rotace a odmítnutí starých tokenů PASS. Síťová formátová matice 52/53; RAR SKIP (chybí validní fixture). Apache pouze cílená sonda. Důkazy uchovává správce. Nejde o nezávislý audit ani akceptaci skutečného klienta nebo DSM.
-- Lokální technická akceptace PASS ve vymezeném rozsahu. Stabilní 1.0.0 **NOT READY**. Finální kandidát a jeho přesné CI/artefakt ještě nejsou připraveny.
+- Lokální technická akceptace PASS ve vymezeném rozsahu. Stabilní 1.0.0 **NOT READY**. Finální numerický kandidát se připravuje po merge PR #59; přesné CI a audit zůstávají podmínkou.
 
 ## Brány pro vydání
 

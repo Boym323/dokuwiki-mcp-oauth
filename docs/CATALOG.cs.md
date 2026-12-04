@@ -1,6 +1,6 @@
 # Podklady pro registraci v katalogu DokuWiki
 
-**Kandidát v1.0.0-rc.1 je určen pouze pro izolovanou akceptaci.** Návod a odkazy na instalátor níže nadále popisují publikovanou stabilní v0.8.2. Dostupnost RC ověřte v Releases; nepoužívejte jej na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
+**Nevydaný numerický kandidát v1.0.0 je pouze pro izolovanou akceptaci.** Návod a odkazy níže nadále popisují publikovanou stabilní v0.8.2; v1.0.0-rc.1 je starší prerelease. Nevydávejte ani neinstalujte vývojový ZIP na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
 
 **Čeština** | [English](CATALOG.md)
 

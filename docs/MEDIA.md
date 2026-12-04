@@ -1,6 +1,6 @@
 # Attachment management – v0.8.2
 
-**Candidate v1.0.0-rc.1 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2. Check Releases for RC availability; do not use it in production. See [updates](UPDATES.md) for the test installation procedure.
+**Unreleased numeric candidate v1.0.0 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2; v1.0.0-rc.1 is an older prerelease. Do not publish or deploy the development ZIP in production. See [updates](UPDATES.md) for the test installation procedure.
 
 [Čeština](MEDIA.cs.md) | **English**
 
