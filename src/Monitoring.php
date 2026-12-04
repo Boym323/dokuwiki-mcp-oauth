@@ -1,11 +1,3 @@
-
-[1m[33mDebian LXC Container[m
-  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
-
-  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
-  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
-  💡  [m[33mIP Address: [1;92m192.168.0.109[m
-
 <?php
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;

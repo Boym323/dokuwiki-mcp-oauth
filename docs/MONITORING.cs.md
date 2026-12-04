@@ -1,11 +1,3 @@
-
-[1m[33mDebian LXC Container[m
-  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
-
-  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
-  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
-  💡  [m[33mIP Address: [1;92m192.168.0.109[m
-
 # Monitoring MCP
 
 Přehled v administraci MCP OAuth → Diagnostika, nejvýše 7 UTC dnů. Nastavitelná retence 1–90 dnů (výchozí 30), 0 vypne sběr; již existující soubory zůstanou. Správce může retenci změnit bez revokace OAuth; nastavení v privátním souboru `monitor-retention.txt` má přednost před `monitor_retention_days` v `local.php`. Retence se uplatní při změně nastavení, zápisu a přehledu; bez provozu se automaticky nespouští. Denní soubory `monitor-YYYY-MM-DD.txt`, maximálně 2 MiB, 0600, ve stávajícím chráněném state_dir. Sběr je best-effort, s omezeným opakováním neblokujícího zámku od v0.8.1, může být neúplný při souběhu, chybě disku nebo dosažení limitu. Nepoužívat HTTP přístupné úložiště.

@@ -1,11 +1,3 @@
-
-[1m[33mDebian LXC Container[m
-  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
-
-  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
-  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
-  💡  [m[33mIP Address: [1;92m192.168.0.109[m
-
 # MCP monitoring
 
 Admin MCP OAuth → Diagnostics shows up to seven UTC days. Configurable 1–90 day retention (default 30), 0 disables collection and retains existing files. Admin setting `monitor-retention.txt` overrides `monitor_retention_days` in private `local.php` without revoking OAuth. Pruning runs on configuration changes, writes and summary access. Private daily files are capped at 2 MiB, mode 0600, under the existing protected state directory. Best-effort collection with bounded non-blocking lock retries since v0.8.1 may omit events on contention, disk errors or caps. Do not expose storage over HTTP.
