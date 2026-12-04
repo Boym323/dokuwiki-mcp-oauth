@@ -1,6 +1,6 @@
 # Připojení ChatGPT přímo k DokuWiki
 
-**Kandidát v1.0.0-rc.1 je určen pouze pro izolovanou akceptaci.** Návod a odkazy na instalátor níže nadále popisují publikovanou stabilní v0.8.2. RC zatím není publikován; nepoužívejte jej na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
+**Kandidát v1.0.0-rc.1 je určen pouze pro izolovanou akceptaci.** Návod a odkazy na instalátor níže nadále popisují publikovanou stabilní v0.8.2. Dostupnost RC ověřte v Releases; nepoužívejte jej na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
 
 **Čeština** | [English](CHATGPT.md)
 
