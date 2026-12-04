@@ -2365,6 +2365,29 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     os.killpg(proc.pid,signal.SIGTERM)
                     proc.wait(timeout=10)
                     root=moved/"lib/plugins/mcpoauth"
+                    # The preceding native update/rollback keeps previous.json.
+                    # Numeric-only historical updaters correctly refuse an RC
+                    # pointer. Archive that unrelated disposable transaction
+                    # before starting the pinned historical migration chain.
+                    state_dir=moved/"data/mcpoauth"
+                    preserved=[state_dir/n for n in ("local.php","private.pem","public.pem","oauth.sqlite")]
+                    preserved.append(moved/"conf/mcpoauth.path")
+                    state_hashes={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in preserved}
+                    updates=state_dir/"updates"
+                    archived_updates=tmp/"candidate-transaction-updates"
+                    assert not (moved/"conf/mcpoauth-update.pending").exists()
+                    assert updates.is_dir() and not updates.is_symlink() and not archived_updates.exists()
+                    previous=updates/"previous.json"
+                    assert previous.is_file() and not previous.is_symlink()
+                    pointer=json.loads(previous.read_text())
+                    assert pointer["version"]==CURRENT_VERSION, "unexpected candidate rollback pointer"
+                    backup=updates/pointer["backup"]
+                    assert backup.is_dir() and (backup/"code/VERSION").read_text().strip()==CURRENT_VERSION
+                    updates.rename(archived_updates)
+                    assert not updates.exists()
+                    assert json.loads((archived_updates/"previous.json").read_text())==pointer
+                    assert all(hashlib.sha256(p.read_bytes()).hexdigest()==h for p,h in state_hashes.items())
+                    print("PASS candidate rollback backup isolated from historical migration; OAuth state unchanged",flush=True)
                     shutil.rmtree(root)
                     with zipfile.ZipFile(stable_zip) as z:z.extractall(root.parent)
                     (moved/"conf/mcpoauth-media.lock").unlink(missing_ok=True)

@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Izolace zálohovacích metadat testovací transakce RC od historických numerických migrací; archivace zálohy po zastavení PHP, kontrola zachování OAuth stavu a ponechání všech původních bezpečnostních a migračních testů. CI 47317982501 selhalo na `update_backup` při 0.3.0 → 0.3.1; oprava čeká na nové CI.
+
 ## v1.0.0-rc.1 – 2026-12-04
 
 - Předběžný kandidát v1.0.0-rc.1 pouze pro izolovanou akceptaci; nikoli stabilní vydání. Podpora přesného formátu RC, výslovný výběr RC v novém updateru, odmítnutí RC v automatické nabídce, kontrola přechodu a obnovy. Publikace pouze po zvlášť schváleném ručním spuštění CI jako prerelease; plánovaná stabilní publikace vypnuta. Původní v0.8.2 zůstává stabilní baseline. Nezávislý audit, reálné klientské přenosy, zátěž a obnova hostu a licence otevřeny.
