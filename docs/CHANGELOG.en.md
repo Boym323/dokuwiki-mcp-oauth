@@ -8,7 +8,9 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Following owner approval, prepare GPL-2.0-only for project-owned code, identical complete GPLv2 text in the repository and installer `docs/`, Composer metadata and an inventory of 17 original vendor notices checked at pinned upstream revisions. CI checks the inventory against the lockfile and unchanged notices in the built ZIP. Preserve existing updater allowlist and third-party licences. Code/artwork provenance and distribution-rights review remain release conditions; new CI not yet verified.
+- Pin every external GitHub Action in both workflows to the exact 40-character SHA used by successful PR #59 runs at previous head `fc5e77a`: checkout v7, setup-php v2, upload-artifact v7 and download-artifact v8. Preserve inputs, permissions, tests and publication conditions. This is not a tool upgrade or a comprehensive supply-chain audit. Fresh full CI is required for the new head.
+
+- Following owner approval, prepare GPL-2.0-only for project-owned code, identical complete GPLv2 text in the repository and installer `docs/`, Composer metadata and an inventory of 17 original vendor notices checked at pinned upstream revisions. CI checks the inventory against the lockfile and unchanged notices in the built ZIP. Preserve existing updater allowlist and third-party licences. Code/artwork provenance and distribution-rights review remain release conditions; both PHP and E2E workflows passed on previous head `fc5e77a`, including licence notices in the built ZIP and artifact roundtrip (CI 47409552532/47409552509/47409564149/47409564151).
 
 - Align current compatibility and v1.0.0 gate evidence after PR #58; prepare independent audit scope and licence inventory. No runtime, licence, VERSION or publication mechanism change, and no claim of completed independent audit.
 

@@ -19,16 +19,16 @@ Public repository: Boym323/dokuwiki-mcp-oauth. Suggested values below are **not 
 | Security | Enable private vulnerability reporting, dependency graph, Dependabot alerts/security updates and available secret scanning/push protection. Check eligibility and actual status. |
 | Dependency updates | Weekly Composer and Actions PRs via dependabot.yml; review before merge. Never automatically update pinned migration baselines. |
 | Rulesets | Protect main against deletion and force pushes; require PR and current CI checks, do not require impossible self-approval in single-maintainer repository. Evaluate emergency procedure and independent review before enforcing. |
-| Actions | Read-only token by default, release job writes only; do not expose secrets to fork PRs. Review third-party action versions and pin trusted SHAs separately. |
+| Actions | Read-only token by default, release job writes only; do not expose secrets to fork PRs. Both workflow files pin external Actions to full commit SHAs; review any pin update and run complete CI. Pins reduce mutable-tag risk, but do not prove all transitive tools or downloads are independently audited. |
 | Releases | Stable ZIP with dependencies and SHA-256, immutable existing assets. No stable 1.0.0 until acceptance gates close. |
-| Licence | Owner decision pending: confirm copyright, upstream/dependency obligations and intended licence before adding LICENSE. Do not imply open-source rights merely because repo is public. |
+| Licence | GPL-2.0-only choice approved for project-owned code; keep original third-party notices and verify the exact installer. Provenance and all distribution rights still require confirmation before release; public visibility alone grants no rights. |
 | Funding | Not configured: no verified funding destination or sponsor consent. |
 | Social preview | Use public plugin logo or anonymized screenshot; no production data. |
 | Pages | Optional; repository documentation already provides public guides. No duplicate publishing without decision. |
 
 ## Required check names
 
-Use the actual successful run to select required checks: E2E verify for PHP 8.4 and 8.5, PHP compatibility for both versions, and candidate artifact round-trip. Do not require release-only or scheduled recovery jobs on PRs (they are intentionally skipped). Before enforcing a ruleset, test it on a disposable PR and confirm the single-maintainer approval/recovery workflow. Enable private vulnerability reporting and confirm the private channel works; do not assume configuration from SECURITY.md alone.
+Use the actual successful run to select required checks: `verify (8.4, cli)`, `verify (8.5, cli)`, `verify (8.4, nginx-fpm)`, `verify (8.4, nginx-fpm-opcache-apache)`, `php (8.4)`, `php (8.5)` and `artifact_roundtrip`. Do not require release-only or scheduled recovery jobs on PRs (they are intentionally skipped). Before enforcing a ruleset, test it on a disposable PR and confirm the single-maintainer approval/recovery workflow. Enable private vulnerability reporting and confirm the private channel works; do not assume configuration from SECURITY.md alone.
 
 ## Ověření
 
