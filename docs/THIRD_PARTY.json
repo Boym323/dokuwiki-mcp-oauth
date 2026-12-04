@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "project_license": "GPL-2.0-only",
+  "project_license_source": "https://github.com/dokuwiki/dokuwiki/blob/master/COPYING",
+  "project_license_git_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+  "packages": [
+    {
+      "name": "defuse/php-encryption",
+      "version": "v2.4.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/defuse/php-encryption.git",
+      "source_reference": "f53396c2d34225064647a05ca76c1da9d99e5828",
+      "notice": "vendor/defuse/php-encryption/LICENSE",
+      "notice_git_blob": "aaf2fe94eb1bd154961be4b0194af3cf910d6072"
+    },
+    {
+      "name": "guzzlehttp/psr7",
+      "version": "3.6.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/guzzle/psr7.git",
+      "source_reference": "1fa0f8319c046b7dec80030460254283d851388e",
+      "notice": "vendor/guzzlehttp/psr7/LICENSE",
+      "notice_git_blob": "51c7ec81cb823612879bc0505aea19e0559c58e5"
+    },
+    {
+      "name": "lcobucci/jwt",
+      "version": "5.7.0",
+      "license": [
+        "BSD-3-Clause"
+      ],
+      "source_url": "https://github.com/lcobucci/jwt.git",
+      "source_reference": "d7e47accd18c44268e1dcf01eec19f24d6904862",
+      "notice": "vendor/lcobucci/jwt/LICENSE",
+      "notice_git_blob": "cc7e28f16be42e790404561d461837b91e9f0c52"
+    },
+    {
+      "name": "league/event",
+      "version": "3.0.3",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/thephpleague/event.git",
+      "source_reference": "ec38ff7ea10cad7d99a79ac937fbcffb9334c210",
+      "notice": "vendor/league/event/LICENSE",
+      "notice_git_blob": "a6a349c53d271891e0dc907e8a1877acf6630e6b"
+    },
+    {
+      "name": "league/oauth2-server",
+      "version": "9.5.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/thephpleague/oauth2-server.git",
+      "source_reference": "afdb62ecc19bb13a855223465953ed4017a2d078",
+      "notice": "vendor/league/oauth2-server/LICENSE",
+      "notice_git_blob": "a4f444b1d5918f9f93b46a51a5b7d9abef4acd18"
+    },
+    {
+      "name": "league/uri",
+      "version": "7.10.1",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/thephpleague/uri.git",
+      "source_reference": "c376d3a2e99e6dee74708116fa8424dbec77021b",
+      "notice": "vendor/league/uri/LICENSE",
+      "notice_git_blob": "3b52528f2a400456961d27163bee658b3f857100"
+    },
+    {
+      "name": "league/uri-interfaces",
+      "version": "7.10.1",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/thephpleague/uri-interfaces.git",
+      "source_reference": "fc6586f439980add067357477e4f6d7be4209ab0",
+      "notice": "vendor/league/uri-interfaces/LICENSE",
+      "notice_git_blob": "3b52528f2a400456961d27163bee658b3f857100"
+    },
+    {
+      "name": "paragonie/random_compat",
+      "version": "v9.99.100",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/paragonie/random_compat.git",
+      "source_reference": "996434e5492cb4c3edcb9168db6fbb1359ef965a",
+      "notice": "vendor/paragonie/random_compat/LICENSE",
+      "notice_git_blob": "45c7017dfb33dd003ee038cc9232d2430ffbf9a2"
+    },
+    {
+      "name": "psr/clock",
+      "version": "1.0.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/php-fig/clock.git",
+      "source_reference": "e41a24703d4560fd0acb709162f73b8adfc3aa0d",
+      "notice": "vendor/psr/clock/LICENSE",
+      "notice_git_blob": "be6834212327be01c869c9720d6f1be9ba8a3893"
+    },
+    {
+      "name": "psr/event-dispatcher",
+      "version": "1.0.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/php-fig/event-dispatcher.git",
+      "source_reference": "dbefd12671e8a14ec7f180cab83036ed26714bb0",
+      "notice": "vendor/psr/event-dispatcher/LICENSE",
+      "notice_git_blob": "3f1559b2ad6a91d451af17c73208f58984d08e66"
+    },
+    {
+      "name": "psr/http-factory",
+      "version": "1.1.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/php-fig/http-factory.git",
+      "source_reference": "2b4765fddfe3b508ac62f829e852b1501d3f6e8a",
+      "notice": "vendor/psr/http-factory/LICENSE",
+      "notice_git_blob": "3f1559b2ad6a91d451af17c73208f58984d08e66"
+    },
+    {
+      "name": "psr/http-message",
+      "version": "2.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/php-fig/http-message.git",
+      "source_reference": "402d35bcb92c70c026d1a6a9883f06b2ead23d71",
+      "notice": "vendor/psr/http-message/LICENSE",
+      "notice_git_blob": "c2d8e452de1bc5fc64680e356e7508e12527a02a"
+    },
+    {
+      "name": "psr/http-server-handler",
+      "version": "1.0.2",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/php-fig/http-server-handler.git",
+      "source_reference": "84c4fb66179be4caaf8e97bd239203245302e7d4",
+      "notice": "vendor/psr/http-server-handler/LICENSE",
+      "notice_git_blob": "b71ec5dfc20eeb8d3b27274630406a52d643bab9"
+    },
+    {
+      "name": "psr/http-server-middleware",
+      "version": "1.0.2",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/php-fig/http-server-middleware.git",
+      "source_reference": "c1481f747daaa6a0782775cd6a8c26a1bf4a3829",
+      "notice": "vendor/psr/http-server-middleware/LICENSE",
+      "notice_git_blob": "b71ec5dfc20eeb8d3b27274630406a52d643bab9"
+    },
+    {
+      "name": "symfony/deprecation-contracts",
+      "version": "v3.8.1",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/symfony/deprecation-contracts.git",
+      "source_reference": "feb1edf4e546af3b85c5caebe8359a20db230ca3",
+      "notice": "vendor/symfony/deprecation-contracts/LICENSE",
+      "notice_git_blob": "0ed3a246553be1f950d5bb734f24edef403dc03d"
+    },
+    {
+      "name": "symfony/polyfill-php80",
+      "version": "v1.43.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/symfony/polyfill-php80.git",
+      "source_reference": "9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74",
+      "notice": "vendor/symfony/polyfill-php80/LICENSE",
+      "notice_git_blob": "0ed3a246553be1f950d5bb734f24edef403dc03d"
+    },
+    {
+      "name": "symfony/polyfill-php82",
+      "version": "v1.43.0",
+      "license": [
+        "MIT"
+      ],
+      "source_url": "https://github.com/symfony/polyfill-php82.git",
+      "source_reference": "843bbe8b2a7934307b749751eede0f111f5d1cfc",
+      "notice": "vendor/symfony/polyfill-php82/LICENSE",
+      "notice_git_blob": "733c826ebcd63b8c9e717d655e73290bca953484"
+    }
+  ]
+}

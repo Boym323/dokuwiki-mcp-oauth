@@ -8,14 +8,20 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Pin every external GitHub Action in both workflows to the exact 40-character SHA used by successful PR #59 runs at previous head `fc5e77a`: checkout v7, setup-php v2, upload-artifact v7 and download-artifact v8. Preserve inputs, permissions, tests and publication conditions. This is not a tool upgrade or a comprehensive supply-chain audit. Fresh full CI is required for the new head.
+
+- Following owner approval, prepare GPL-2.0-only for project-owned code, identical complete GPLv2 text in the repository and installer `docs/`, Composer metadata and an inventory of 17 original vendor notices checked at pinned upstream revisions. CI checks the inventory against the lockfile and unchanged notices in the built ZIP. Preserve existing updater allowlist and third-party licences. Code/artwork provenance and distribution-rights review remain release conditions; both PHP and E2E workflows passed on previous head `fc5e77a`, including licence notices in the built ZIP and artifact roundtrip (CI 47409552532/47409552509/47409564149/47409564151).
+
+- Align current compatibility and v1.0.0 gate evidence after PR #58; prepare independent audit scope and licence inventory. No runtime, licence, VERSION or publication mechanism change, and no claim of completed independent audit.
+
 - PCAPNG validation now accepts hosts where libmagic reports `application/octet-stream` when the explicit native MIME mapping is configured; content remains constrained by PCAPNG header checks. Regression coverage includes inline and streamed validation.
 
-- Debian 13 / PHP 8.4 acceptance observed 3.55% dropped audit records with eight concurrent writers under the former 5 ms budget. Increased the bounded non-blocking retry to 20 ms. The subsequent hosted HTTPS E2E profile at 1/4/8 clients accepted all expected audit reads (24/96/192), with no unexpected errors; direct load reruns accepted 250/250, 1000/1000 and 1999/2000. record() p95 varied up to 7.814 ms on reruns, so 5 ms is not guaranteed. CI for the new commit remains pending.
+- Debian 13 / PHP 8.4 acceptance observed 3.55% dropped audit records with eight concurrent writers under the former 5 ms budget. Increased the bounded non-blocking retry to 20 ms. The subsequent hosted HTTPS E2E profile at 1/4/8 clients accepted all expected audit reads (24/96/192), with no unexpected errors; direct load reruns accepted 250/250, 1000/1000 and 1999/2000. record() p95 varied up to 7.814 ms on reruns, so 5 ms is not guaranteed. PR #57 and subsequent main CI PASS.
 
 
-- CI: verify the actual published RC1 (tag, size, both pinned SHA-256 digests, downloaded ZIP and checksum), native update and repeated rollback from both published 0.8.2 and RC1 to a disposable numeric 1.0.0 fixture with version metadata changes only. No stable release, production deployment or runtime code change; CI pending.
+- CI: verify the actual published RC1 (tag, size, both pinned SHA-256 digests, downloaded ZIP and checksum), native update and repeated rollback from both published 0.8.2 and RC1 to a disposable numeric 1.0.0 fixture with version metadata changes only. No stable release, production deployment or runtime code change; PR #56 and subsequent main CI PASS.
 
-- Isolate RC transaction backup metadata from historical numeric migrations; archive the backup after stopping PHP, verify unchanged OAuth state and retain all existing security and migration tests. CI 47317982501 failed with `update_backup` at 0.3.0 → 0.3.1; fix pending fresh CI.
+- Isolate RC transaction backup metadata from historical numeric migrations; archive the backup after stopping PHP, verify unchanged OAuth state and retain all existing security and migration tests. CI 47317982501 failed with `update_backup` at 0.3.0 → 0.3.1; fix verified in final CI and RC1 publication.
 
 ## v1.0.0-rc.1 – 2026-12-04
 

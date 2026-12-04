@@ -38,30 +38,45 @@ PR #54 schválen a sloučen do main c249a0d1b0a4964fc13f04d1d8aeca80afaabf21; fi
 
 Vydání [v1.0.0-rc.1](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0-rc.1) je prerelease na commitu `97103bfd87e4d2a6eed67e64939bf055b871318b`. [Main CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47323494559) a [publikační CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47324415508) PASS. Nová regrese stahuje skutečný RC1 a checksum, kontroluje tag, metadata a oba připnuté hashe, zkouší nativní aktualizaci ze skutečně vydaných 0.8.2 i RC1 na izolovaný testovací ZIP s numerickým VERSION 1.0.0 a opakovaný návrat k přesnému výchozímu balíčku včetně identity, ACL a OAuth stavu. Tento testovací ZIP mění pouze dvě metadata, není finální balíček a nikdy se nepublikuje. Výsledky nové regrese čekají na CI. Nezávislý audit, skutečný klient a hostitelská obnova zůstávají samostatné brány.
 
+## Aktuální stav po PR #58 – 4. 12. 2026
+
+Výchozí commit `067d77848c4e5851be74d814ea60d24fc2adfa8d`, strom `33eda9b3e33378169af75ce95fd358faef5b8466`. [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47394028827) a [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47394028874) PASS: 2 PHP/knihovní joby, 4 plné validační konfigurace a artifact roundtrip; RC publikační job očekávaně přeskočen. RC1 je publikován ze starší revize, Latest zůstává v0.8.2. VERSION se nemění.
+
+- PR #56: regrese skutečných vydání 0.8.2/RC1, opakovaný přechod na numerickou testovací 1.0.0 a rollback PASS; testovací ZIP není vydání.
+- PR #57: omezený auditní retry 5 → 20 ms, zátěžová regrese PASS. V doložených opakováních osmi zapisovačů nejvýše 0,1 % ztrát; nejde o bezvýpadkový bezpečnostní log.
+- PR #58: PCAPNG MIME a kontrola hlavičky, kladné i záporné inline/stream testy PASS; nikoli úplná analýza formátu.
+- Interní akceptace v odděleném Debian 13 / PHP 8.4 / Nginx-FPM s umělými daty: nativní HTTPS, obnova izolované kopie, OAuth rotace a odmítnutí starých tokenů PASS. Síťová formátová matice 52/53; RAR SKIP (chybí validní fixture). Apache pouze cílená sonda. Důkazy uchovává správce. Nejde o nezávislý audit ani akceptaci skutečného klienta nebo DSM.
+- Lokální technická akceptace PASS ve vymezeném rozsahu. Stabilní 1.0.0 **NOT READY**. Finální kandidát a jeho přesné CI/artefakt ještě nejsou připraveny.
+
 ## Brány pro vydání
 
 Každá brána potřebuje konkrétní důkaz (commit/CI, sanitizovaný protokol, testovací prostředí, datum, výsledek). Nepoužívat produkční tajemství. PASS na jiné revizi nepřenášet automaticky na kandidáta. Před zveřejněním vlastník schválí uzavření nebo explicitní omezení všech relevantních bran; nezávislý audit a bezpečnostní blokery nelze nahradit pouhým souhlasem.
 
 | Brána | Stav této etapy | Akceptační kritérium |
 |---|---|---|
-| G1 nezávislý bezpečnostní audit | Otevřeno | Nezávislý auditor, přesný kandidát, zpráva, opravy kritických/vysokých nálezů a opakovaný test; schválené zbytkové riziko |
-| G2 zátěž a odolnost | Izolovaný smíšený HTTPS profil PASS; zátěž skutečného hostu a výkyvy otevřeny | Integrita přijatých auditních záznamů při souběhu, žádné poškození wiki či ACL; reálný 128 MiB přenos, souběh HTML a MCP, přerušení, cleanup, timeout; naměřené p50/p95/p99, RAM, disk, chyby a konflikty |
-| G3 kompatibilita | Mort c, PHP 8.4/8.5 plné CLI E2E PASS v #51 | PASS na přesných verzích v publikované matici, oddělit unit a end-to-end. Média nepovolovat na neprověřeném DokuWiki |
-| G4 další hosting | Otevřeno | Izolovaná instalace a E2E pod skutečným PHP-FPM na dalším hostingu (návrh Debian/LXC + Nginx, následně Apache); TLS, všechny aliasy, ACL, guard, import/export a restart |
-| G5 záloha/obnova/migrace | Offline záloha/obnova PASS v CI; skutečný host otevřen | Hash a oprávnění conf/data, integrita SQLite, čtení, refresh a revizní zápis po obnově; odmítnutí starého tokenu po rotaci; skutečný hosting samostatně |
-| G6 stabilita MCP | Kontrakt 32 kombinací PASS; skutečný klient otevřen | Všech 32 kombinací grantů, discovery/schema, private tools, kódy chyb, nezměněný resource URI; skutečný ChatGPT fileParams a export, negativní ACL, kompatibilita upgrade/rollback |
-| G7 veřejný katalog | Návrh metadat existuje; otevřeno | Vlastník schválí licenci a ověří práva závislostí/distribuce, bezpečný kontakt, volné ID, aktuální katalogovou šablonu, anonymizovaný screenshot, SHA-256 veřejného ZIP, datum plugin.info.txt; registrace až po schválení |
+| G1 nezávislý bezpečnostní audit | BLOCKED | Nezávislý auditor, přesný kandidát, zpráva, opravy kritických/vysokých nálezů a opakovaný test; schválené zbytkové riziko |
+| G2 zátěž a odolnost | PARTIAL – izolovaná zátěž a Debian důkazy; DSM a úplná poruchová/přenosová matice otevřeny | Integrita přijatých auditních záznamů při souběhu, žádné poškození wiki či ACL; reálný 128 MiB přenos, souběh HTML a MCP, přerušení, cleanup, timeout; naměřené p50/p95/p99, RAM, disk, chyby a konflikty |
+| G3 kompatibilita | PASS – doložený Mort c / PHP 8.4–8.5 rozsah | PASS na přesných verzích v publikované matici, oddělit unit a end-to-end. Média nepovolovat na neprověřeném DokuWiki |
+| G4 další hosting | PASS – Debian/Nginx-FPM; Apache pouze sonda | Izolovaná instalace a E2E pod skutečným PHP-FPM na dalším hostingu (návrh Debian/LXC + Nginx, následně Apache); TLS, všechny aliasy, ACL, guard, import/export a restart |
+| G5 záloha/obnova/migrace | PASS – lokální Debian; DSM obnova neověřena | Hash a oprávnění conf/data, integrita SQLite, čtení, refresh a revizní zápis po obnově; odmítnutí starého tokenu po rotaci; skutečný hosting samostatně |
+| G6 stabilita MCP | PARTIAL – kontrakt 32 kombinací PASS; skutečný klient neověřen | Všech 32 kombinací grantů, discovery/schema, private tools, kódy chyb, nezměněný resource URI; skutečný ChatGPT fileParams a export, negativní ACL, kompatibilita upgrade/rollback |
+| G7 veřejný katalog | BLOCKED – volba licence schválena; úplnost práv a balíček čekají na ověření | Vlastník schválí licenci a ověří práva závislostí/distribuce, bezpečný kontakt, volné ID, aktuální katalogovou šablonu, anonymizovaný screenshot, SHA-256 veřejného ZIP, datum plugin.info.txt; registrace až po schválení |
 
 ## Matice kompatibility (rozsah, ne tvrzení o nové podpoře)
 
 | Prostředí | Úroveň |
 |---|---|
-| Ubuntu CI, PHP 8.4, Mort 2026-07-14c + připnutý upstream | E2E PASS po PR #51; nový kandidát vyžaduje CI |
-| Ubuntu CI, PHP 8.5 | Unit/knihovní a plné CLI E2E PASS po PR #51 |
-| Synology DSM / PHP 8.4 / Web Station | Živá základní akceptace vydané v0.8.2; výkon, skutečný klientský přenos, retence a obnova otevřené |
-| Debian/LXC, Nginx + PHP-FPM | Návrh druhého hostingu, neověřeno |
-| Apache + PHP-FPM | Návrh dalšího testu, neověřeno |
-| Jiná vydání DokuWiki | Neověřena; současný exact-version guard médií zachovat |
+| Ubuntu CI, Mort 2026-07-14c + připnutý upstream, PHP 8.4/8.5 | knihovní a čtyři validační konfigurace PASS na uvedeném main; finální kandidát vyžaduje nové CI |
+| Synology DSM / PHP 8.4 / Web Station | základní akceptace vydané v0.8.2; výkon, klientské přenosy, retence a obnova otevřené |
+| Debian 13 / Nginx + PHP-FPM 8.4 | interní nativní akceptace a izolovaná obnova PASS v doloženém rozsahu; RAR SKIP |
+| Apache + PHP-FPM | cílená TLS/UID sonda PASS, nikoli plná Apache E2E |
+| Jiná vydání DokuWiki | neověřena; exact-version guard médií zachovat |
+
+## Předání nezávislému auditorovi a licenční kontrola
+
+Připravit přesný finální commit a CI ZIP s manifestem a SHA-256. Uvedená baseline není finální auditovaný kandidát. Nezávislému auditorovi předat zdroj, [model hrozeb](THREAT_MODEL.cs.md), testy, CI a sanitizované důkazy v autorizovaném neveřejném kanálu. Ověřit nezávislost auditora na implementaci; pouze syntetická data, žádné produkční tokeny nebo privátní URL. Zpráva musí uvést rozsah, commit/digest, prostředí, datum, metodiku, závažnost a reprodukci nálezů, opravu, retest a zbytková rizika. Zahrnout OAuth/PKCE, tokeny a obnovu, native identity a ACL/scopes, preconditions a potvrzení, SSRF a přenosovou integritu, XSS/CSRF, soukromé cesty/aliasy, souběhy/poruchy a updater včetně dodavatelského řetězce. Bez nezávislého výsledku G1 zůstává BLOCKED.
+
+Licenční inventář: composer.lock má 17 produkčních balíčků, 16 MIT a jeden BSD-3-Clause (lcobucci/jwt 5.7.0). Byly načteny originální soubory LICENSE všech 17 balíčků na přesných source.reference. [README připnutého upstream MCP](https://github.com/cosmocode/dokuwiki-plugin-mcp/blob/c44faefa170c63435ccd19c3a25e84e2e2a24c53/README) uvádí GPL verze 2. Vlastník schválil volbu GPL-2.0-only pro kód, k němuž má práva. Doplněn úplný nezměněný [text GPLv2](LICENSE.txt), kořenový LICENSE, Composer metadata a [inventář](THIRD_PARTY.json). CI má ověřit identitu všech vendor notices proti upstream Git blob ID a jejich shodu v ZIP. Kořenový LICENSE není přidáván do ZIP: starší updater dovoluje pouze pevně vyjmenované kořenové soubory; identický text v docs je kompatibilní se stávající politikou. Kontrola oznámení v provozních zdrojích neodhalila explicitní cizí licenční hlavičky, ale neprokazuje původ všeho kódu/grafiky ani oprávnění přispěvatelů. Volba licence není právním potvrzením všech distribučních práv. Ověřit úplný původ a výsledky CI přesného ZIP; G7 zůstává BLOCKED do potvrzení práv a dokončení katalogové přípravy. Viz [katalog](CATALOG.cs.md).
 
 ## Rizika a první interní kontrola
 

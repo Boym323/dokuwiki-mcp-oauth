@@ -1,6 +1,7 @@
 {
   "name": "boym323/dokuwiki-mcp-oauth",
   "type": "project",
+  "license": "GPL-2.0-only",
   "require": {
     "php": "^8.4",
     "ext-curl": "*",
