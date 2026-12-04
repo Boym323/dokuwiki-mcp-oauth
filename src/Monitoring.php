@@ -1,3 +1,11 @@
+
+[1m[33mDebian LXC Container[m
+  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
+
+  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
+  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
+  💡  [m[33mIP Address: [1;92m192.168.0.109[m
+
 <?php
 declare(strict_types=1);
 namespace DokuWikiMcpOAuth;
@@ -6,7 +14,7 @@ namespace DokuWikiMcpOAuth;
 final class Monitoring {
     public const MAX_DAY_BYTES=2097152;
     public const DEFAULT_DAYS=30;
-    public const WRITE_LOCK_WAIT_US=5000;
+    public const WRITE_LOCK_WAIT_US=20000;
     private const LOCK_RETRY_US=250;
     private static ?array $context=null;
     public static function retention(array $c): int {

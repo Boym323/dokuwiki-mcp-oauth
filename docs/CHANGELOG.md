@@ -1,3 +1,11 @@
+
+[1m[33mDebian LXC Container[m
+  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
+
+  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
+  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
+  💡  [m[33mIP Address: [1;92m192.168.0.109[m
+
 # Přehled změn – DokuWiki MCP OAuth
 
 **Čeština** | [English](CHANGELOG.en.md)
@@ -7,6 +15,9 @@
 Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají semantickému verzování. Data níže označují sloučení příslušného kódu do hlavní větve; sama o sobě nepotvrzují dostupnost instalačního ZIP. Vydání do v0.2.8 byla předběžná; v0.3.0 je první stabilní verze. Úspěšné CI nenahrazuje ověření skutečného ChatGPT klienta, hostingu a nezávislou bezpečnostní kontrolu.
 
 ## Nevydáno
+
+- Zátěžová akceptace na Debian 13 / PHP 8.4 odhalila při osmi souběžných zapisovačích 3,55 % vynechaných auditních záznamů s původním 5ms rozpočtem. Zvýšen omezený neblokující retry na 20 ms. Následný hostitelský HTTPS E2E profil při 1/4/8 klientech přijal všechna očekávaná auditní čtení (24/96/192), bez neočekávaných chyb; přímé zátěžové opakování přijalo 250/250, 1000/1000 a 1999/2000. p95 record() při opakování kolísal až na 7,814 ms, proto 5ms není garantováno. CI nového commitu čeká.
+
 
 - CI: ověření skutečně publikovaného RC1 (tag, velikost, oba připnuté SHA-256, stažení ZIP a checksum), nativní aktualizace a opakovaný rollback z publikovaných 0.8.2 i RC1 na čistě testovací numerické 1.0.0 se změnou pouze metadat verze. Žádné stabilní vydání, produkční nasazení ani změna runtime kódu; čeká na CI.
 

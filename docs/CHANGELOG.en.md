@@ -1,3 +1,11 @@
+
+[1m[33mDebian LXC Container[m
+  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
+
+  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
+  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
+  💡  [m[33mIP Address: [1;92m192.168.0.109[m
+
 # Changelog – DokuWiki MCP OAuth
 
 [Čeština](CHANGELOG.md) | **English**
@@ -7,6 +15,9 @@
 Notable changes are listed newest first. Version numbers follow semantic versioning. The dates below identify the corresponding code merges into main; they do not establish that an installation ZIP is available. Versions through v0.2.8 were previews; v0.3.0 is the first stable release. Passing CI does not replace verification of the actual ChatGPT client, hosting environment or independent security review.
 
 ## Unreleased
+
+- Debian 13 / PHP 8.4 acceptance observed 3.55% dropped audit records with eight concurrent writers under the former 5 ms budget. Increased the bounded non-blocking retry to 20 ms. The subsequent hosted HTTPS E2E profile at 1/4/8 clients accepted all expected audit reads (24/96/192), with no unexpected errors; direct load reruns accepted 250/250, 1000/1000 and 1999/2000. record() p95 varied up to 7.814 ms on reruns, so 5 ms is not guaranteed. CI for the new commit remains pending.
+
 
 - CI: verify the actual published RC1 (tag, size, both pinned SHA-256 digests, downloaded ZIP and checksum), native update and repeated rollback from both published 0.8.2 and RC1 to a disposable numeric 1.0.0 fixture with version metadata changes only. No stable release, production deployment or runtime code change; CI pending.
 

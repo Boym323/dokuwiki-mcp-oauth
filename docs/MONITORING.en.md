@@ -1,3 +1,11 @@
+
+[1m[33mDebian LXC Container[m
+  🌐  [m[33mProvided by: [1;92mcommunity-scripts ORG [33m| GitHub: [1;92mhttps://github.com/community-scripts/ProxmoxVE[m
+
+  🖥️  [m[33mOS: [1;92mDebian GNU/Linux - Version: 13[m
+  🏠  [m[33mHostname: [1;92mzl-sklik-mcp[m
+  💡  [m[33mIP Address: [1;92m192.168.0.109[m
+
 # MCP monitoring
 
 Admin MCP OAuth → Diagnostics shows up to seven UTC days. Configurable 1–90 day retention (default 30), 0 disables collection and retains existing files. Admin setting `monitor-retention.txt` overrides `monitor_retention_days` in private `local.php` without revoking OAuth. Pruning runs on configuration changes, writes and summary access. Private daily files are capped at 2 MiB, mode 0600, under the existing protected state directory. Best-effort collection with bounded non-blocking lock retries since v0.8.1 may omit events on contention, disk errors or caps. Do not expose storage over HTTP.
@@ -6,7 +14,7 @@ Authenticated MCP audit stores only time, allowlisted operation, outcome categor
 
 ## v0.8.1 stabilization change
 
-Recording retries only a contended non-blocking flock with a 5 ms intended wait budget and 250 µs intervals. When exhausted or on another failure, the record is dropped. This does not guarantee a hard wall-clock limit for filesystem I/O or OS scheduling. Summary reads and retention changes remain non-blocking. OAuth, ACL and media guard are unchanged. Logged MCP processing latency ends before the record write; record overhead is measured separately. CI measures integrity, dropped records and p50/p95/p99/max record() duration with 1, 4 and 8 writers. Results are not network latency or an SLA. Proposed acceptance target: at most 1% dropped records in a comparable synthetic scenario and p95 record() at most 5 ms, not an already established production guarantee.
+Recording retries only a contended non-blocking flock with a 20 ms intended wait budget and 250 µs intervals. When exhausted or on another failure, the record is dropped. This does not guarantee a hard wall-clock limit for filesystem I/O or OS scheduling. Summary reads and retention changes remain non-blocking. OAuth, ACL and media guard are unchanged. Logged MCP processing latency ends before the record write; record overhead is measured separately. CI measures integrity, dropped records and p50/p95/p99/max record() duration with 1, 4 and 8 writers. Results are not network latency or an SLA. Proposed acceptance target: at most 1% dropped records in a comparable synthetic scenario and p95 record() at most 5 ms, not an already established production guarantee.
 
 ## Evidence
 
