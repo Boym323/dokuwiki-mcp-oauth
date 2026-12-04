@@ -4,7 +4,7 @@
 
 **Čeština** | [English](README.en.md)
 
-**Verze kódu: v1.0.0-rc.1 (kandidát pro izolované testování; dostupnost ověřte v Releases). Stabilní vydání zůstává v0.8.2.**
+**Verze kódu: v1.0.0 (nevydaný numerický kandidát pro izolované testování). Stabilní vydání zůstává v0.8.2; v1.0.0-rc.1 je starší publikovaný prerelease. Nevydávat ani neinstalovat tento kandidát na produkci před akceptací.**
 
 [Vydání](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [Automatické testy](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Přehled změn](docs/CHANGELOG.md)
 

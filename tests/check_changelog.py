@@ -87,7 +87,7 @@ def main():
         body = "# DokuWiki MCP OAuth v" + current + "\n\n"
         body += "## Čeština\n\n" + "\n".join(cs[current][1:]).strip() + "\n\n"
         body += "## English\n\n" + "\n".join(en[current][1:]).strip() + "\n\n"
-        body += "Validate each deployment / Ověřte každé nasazení. Independent security review is recommended.\n"
+        body += "Validate each deployment / Ověřte každé nasazení. Independent security review of the exact candidate is required before publication.\n"
         Path(sys.argv[1]).write_text(body, encoding="utf-8")
 
 

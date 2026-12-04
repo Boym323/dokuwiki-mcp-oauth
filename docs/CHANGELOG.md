@@ -8,7 +8,11 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
-- Připnuty všechny externí GitHub Actions v obou workflow na přesné 40znakové SHA z úspěšných běhů PR #59 na předchozím head `fc5e77a`; checkout v7, setup-php v2, upload-artifact v7 a download-artifact v8. Zachovány vstupy, oprávnění, testy a podmínky publikace. Nejde o nové verze nástrojů ani kompletní audit jejich dodavatelského řetězce. Nový head vyžaduje úplné CI.
+## v1.0.0 – 2026-12-04
+
+- Numerický kandidát 1.0.0 pouze pro izolovanou akceptaci: sestavit přesný CI ZIP před E2E, zkontrolovat SHA-256 a manifest zdrojového commitu/stromu, dvakrát ověřit nativní aktualizaci a přesný rollback z publikovaných v0.8.2 i RC1 se skutečným balíčkem a zachovat původní metadata-only fixture. Všechna stávající CI a licenční ověření zachována; publikační job RC odstraněn, stabilní publikace a schedule vypnuty. Nové CI a nezávislý audit čekají. Nejde o vydání ani produkční nasazení.
+
+- Připnuty všechny externí GitHub Actions v obou workflow na přesné 40znakové SHA z úspěšných běhů PR #59 na předchozím head `fc5e77a`; checkout v7, setup-php v2, upload-artifact v7 a download-artifact v8. Zachovány vstupy, oprávnění, testy a podmínky publikace. Nejde o nové verze nástrojů ani kompletní audit jejich dodavatelského řetězce. Finální head PR #59 `511afcf` prošel všemi 14 povinnými push/PR joby; PR je sloučen.
 
 - Po schválení vlastníkem připravena licence GPL-2.0-only pro vlastní kód, identický úplný GPLv2 text v repozitáři a v `docs/` instalačního balíčku, Composer metadata a inventář 17 originálních vendor notices ověřených na připnutých upstream revizích. CI kontroluje shodu inventáře s lockfile a nezměněné notices v sestaveném ZIP. Zachován allowlist starého updateru a licence třetích stran. Kontrola původu kódu/grafiky a distribučních práv zůstává podmínkou vydání; na předchozím head `fc5e77a` prošly oba PHP i E2E workflow, včetně licence ve výsledném ZIP a artifact roundtrip (CI 47409552532/47409552509/47409564149/47409564151).
 

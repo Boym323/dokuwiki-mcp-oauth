@@ -8,7 +8,11 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Pin every external GitHub Action in both workflows to the exact 40-character SHA used by successful PR #59 runs at previous head `fc5e77a`: checkout v7, setup-php v2, upload-artifact v7 and download-artifact v8. Preserve inputs, permissions, tests and publication conditions. This is not a tool upgrade or a comprehensive supply-chain audit. Fresh full CI is required for the new head.
+## v1.0.0 – 2026-12-04
+
+- Numeric 1.0.0 candidate for isolated acceptance only: build the exact CI ZIP before E2E, validate SHA-256 and source commit/tree manifest, repeat native upgrade and exact rollback from published v0.8.2 and RC1 using the actual package and retain the original metadata-only fixture. Preserve existing CI and licence checks; retire the RC publication job, leave stable publication and scheduling disabled. Fresh CI and independent audit pending. Not a release or production deployment.
+
+- Pin every external GitHub Action in both workflows to the exact 40-character SHA used by successful PR #59 runs at previous head `fc5e77a`: checkout v7, setup-php v2, upload-artifact v7 and download-artifact v8. Preserve inputs, permissions, tests and publication conditions. This is not a tool upgrade or a comprehensive supply-chain audit. Final PR #59 head `511afcf` passed all 14 required push/PR jobs; PR merged.
 
 - Following owner approval, prepare GPL-2.0-only for project-owned code, identical complete GPLv2 text in the repository and installer `docs/`, Composer metadata and an inventory of 17 original vendor notices checked at pinned upstream revisions. CI checks the inventory against the lockfile and unchanged notices in the built ZIP. Preserve existing updater allowlist and third-party licences. Code/artwork provenance and distribution-rights review remain release conditions; both PHP and E2E workflows passed on previous head `fc5e77a`, including licence notices in the built ZIP and artifact roundtrip (CI 47409552532/47409552509/47409564149/47409564151).
 

@@ -12,7 +12,7 @@ Do not publish tokens, client secrets, private pages, signed file URLs, producti
 
 ## Release assurance
 
-The code target is v1.0.0-rc.1, for isolated acceptance only; the stable baseline is v0.8.2. See Releases for publication status. Automated CI and the maintainers' review are not an independent security audit. Independent review of the exact 1.0.0 candidate, resolution of release-blocking findings and documented acceptance of residual risks are required before calling 1.0.0 production-ready. See [release readiness](docs/RELEASE_READINESS.en.md). No guarantee of support for untested versions or hosting environments is implied.
+The code target is the unreleased numeric v1.0.0, for isolated acceptance only; the stable baseline is v0.8.2. See Releases for publication status. Automated CI and the maintainers' review are not an independent security audit. Independent review of the exact 1.0.0 candidate, resolution of release-blocking findings and documented acceptance of residual risks are required before calling 1.0.0 production-ready. See [release readiness](docs/RELEASE_READINESS.en.md). No guarantee of support for untested versions or hosting environments is implied.
 
 ## Česky
 
