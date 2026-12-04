@@ -109,3 +109,7 @@ Server plugin v0.8.1 is the required compatible bridge for the built-in updater.
 ## Candidate v1.0.0-rc.1 (isolated testing only)
 
 Stable v0.8.2 rejects `-rc.N` versions in its built-in updater. The candidate is never automatically offered to production. In an isolated test copy without production data or tokens, verify the explicitly authorized prerelease ZIP and SHA-256, drain traffic and stop all PHP workers, back up code, conf/data and private OAuth state. Replace the entire plugin directory using the verified package (not an overlay; private state must remain outside it), verify the manifest, restart and validate OAuth, ACL, guard, reads and media. To return, stop workers and restore the exact backed-up v0.8.2 code tree; do not restore stale token state without separate review. The new updater accepts strict `-rc.N` only with explicit selection and correct prerelease metadata; automatic discovery omits RCs. Independent audit and actual operational acceptance remain open. Test environments only.
+
+## Numeric candidate v1.0.0 (unreleased)
+
+The planned 1.0.0 is not a stable release yet. CI builds the actual ZIP and exercises repeated native upgrade and exact rollback from published v0.8.2 and RC1 without weakening existing security checks. Exact-candidate results and independent audit are release conditions. For isolated acceptance check SHA-256, manifest and artifact revision; never install the development ZIP in production. After publication use only the approved release ZIP.

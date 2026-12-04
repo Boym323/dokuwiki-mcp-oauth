@@ -46,7 +46,7 @@ Baseline commit `067d77848c4e5851be74d814ea60d24fc2adfa8d`, tree `33eda9b3e33378
 - PR #57: bounded audit retry 5 → 20 ms, concurrency regression PASS. At most 0.1% lost records in documented eight-writer reruns; not a lossless security audit log.
 - PR #58: PCAPNG MIME and header checks, positive and negative inline/stream tests PASS; not full format parsing.
 - Internal acceptance on a separate Debian 13 / PHP 8.4 / Nginx-FPM environment with synthetic data: native HTTPS, isolated restore, OAuth rotation and rejection of old tokens PASS. Network format matrix 52/53; RAR SKIP (no valid fixture). Apache targeted probe only. Evidence is retained by the operator. This is not an independent audit or actual client/DSM acceptance.
-- Local technical acceptance PASS within stated scope. Stable 1.0.0 **NOT READY**. The final candidate and exact CI/artifact have not yet been prepared.
+- Local technical acceptance PASS within stated scope. Stable 1.0.0 **NOT READY**. The numeric final candidate is being prepared after PR #59; exact CI and audit remain required.
 
 ## Release gates
 
