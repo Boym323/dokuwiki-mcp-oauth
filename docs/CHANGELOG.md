@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- PCAPNG validace přijímá na systémech, kde libmagic vrací `application/octet-stream`, také explicitně nakonfigurovaný nativní MIME typ; obsah zůstává omezen kontrolou PCAPNG hlavičky. Regresní test pokrývá inline i stream cestu.
+
 - Zátěžová akceptace na Debian 13 / PHP 8.4 odhalila při osmi souběžných zapisovačích 3,55 % vynechaných auditních záznamů s původním 5ms rozpočtem. Zvýšen omezený neblokující retry na 20 ms. Následný hostitelský HTTPS E2E profil při 1/4/8 klientech přijal všechna očekávaná auditní čtení (24/96/192), bez neočekávaných chyb; přímé zátěžové opakování přijalo 250/250, 1000/1000 a 1999/2000. p95 record() při opakování kolísal až na 7,814 ms, proto 5ms není garantováno. CI nového commitu čeká.
 
 
@@ -124,57 +126,7 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 ## v0.5.1 – 2026-12-02
 
 ### Komfort práce s přílohami – první iterace
-- core_uploadMediaFiles: 1–3 soubory z ChatGPT, dvojice podle pořadí seznamů files/media_ids, jednotlivě nejvýše 8 MiB, předběžná kontrola všech přesných cílových ID a originů. Každý přenos používá stávající nativní intent, ACL a guard; nikdy nepřepisuje. Neatomická dávka, zastavení po prvním nepotvrzeném výsledku, potvrzené soubory ponechány, další nepokuseny. Před opakováním znovu načíst stav.
-- core_appendMediaLinks: 1–3 odkazy na existující čitelné přílohy do existující stránky, wiki:read + wiki:write + wiki:media:read, nativní ACL a očekávaná revize/MD5, pouze generované odkazy bez libovolného wiki textu. Nemění ACL příloh; názvy mohou být viditelné čtenářům stránky. Ověření souborů a zápis stránky nejsou atomické. První iterace prošla 595 hlášeními PASS (CI 46952359065); kompletní kandidát a živé ChatGPT fileParams pole vyžadují další ověření. Vydání je podmíněno plným CI včetně migrace z publikované v0.5.0 a rollbacku. Doplněno: soukromý export přes picker do ChatGPT (1 MiB, media-read ACL, SHA-256 v komponentě, výslovný souhlas a požadavek na uložení do knihovny; klientská podpora musí být ověřena), seskupený přehled uložených přesných cílů v administraci bez rozšíření oprávnění. Přenos PDF, ZIP a vybraných obrázků až 12 MiB, pouze s konečným PHP memory_limit a nejméně 192 MiB volné rezervy v příslušném procesu; jinak 8 MiB, ostatní formáty 8 MiB. Nejde o streamování ani záruku paměti celého hostu. Při rollbacku do v0.5.0 mohou soubory nad 8 MiB vyžadovat nativní správu médií. Přesná velikost dekódované Base64 se kontroluje i v nativním intentu před dekódováním; doplněny hraniční testy.
-
-## v0.5.0 – 2026-12-02
-
-### Odolnost CI/CD
-- Záložní plánovaná kontrola přesného stabilního tagu na main (dvakrát za hodinu) reaguje na pozorované chybějící automatické push běhy. Pouze potvrzená nepřítomnost vydání spustí plné CI; již vydaný balíček se nepřepisuje, neplatná odpověď či chyba API zastaví obnovu. Publikace kontroluje také aktuální commit main. Nevyžaduje další tajný klíč. Skutečný plánovaný běh dosud neověřen.
-
-### Bezpečnost aktualizátoru
-- Po nativní instalaci se kontroluje úplná shoda stromu souborů s manifestem ověřeného ZIP, s jedinou výjimkou kořenového `manager.dat` vytvářeného Správcem rozšíření. Neočekávaný nebo zastaralý soubor způsobí zamítnutí a rollback; není automaticky mazán z předchozí instalace. Přidány unit testy a integrační scénář úspěšného nativního kopírování s neočekávaným souborem. Ověření CI dosud neprovedeno.
-- Přechod z publikované v0.4.8 (připnutý SHA-256), rollback a zachování OAuth dat jsou součástí integračního scénáře. Stabilní vydání smí publikovat pouze úspěšný CI hlavní větve po push nebo výslovném ručním spuštění s volbou publikace; výchozí ruční spuštění pouze testuje. Produkční testy uploadu, replace, restore, konfliktu revize a odmítnutí nepovoleného ID byly provedeny na v0.4.8, nikoli na v0.5.0. Restart PHP po instalaci zůstává povinný.
-
-## v0.4.8 – 2026-12-02
-
-### Kompatibilita discovery se staršími OAuth tokeny
-- v0.4.7 vyžadovala wiki:media:read i pro seznam a načtení statické HTML šablony pickeru, přestože ji deklarovala již při discovery. To může zablokovat obnovení aplikace před získáním nového scope. v0.4.8 umožňuje ověřenému tokenu wiki:read načíst pouze tuto pevnou statickou šablonu a seznam; neobsahuje wiki data, tajemství ani individuální konfiguraci. Čtení a zápis příloh, spuštění pickeru a jeho RPC nadále vyžadují původní příslušné scopes. Libovolné URI zůstává odmítnuté; při vypnutém binárním režimu je seznam prázdný.
-- Test celého initialize/tools/list/resources/list/resources/read s base-only tokenem a skutečným starým tokenem po migraci, samostatné odmítnutí čtení a zápisu dat bez scope. Příčina konkrétní chyby klienta při refresh zatím není potvrzena jeho logy.
-
-### Přímé ověření a instalace konkrétního vydání
-- Automatická kontrola kromě seznamu vydání prověří nejvýše jeden následující patch tag od vyšší z nainstalované a nalezené verze. Řeší pozorovaný nesoulad seznamu a detailu GitHub API; neprohledává neomezené rozsahy tagů. Přímá kontrola konkrétní vyšší verze v administraci seznam úplně obchází.
-- Instalace znovu ověřuje přesný tag a potvrzená metadata (verze, název, velikost, digest a příznak preview), nikoli nejvyšší verzi ze seznamu. Zachována výslovná autorizace správce, CSRF, zámky, limity, TLS, kontrola ZIP a SHA-256, transakční záloha a rollback. Žádné libovolné URL ani downgrade přes instalaci.
-- Zobrazuje zdroj kontroly (seznam/tag) a rozlišuje chybějící tag, neplatná metadata, odmítnutí API/limit a nedostupnost serveru. 404 je považována za nepřítomnost jen u detailu tagu.
-- Testy simulují zastaralý seznam a funkční detail tagu, ověřují přesný výběr, chybové stavy, změnu potvrzených metadat a přechod z publikovaných v0.4.6 a v0.4.7 s rollbackem. Zachovává OAuth opravy v0.4.7. Předběžná verze; starší instalovaný updater tuto novou funkcionalitu nemá, může být nutný jednorázový ověřený přechod.
-
-## v0.4.7 – 2026-12-02
-
-### OAuth discovery a nezávislé čtení příloh
-- Nový rozsah wiki:media:read; wiki:read zůstává povinný pro všechny nástroje, čtení příloh již samo nezahrnuje. Staré tokeny zůstávají platné pro dříve výslovně udělené rozsahy, pro čtení příloh musí správce uživatele nově autorizovat; bez automatického rozšíření tokenu.
-- Discovery po základní autentizaci nabízí nástroje podle konfigurace správce, nikoli podle již udělených rozsahů. Každý nástroj deklaruje vlastní securitySchemes i zrcadlo v _meta; chybějící rozsah vrací MCP mcp/www_authenticate s požadavkem na zachování dosavadních oprávnění a doplnění potřebného. Volání bez potřebného oprávnění je odmítnuto před předáním upstreamu nebo stažením souboru. ACL, mediální guard, přesná ID a síťová omezení beze změny.
-- Nový core_getAccessStatus vrací skutečně udělené a povolené scopes, verzi a příznaky připravenosti guardu, nativních metod a importu, bez tajemství, cest a konkrétních ID.
-- Testy všech 16 kombinací rozsahů, OAuth step-up, explicitního souhlasu, nulových vedlejších účinků při odmítnutí, upgradu z vydané v0.4.6 a rollbacku. Předběžná verze; podpora skutečného ChatGPT klienta musí být ověřena.
-
-## v0.4.6 – 2026-12-02
-
-### Oprávnění mediálního zámku na hostingu s ACL
-- Při vytvoření nového souboru výslovně nastaví 0600 a ověří identitu inode před a po chmod. Nezávisí pouze na umask. Stávající zámek nikdy nepřepisuje ani neopravuje za běhu.
-- Diagnostika v administraci rozlišuje existenci, režim, typ, počet odkazů, prázdnost, zapisovatelnost a ověřitelnost vlastníka; bez plné cesty nebo obsahu. Bezpečné pokračování po chybě pouze pro prázdný běžný marker s jediným odkazem a ověřeným PHP vlastníkem, pokud zámek ještě neexistuje a mediální zápisy jsou vypnuté. Ostatní neplatné stavy zůstávají blokované.
-- Test reprodukuje umask s dědičnými ACL na Linuxu; přidány regresní testy opravitelného markeru a odmítnutí symlinků/hardlinků, migrace z publikované v0.4.5. Předběžná verze. Skutečná příčina na DSM zatím neověřena.
-
-## v0.4.5 – 2026-12-02
-
-### Příprava mediálního zámku z administrace
-- Dvoufázová příprava: správce s CSRF a výslovným souhlasem vytvoří nový stabilní soubor 0600 a příznak čekající aktivace bez SSH. Mediální zápisy a digest jsou blokovány do výslovného potvrzení úplného ukončení a restartu PHP workerů a získání výhradního zámku. Plugin nedokáže sám prokázat restart, nepřepisuje soubory ani nemění oprávnění existujících cest. Při chybě zůstává stav blokovaný; přípravu lze opakovat.
-- Konkrétní české a anglické chyby mediální politiky, blokace aktualizace/rollbacku během přípravy. Stávající platný ručně připravený zámek zachován; kontrola 0600, běžného souboru, jednoho hardlinku a vlastníka, je-li POSIX dostupné. Samotná příprava nemění OAuth konfiguraci ani nepovoluje zápis. Aktivace vyžaduje správce a restart, ne automatické hádání stavu PHP.
-- Integrační testy administrace, CSRF, opakování, blokace před aktivací, skutečného restartu, souběhu a následného zápisu; upgrade z publikované v0.4.4 a rollback. Předběžná verze.
-
-## v0.4.4 – 2026-12-02
-
-### Volitelný veřejný HTTPS import
-- Administrátor může výslovně vybrat import ze všech veřejných HTTPS hostitelů místo přesného seznamu. Výchozí režim i dosavadní konfigurace zůstávají přesné; prázdný seznam v přesném režimu vypíná import.
-- Oprávnění wiki:media:write, přesná ID, ACL, guard, revize, MIME, SHA-256 a limity zachovány. Kontrola všech IPv4 DNS odpovědí, připnutí IP, TLS, zákaz proxy a přesměrování zachovány, doplněny výslovné zákazy zvláštních IPv4 rozsahů. Veřejný režim zvyšuje riziko autorizovaného zneužití, vyžaduje samostatnou egress ochranu; změna odvolává tokeny a mění vazbu OAuth/intentů.
+- core_uploadMediaFiles: 1–3 soubory z ChatGPT, dvojic�O6����k�w��ch IPv4 DNS odpovědí, připnutí IP, TLS, zákaz proxy a přesměrování zachovány, doplněny výslovné zákazy zvláštních IPv4 rozsahů. Veřejný režim zvyšuje riziko autorizovaného zneužití, vyžaduje samostatnou egress ochranu; změna odvolává tokeny a mění vazbu OAuth/intentů.
 - Testy administrace, nové autorizace, TLS importu bez seznamu, privátní adresy, přesměrování a limitu; migrace z publikované v0.4.3 v přesném režimu a rollback. Předběžné vydání.
 
 ## v0.4.3 – 2026-12-02

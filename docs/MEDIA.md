@@ -107,3 +107,8 @@ Reviewed structural syntax of WRAP 2026-06-02 ([upstream commit](https://github.
 ### History after deletion or move (v0.7.3)
 
 `core_getMediaHistory` falls back to a guarded native path on native history error for IDs without a current file. Requires `wiki:media:read`, native READ ACL and ready guard, validates changelog and attic paths, returns only retained readable revisions and `id`, `revision`, `type`, `sizechange`. `first` counts raw changelog rows (including skipped deletion entries), max 10000; changelog cap 2 MiB and `recent` 1–1000. Does not synthesize or write history. Live IDs retain native behavior.
+
+
+### PCAPNG MIME on Debian
+
+On hosts where libmagic cannot distinguish valid PCAPNG from generic binary data, it may report `application/octet-stream`. When the extension is explicitly mapped to `!application/x-pcapng`, validation accepts that generic result only together with the PCAPNG magic and byte-order marker.

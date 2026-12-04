@@ -53,7 +53,7 @@ final class MediaFormats {
             'rar'=>$size>=20&&str_starts_with($head,"Rar!\x1a\x07")&&in_array($actual,['application/x-rar','application/vnd.rar','application/x-rar-compressed'],true),
             'sqlite','sqlite3','db'=>$size>=512&&str_starts_with($head,"SQLite format 3\x00")&&in_array($actual,['application/vnd.sqlite3','application/x-sqlite3'],true),
             'pcap'=>$size>=24&&in_array(substr($head,0,4),["\xd4\xc3\xb2\xa1","\xa1\xb2\xc3\xd4","\x4d\x3c\xb2\xa1","\xa1\xb2\x3c\x4d"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcap'],true),
-            'pcapng'=>$size>=28&&str_starts_with($head,"\x0a\x0d\x0d\x0a")&&in_array(substr($head,8,4),["\x1a\x2b\x3c\x4d","\x4d\x3c\x2b\x1a"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcapng'],true),
+            'pcapng'=>$size>=28&&str_starts_with($head,"\x0a\x0d\x0d\x0a")&&in_array(substr($head,8,4),["\x1a\x2b\x3c\x4d","\x4d\x3c\x2b\x1a"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcapng','application/octet-stream'],true),
             default=>false
         };
         if(!$ok) self::deny();
@@ -199,7 +199,7 @@ final class MediaFormats {
             'rar'=>strlen($bytes)>=20&&str_starts_with($bytes,"Rar!\x1a\x07")&&in_array($actual,['application/x-rar','application/vnd.rar','application/x-rar-compressed'],true),
             'sqlite','sqlite3','db'=>strlen($bytes)>=512&&str_starts_with($bytes,"SQLite format 3\x00")&&in_array($actual,['application/vnd.sqlite3','application/x-sqlite3'],true),
             'pcap'=>strlen($bytes)>=24&&in_array(substr($bytes,0,4),["\xd4\xc3\xb2\xa1","\xa1\xb2\xc3\xd4","\x4d\x3c\xb2\xa1","\xa1\xb2\x3c\x4d"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcap'],true),
-            'pcapng'=>strlen($bytes)>=28&&str_starts_with($bytes,"\x0a\x0d\x0d\x0a")&&in_array(substr($bytes,8,4),["\x1a\x2b\x3c\x4d","\x4d\x3c\x2b\x1a"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcapng'],true),
+            'pcapng'=>strlen($bytes)>=28&&str_starts_with($bytes,"\x0a\x0d\x0d\x0a")&&in_array(substr($bytes,8,4),["\x1a\x2b\x3c\x4d","\x4d\x3c\x2b\x1a"],true)&&in_array($actual,['application/vnd.tcpdump.pcap','application/x-pcapng','application/octet-stream'],true),
             default=>false
         };
         if(!$ok) self::deny();

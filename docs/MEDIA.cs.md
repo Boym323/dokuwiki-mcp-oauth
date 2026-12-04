@@ -107,3 +107,5 @@ Ověřená strukturální syntaxe WRAP 2026-06-02 ([upstream commit](https://git
 ### Historie po smazání nebo přesunu (v0.7.3)
 
 `core_getMediaHistory` při chybě nativní historie použije chráněnou alternativu pro ID bez aktuálního souboru. Vyžaduje `wiki:media:read`, nativní ACL READ a připravený guard, ověřuje cestu changelogu a archivu, vrací pouze dostupné archivované revize a `id`, `revision`, `type`, `sizechange`. Offset `first` počítá řádky changelogu (včetně vynechaných záznamů smazání), nejvýše 10000; changelog max. 2 MiB, `recent` 1–1000. Neprovádí syntézu nebo zápis historie. U aktuálního souboru zůstává původní nativní chování.
+
+Na hostech, kde libmagic neumí odlišit validní PCAPNG od obecného binárního obsahu, může pro skutečný obsah vrátit `application/octet-stream`. Pokud je přípona PCAPNG explicitně mapována na `!application/x-pcapng`, validátor přijímá tento obecný výsledek pouze společně s PCAPNG magic a endian markerem.
