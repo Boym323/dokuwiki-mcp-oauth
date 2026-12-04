@@ -2615,9 +2615,30 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         str(moved),"deny_rc","0.8.2",CURRENT_VERSION,str(rc_zip)],cwd=str(moved),check=True,timeout=120)
                     assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
                             for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==before_rc
+                    published_rc=Path(os.environ["MCP_PUBLISHED_RC1_ZIP"]).resolve()
+                    assert hashlib.sha256(published_rc.read_bytes()).hexdigest()=="33bfc3769f36a0ae99dec7c141d266deeab8b97ec890b98aef7f2287a0132dde"
+                    with zipfile.ZipFile(published_rc) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"1.0.0-rc.1"
+                    # A strictly disposable final-version rehearsal, NOT a release
+                    # candidate or a production ZIP. Only version metadata changes.
+                    final_fixture=tmp/"fixture-final-1.0.0.zip"
+                    with zipfile.ZipFile(published_rc) as source, zipfile.ZipFile(final_fixture,"w",zipfile.ZIP_DEFLATED) as target:
+                        for info in source.infolist():
+                            if info.is_dir(): continue
+                            data=source.read(info)
+                            if info.filename=="mcpoauth/VERSION":
+                                data=b"1.0.0\n"
+                            elif info.filename=="mcpoauth/plugin.info.txt":
+                                assert data.count(b"v1.0.0-rc.1")==1
+                                data=data.replace(b"v1.0.0-rc.1",b"v1.0.0")
+                            target.writestr(info,data)
+                    original_manifest=package_files(published_rc)
+                    final_manifest=package_files(final_fixture)
+                    assert original_manifest.keys()==final_manifest.keys()
+                    assert {p for p in original_manifest if original_manifest[p]!=final_manifest[p]}=={"VERSION","plugin.info.txt"}
                     # Offline, exact-tree replacement with real published backup.
                     # Never apply this to a running wiki or use a production token.
-                    for archive,expected in ((rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION)):
+                    for archive,expected in ((rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION),(published_rc,"1.0.0-rc.1")):
                         os.killpg(proc.pid,signal.SIGTERM)
                         proc.wait(timeout=10)
                         state_files=[moved/"data/mcpoauth"/n for n in ("local.php","private.pem","public.pem","oauth.sqlite")]
@@ -2641,6 +2662,36 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         rejected(tool("core_getPage",{"page":"secret:private"},token),"RC transition preserves forbidden ACL")
                         assert set(result(tool("core_getAccessStatus",token=legacy_token))["granted_scopes"])=={"wiki:read","wiki:write"}
                         print("PASS offline exact code replacement, OAuth state and ACL",expected,flush=True)
+                        # Rehearse both supported starting points, using their
+                        # actual published code. Keep the final fixture private.
+                        if archive in (candidate_zip,published_rc):
+                            baseline_manifest=package_files(archive)
+                            for mode,from_v,to_v,expected_manifest in (
+                                ("install",expected,"1.0.0",final_manifest),
+                                ("rollback","1.0.0",expected,baseline_manifest),
+                                ("install",expected,"1.0.0",final_manifest),
+                                ("rollback","1.0.0",expected,baseline_manifest),
+                            ):
+                                subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
+                                    str(moved),mode,from_v,to_v,str(final_fixture)],cwd=str(moved),check=True,timeout=120)
+                                assert {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest()
+                                        for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==expected_manifest
+                                os.killpg(proc.pid,signal.SIGTERM)
+                                proc.wait(timeout=10)
+                                proc=start_backend(moved,5,logf)
+                                for attempt in range(40):
+                                    try:
+                                        if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                                    except Exception:pass
+                                    time.sleep(.25)
+                                else:raise RuntimeError("Final-version rehearsal restart failed")
+                                assert result(tool("core_getAccessStatus",token=token))["version"]==to_v
+                                assert result(tool("core_whoAmI",token=token))["login"]==USER
+                                assert "After migration" in result(tool("core_getPage",{"page":ppage},token))
+                                rejected(tool("core_getPage",{"page":"secret:private"},token),"final rehearsal preserves forbidden ACL")
+                                assert set(result(tool("core_getAccessStatus",token=legacy_token))["granted_scopes"])=={"wiki:read","wiki:write"}
+                                print("PASS published baseline native final-version rehearsal",mode,from_v,to_v,flush=True)
+                            print("PASS published baseline native update and exact rollback repeated; fixture only",expected,flush=True)
                     print("PASS stable-to-RC offline install, exact stable restore and repeated RC install",flush=True)
 
                     # Production-style first preparation in an existing wiki with

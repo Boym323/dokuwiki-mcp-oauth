@@ -33,6 +33,11 @@ Další navržená CI větev přidává plnou Nginx/FPM regresi s aktivní OPcac
 
 PR #54 schválen a sloučen do main c249a0d1b0a4964fc13f04d1d8aeca80afaabf21; finální PR CI 4/4 PASS, čtvrtá Nginx/FPM větev s OPcache a cílená Apache TLS/UID sonda. Main CI na této revizi při přípravě RC ještě nedokončeno. Kandidát v1.0.0-rc.1 je určen pro izolovanou akceptaci, nezavírá žádnou neověřenou bránu. Zachovány původní publikované migrace přes v0.8.1 k v0.8.2; nové testy ověřují odmítnutí RC starým updaterem, offline přesnou náhradu a návrat k v0.8.2, opakovaný RC, OAuth stav, ACL a granty. Aktualizovaný updater omezuje formát RC, automatická nabídka RC je vypnuta, výslovný výběr vyžaduje prerelease. Připraven ruční publikační job oddělený od stabilní verze; žádné publikování při merge. Výsledky RC CI zatím otevřeny.
 
+
+### Publikovaný RC1 a zkouška přechodu na stabilní formát
+
+Vydání [v1.0.0-rc.1](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0-rc.1) je prerelease na commitu `97103bfd87e4d2a6eed67e64939bf055b871318b`. [Main CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47323494559) a [publikační CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47324415508) PASS. Nová regrese stahuje skutečný RC1 a checksum, kontroluje tag, metadata a oba připnuté hashe, zkouší nativní aktualizaci ze skutečně vydaných 0.8.2 i RC1 na izolovaný testovací ZIP s numerickým VERSION 1.0.0 a opakovaný návrat k přesnému výchozímu balíčku včetně identity, ACL a OAuth stavu. Tento testovací ZIP mění pouze dvě metadata, není finální balíček a nikdy se nepublikuje. Výsledky nové regrese čekají na CI. Nezávislý audit, skutečný klient a hostitelská obnova zůstávají samostatné brány.
+
 ## Brány pro vydání
 
 Každá brána potřebuje konkrétní důkaz (commit/CI, sanitizovaný protokol, testovací prostředí, datum, výsledek). Nepoužívat produkční tajemství. PASS na jiné revizi nepřenášet automaticky na kandidáta. Před zveřejněním vlastník schválí uzavření nebo explicitní omezení všech relevantních bran; nezávislý audit a bezpečnostní blokery nelze nahradit pouhým souhlasem.
