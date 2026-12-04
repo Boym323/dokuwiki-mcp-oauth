@@ -8,14 +8,16 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Sjednocen aktuální stav kompatibility a bran v1.0.0 po PR #58; připraven rozsah nezávislého auditu a licenční inventář. Bez změny runtime, licence, VERSION, publikačního mechanismu nebo tvrzení o dokončeném nezávislém auditu.
+
 - PCAPNG validace přijímá na systémech, kde libmagic vrací `application/octet-stream`, také explicitně nakonfigurovaný nativní MIME typ; obsah zůstává omezen kontrolou PCAPNG hlavičky. Regresní test pokrývá inline i stream cestu.
 
-- Zátěžová akceptace na Debian 13 / PHP 8.4 odhalila při osmi souběžných zapisovačích 3,55 % vynechaných auditních záznamů s původním 5ms rozpočtem. Zvýšen omezený neblokující retry na 20 ms. Následný hostitelský HTTPS E2E profil při 1/4/8 klientech přijal všechna očekávaná auditní čtení (24/96/192), bez neočekávaných chyb; přímé zátěžové opakování přijalo 250/250, 1000/1000 a 1999/2000. p95 record() při opakování kolísal až na 7,814 ms, proto 5ms není garantováno. CI nového commitu čeká.
+- Zátěžová akceptace na Debian 13 / PHP 8.4 odhalila při osmi souběžných zapisovačích 3,55 % vynechaných auditních záznamů s původním 5ms rozpočtem. Zvýšen omezený neblokující retry na 20 ms. Následný hostitelský HTTPS E2E profil při 1/4/8 klientech přijal všechna očekávaná auditní čtení (24/96/192), bez neočekávaných chyb; přímé zátěžové opakování přijalo 250/250, 1000/1000 a 1999/2000. p95 record() při opakování kolísal až na 7,814 ms, proto 5ms není garantováno. PR #57 a následné main CI PASS.
 
 
-- CI: ověření skutečně publikovaného RC1 (tag, velikost, oba připnuté SHA-256, stažení ZIP a checksum), nativní aktualizace a opakovaný rollback z publikovaných 0.8.2 i RC1 na čistě testovací numerické 1.0.0 se změnou pouze metadat verze. Žádné stabilní vydání, produkční nasazení ani změna runtime kódu; čeká na CI.
+- CI: ověření skutečně publikovaného RC1 (tag, velikost, oba připnuté SHA-256, stažení ZIP a checksum), nativní aktualizace a opakovaný rollback z publikovaných 0.8.2 i RC1 na čistě testovací numerické 1.0.0 se změnou pouze metadat verze. Žádné stabilní vydání, produkční nasazení ani změna runtime kódu; PR #56 a následné main CI PASS.
 
-- Izolace zálohovacích metadat testovací transakce RC od historických numerických migrací; archivace zálohy po zastavení PHP, kontrola zachování OAuth stavu a ponechání všech původních bezpečnostních a migračních testů. CI 47317982501 selhalo na `update_backup` při 0.3.0 → 0.3.1; oprava čeká na nové CI.
+- Izolace zálohovacích metadat testovací transakce RC od historických numerických migrací; archivace zálohy po zastavení PHP, kontrola zachování OAuth stavu a ponechání všech původních bezpečnostních a migračních testů. CI 47317982501 selhalo na `update_backup` při 0.3.0 → 0.3.1; oprava ověřena finálním CI a publikací RC1.
 
 ## v1.0.0-rc.1 – 2026-12-04
 

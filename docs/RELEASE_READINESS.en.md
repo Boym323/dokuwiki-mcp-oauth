@@ -38,30 +38,45 @@ PR #54 approved and merged to main c249a0d1b0a4964fc13f04d1d8aeca80afaabf21; fin
 
 [v1.0.0-rc.1](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0-rc.1) is a prerelease at commit `97103bfd87e4d2a6eed67e64939bf055b871318b`. [Main CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47323494559) and [publication CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47324415508) passed. The new regression downloads actual RC1 and checksum, checks the tag, metadata and both pinned hashes, rehearses native upgrade from both published 0.8.2 and RC1 to an isolated numeric VERSION 1.0.0 fixture and repeated exact baseline rollback, including identity, ACL and OAuth state. The disposable ZIP changes only two metadata files; it is not the final package and must never be published. New regression results pending CI. Independent audit, actual client and host recovery remain separate gates.
 
+## Current state after PR #58 – 2026-12-04
+
+Baseline commit `067d77848c4e5851be74d814ea60d24fc2adfa8d`, tree `33eda9b3e33378169af75ce95fd358faef5b8466`. [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47394028827) and [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47394028874) PASS: two PHP/library jobs, four full validation configurations and artifact roundtrip; RC publication job intentionally skipped. Published RC1 is an older revision; Latest remains v0.8.2. VERSION is unchanged.
+
+- PR #56: actual published 0.8.2/RC1 regression, repeated update to the disposable numeric 1.0.0 fixture and rollback PASS; fixture ZIP is not a release.
+- PR #57: bounded audit retry 5 → 20 ms, concurrency regression PASS. At most 0.1% lost records in documented eight-writer reruns; not a lossless security audit log.
+- PR #58: PCAPNG MIME and header checks, positive and negative inline/stream tests PASS; not full format parsing.
+- Internal acceptance on a separate Debian 13 / PHP 8.4 / Nginx-FPM environment with synthetic data: native HTTPS, isolated restore, OAuth rotation and rejection of old tokens PASS. Network format matrix 52/53; RAR SKIP (no valid fixture). Apache targeted probe only. Evidence is retained by the operator. This is not an independent audit or actual client/DSM acceptance.
+- Local technical acceptance PASS within stated scope. Stable 1.0.0 **NOT READY**. The final candidate and exact CI/artifact have not yet been prepared.
+
 ## Release gates
 
 Each gate needs exact commit/CI, sanitized evidence, environment, date and result. Do not use production secrets. A PASS on another revision is not automatically a candidate PASS. The owner approves documented closure or explicit limitations; independent audit and blocking security findings cannot be waived merely by approval.
 
 | Gate | Current phase | Acceptance |
 |---|---|---|
-| G1 independent security audit | Open | Independent reviewer, exact candidate, report, critical/high findings resolved and retested, accepted residual risks |
-| G2 load and resilience | Isolated mixed HTTPS profile PASS; real-host load and outliers open | Concurrent accepted audit record integrity, no wiki/ACL damage; actual 128 MiB transfer, HTML/MCP overlap, interruption, cleanup, timeout; p50/p95/p99, RAM, disk, errors and lock conflicts |
-| G3 compatibility | Mort c, PHP 8.4/8.5 full CLI E2E PASS in #51 | Evidence on exact versions, distinguish unit/E2E, keep media fail-closed on unreviewed DokuWiki |
-| G4 additional hosting | Open | Isolated deployment under actual PHP-FPM on another host (proposed Debian/LXC + Nginx, then Apache), TLS, all aliases, ACL, locks, transfer and restart |
-| G5 backup/restore/migration | Offline backup/restore PASS in CI; actual host open | conf/data hashes and modes, SQLite integrity, read/refresh/revision write after restore, old token revoked on rotation; actual hosting separately |
-| G6 MCP contract | All 32 scope combinations PASS; actual client open | All 32 grant combinations, discovery/schema, private tools, errors, resource URI, actual ChatGPT fileParams/export, negative ACL, upgrade/rollback |
-| G7 public catalogue | Draft metadata exists; open | Owner-approved licence and distribution rights, safe contact, available ID, current template, sanitized screenshot, verified ZIP SHA-256 and plugin.info date; submission after approval |
+| G1 independent security audit | BLOCKED | Independent reviewer, exact candidate, report, critical/high findings resolved and retested, accepted residual risks |
+| G2 load and resilience | PARTIAL – isolated load and Debian evidence; DSM and full failure/transfer matrix open | Concurrent accepted audit record integrity, no wiki/ACL damage; actual 128 MiB transfer, HTML/MCP overlap, interruption, cleanup, timeout; p50/p95/p99, RAM, disk, errors and lock conflicts |
+| G3 compatibility | PASS – documented Mort c / PHP 8.4–8.5 scope | Evidence on exact versions, distinguish unit/E2E, keep media fail-closed on unreviewed DokuWiki |
+| G4 additional hosting | PASS – Debian/Nginx-FPM; Apache targeted probe only | Isolated deployment under actual PHP-FPM on another host (proposed Debian/LXC + Nginx, then Apache), TLS, all aliases, ACL, locks, transfer and restart |
+| G5 backup/restore/migration | PASS – local Debian; DSM restore unverified | conf/data hashes and modes, SQLite integrity, read/refresh/revision write after restore, old token revoked on rotation; actual hosting separately |
+| G6 MCP contract | PARTIAL – all 32 scope combinations PASS; actual client unverified | All 32 grant combinations, discovery/schema, private tools, errors, resource URI, actual ChatGPT fileParams/export, negative ACL, upgrade/rollback |
+| G7 public catalogue | BLOCKED – licence and distribution rights await owner | Owner-approved licence and distribution rights, safe contact, available ID, current template, sanitized screenshot, verified ZIP SHA-256 and plugin.info date; submission after approval |
 
 ## Compatibility matrix (scope, not new support claims)
 
 | Environment | Evidence level |
 |---|---|
-| Ubuntu CI, PHP 8.4, Mort 2026-07-14c + pinned upstream | E2E PASS after PR #51; exact candidate CI required |
-| Ubuntu CI, PHP 8.5 | Unit/library and full CLI E2E PASS after PR #51 |
-| Synology DSM / PHP 8.4 / Web Station | Basic published v0.8.2 production acceptance; load, actual client transfers, retention and restore open |
-| Debian/LXC, Nginx + PHP-FPM | Proposed additional host, unverified |
-| Apache + PHP-FPM | Proposed test, unverified |
-| Other DokuWiki releases | Unverified; retain exact-version media guard |
+| Ubuntu CI, Mort 2026-07-14c + pinned upstream, PHP 8.4/8.5 | library and four validation configurations PASS on stated main; fresh CI required for final candidate |
+| Synology DSM / PHP 8.4 / Web Station | basic published v0.8.2 acceptance; load, client transfers, retention and restore open |
+| Debian 13 / Nginx + PHP-FPM 8.4 | internal native acceptance and isolated restore PASS within documented scope; RAR SKIP |
+| Apache + PHP-FPM | targeted TLS/UID probe PASS, not full Apache E2E |
+| Other DokuWiki releases | unverified; retain exact-version media guard |
+
+## Independent audit handoff and licence review
+
+Prepare exact final commit and CI ZIP with manifest and SHA-256. The baseline above is not a final audited candidate. Provide source, [threat model](THREAT_MODEL.en.md), tests, CI and sanitized evidence through an authorized private channel. Verify reviewer independence from implementation; synthetic data only, no production tokens or private URLs. Report must identify scope, commit/digest, environment, date, method, severity and reproduction, fixes, retest and residual risks. Include OAuth/PKCE, tokens and restore, native identity and ACL/scopes, preconditions and confirmations, SSRF and transfer integrity, XSS/CSRF, private paths/aliases, concurrency/faults and updater including supply chain. G1 remains BLOCKED without independent findings.
+
+Licence inventory at the stated commit: composer.lock has 17 production packages, 16 MIT and one BSD-3-Clause (lcobucci/jwt 5.7.0). Root LICENSE/COPYING/NOTICE and composer.json license are absent. The [pinned upstream MCP README](https://github.com/cosmocode/dokuwiki-plugin-mcp/blob/c44faefa170c63435ccd19c3a25e84e2e2a24c53/README) specifies GPL version 2. GPL-2.0-only is a proposal for the owner, not the current project licence or a legal conclusion. Verify code/artwork provenance, contributor rights and completeness of distributed package notices in the exact ZIP. After approval, add LICENSE, Composer metadata and packaging in a separate PR. G7 remains BLOCKED until rights are confirmed. See [catalogue](CATALOG.md).
 
 ## Risk register and initial internal review
 
