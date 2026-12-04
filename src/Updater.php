@@ -29,7 +29,7 @@ final class Updater
         return $s;
     }
     private static function validVersion(string $s): bool {
-        return preg_match('/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/D',$s)===1;
+        return preg_match('/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?:-rc\.[1-9][0-9]{0,5})?$/D',$s)===1;
     }
     private static function assetUrl(string $version,string $name): string {
         return 'https://github.com/'.self::REPO.'/releases/download/v'.$version.'/'.$name;
@@ -37,13 +37,16 @@ final class Updater
 
     /** Select the highest eligible release with both exact assets, including
      * explicitly labelled previews; never follow arbitrary asset URLs. */
-    public static function select(array $releases): ?array {
+    public static function select(array $releases,bool $explicitRc=false): ?array {
         $best=null;
         foreach($releases as $release) {
             if(!is_array($release)||($release['draft']??true)!==false) continue;
             $tag=$release['tag_name']??null;
             if(!is_string($tag)||!str_starts_with($tag,'v')||!self::validVersion(substr($tag,1))) continue;
-            $v=substr($tag,1);$name='mcpoauth-v'.$v.'.zip';
+            $v=substr($tag,1);
+            // RCs are opt-in only, even when the API mislabels a release.
+            if(str_contains($v,'-rc.')&&(!$explicitRc||($release['prerelease']??null)!==true)) continue;
+            $name='mcpoauth-v'.$v.'.zip';
             $found=[];
             if(!is_array($release['assets']??null)) continue;
             foreach($release['assets'] as $a) {
@@ -115,7 +118,7 @@ final class Updater
         if($raw===null) return null; // Only a genuine HTTP 404 from the exact tag endpoint.
         $release=self::decodeReleaseJson($raw);
         if(($release['tag_name']??null)!=='v'.$version) throw new UpdateException('update_release_invalid');
-        $selected=self::select([$release]);
+        $selected=self::select([$release],str_contains($version,'-rc.'));
         if($selected===null||$selected['version']!==$version) throw new UpdateException('update_release_invalid');
         $selected['source']='tag';
         return $selected;
@@ -139,6 +142,17 @@ final class Updater
         $best=self::select($items);
         if($best!==null) $best['source']='list';
         $base=$best!==null&&version_compare($best['version'],$current,'>')?$best['version']:$current;
+        // A running RC may discover the final version by exact tag, not a
+        // subsequent RC. Explicit RC checks still use the validated tag path.
+        if(str_contains($base,'-rc.')) {
+            $final=explode('-rc.',$base,2)[0];
+            $next=self::byTag($final,$fetch);
+            if($next!==null) {
+                if($next['preview']) throw new UpdateException('update_release_invalid');
+                return $next;
+            }
+            return $best;
+        }
         [$major,$minor,$patch]=array_map('intval',explode('.',$base));
         if($patch<999999) {
             $next=self::byTag($major.'.'.$minor.'.'.($patch+1),$fetch);

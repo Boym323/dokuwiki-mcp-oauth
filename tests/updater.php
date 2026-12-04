@@ -63,6 +63,19 @@ $fetch=static function(array $responses)use(&$seen):callable {
         return $r===null?null:json_encode($r,JSON_THROW_ON_ERROR);
     };
 };
+$rc=release('1.0.0-rc.1');
+check(Updater::select([$rc])===null,'automatic discovery excludes RC');
+check(Updater::select([$rc],true)['version']==='1.0.0-rc.1','explicit RC selection');
+check(Updater::select([release('1.0.0-rc.1',false,false)],true)===null,'mislabelled RC denied');
+foreach(['1.0.0-rc.0','1.0.0-rc.01','1.0.0-beta.1','1.0.0-rc.1+build','1.0.0-rc.1/../'] as $badVersion)
+    check(Updater::select([release($badVersion)],true)===null,'invalid RC tag rejected');
+$r=$discover->invoke(null,'0.8.2','1.0.0-rc.1',$fetch([$tagUrl.'1.0.0-rc.1'=>$rc]));
+check($r['version']==='1.0.0-rc.1'&&$r['preview']===true&&count($seen)===1,'explicit RC uses exact tag');
+$r=$discover->invoke(null,'1.0.0-rc.1',null,$fetch([$listUrl=>[$rc,release('0.8.2',false,false)],$tagUrl.'1.0.0'=>release('1.0.0',false,false)]));
+check($r['version']==='1.0.0'&&count($seen)===2,'RC discovers stable final by exact tag');
+$r=$discover->invoke(null,'1.0.0-rc.1','1.0.0-rc.2',$fetch([$tagUrl.'1.0.0-rc.2'=>release('1.0.0-rc.2')]));
+check($r['version']==='1.0.0-rc.2','explicit next RC');
+denied(fn()=>$discover->invoke(null,'1.0.0','1.0.0-rc.1',$fetch([])),'update_changed','stable to same-version RC downgrade denied');
 $old=release('0.4.6');$new=release('0.4.7');
 $r=$discover->invoke(null,'0.4.6',null,$fetch([$listUrl=>[$old],$tagUrl.'0.4.7'=>$new]));
 check($r['version']==='0.4.7'&&$r['source']==='tag'&&$seen===[[$listUrl,false],[$tagUrl.'0.4.7',true]],'stale list recovered via exact next patch');
