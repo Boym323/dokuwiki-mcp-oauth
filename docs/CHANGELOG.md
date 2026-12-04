@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Stabilizace v1.0.0: třetí plný E2E běh na skutečném Nginx + PHP-FPM 8.4, kontrola SAPI, restartů a přímého zákazu přístupu k soukromým souborům v izolovaném backendu. Připnuté SHA-256 ověřených archivů Mort c a v0.8.2; žádná změna produkce.
+
 - CI kontroluje povinné komunitní soubory, lokální odkazy a obrázky, odkazy instalovaného balíčku, shodu obou API tabulek s kontraktem a oba changelogy také pro změny testů, workflow a nativních vstupních bodů.
 
 - Sjednocena veřejná dokumentace po v0.8.2 a PR #51; doplněna pravidla vývoje, architektura, kontrakt MCP, kompatibilita, metodika testů, vydávání, hrozby a roadmapa. Bez změny serverového rozhraní.

@@ -9,6 +9,7 @@ Stav důkazů k 3. 12. 2026; nejde o záruku funkčnosti všech kombinací. Vyda
 | DokuWiki Mort 2026-07-14c, PHP 8.4.28 CLI, Ubuntu CI | E2E PASS v PR #51 | lokální HTTPS, syntetická data |
 | Stejný DokuWiki, PHP 8.5.13 CLI, Ubuntu CI | E2E PASS v PR #51 | nikoli produkční FPM |
 | Synology Web Station, PHP 8.4, Mort c | základní nedestruktivní akceptace vydané v0.8.2 | zátěž, obnova, instalované hashe a přenosy otevřené |
+| Ubuntu CI, Mort c, Nginx/PHP-FPM 8.4.28 | E2E PASS na původním head [PR #52](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47200693082), po integraci nové CI nutné | lokální TLS proxy, společný UID, syntetická data |
 | Debian/LXC + Nginx/PHP-FPM | navrženo | neověřeno |
 | Apache/PHP-FPM | navrženo | neověřeno |
 | Ostatní vydání DokuWiki, verze PHP pod 8.4 | nepokryto | média mají přesnou kontrolu prověřené verze; PHP pod 8.4 nesplňuje požadavek Composeru |

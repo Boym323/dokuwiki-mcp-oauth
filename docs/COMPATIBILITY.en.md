@@ -9,6 +9,7 @@ Evidence as of 2026-12-03, not a guarantee of every combination. Published v0.8.
 | DokuWiki Mort 2026-07-14c, PHP 8.4.28 CLI, Ubuntu CI | E2E PASS in PR #51 | local HTTPS, synthetic data |
 | Same DokuWiki, PHP 8.5.13 CLI, Ubuntu CI | E2E PASS in PR #51 | not production FPM |
 | Synology Web Station, PHP 8.4, Mort c | basic non-destructive acceptance of published v0.8.2 | load, restore, installed hashes, transfers open |
+| Ubuntu CI, Mort c, Nginx/PHP-FPM 8.4.28 | E2E PASS on original [PR #52 head](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47200693082), fresh CI required after integration | local TLS proxy, shared UID, synthetic data |
 | Debian/LXC + Nginx/PHP-FPM | proposed | unverified |
 | Apache/PHP-FPM | proposed | unverified |
 | Other DokuWiki releases, PHP below 8.4 | not covered | exact-version media guard; PHP below 8.4 fails Composer requirement |

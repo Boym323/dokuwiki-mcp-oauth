@@ -20,6 +20,7 @@ import signal
 import ssl
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -175,7 +176,9 @@ def main():
         subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
             "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
         with tar.open("rb") as f:
-            print("DokuWiki Mort c fixture SHA-256:",hashlib.file_digest(f,"sha256").hexdigest(),flush=True)
+            mort_digest=hashlib.file_digest(f,"sha256").hexdigest()
+        assert mort_digest=="7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176", "Mort c fixture differs from verified CI baseline"
+        print("PASS pinned DokuWiki Mort c fixture SHA-256:",mort_digest,flush=True)
         subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
         upstream=wiki/"lib/plugins/mcp"
         upstream_commit="c44faefa170c63435ccd19c3a25e84e2e2a24c53"
@@ -260,11 +263,28 @@ $conf['mediarevisions']=1;
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
+        fpm_backend=os.environ.get("MCP_HTTP_BACKEND")=="nginx-fpm"
+        deny_marker=tmp/"nginx-deny-data"
+        def set_data_denial(enabled):
+            if fpm_backend:
+                # The outer proxy never enforces data denial in this mode.
+                Proxy.deny_data=False
+                if enabled:deny_marker.touch(mode=0o600)
+                else:deny_marker.unlink(missing_ok=True)
+            else:
+                Proxy.deny_data=enabled
+        def start_backend(root,workers,logf):
+            if fpm_backend:
+                args=[sys.executable,str(ROOT/"tests/fpm_fixture.py"),str(root),str(cert),str(deny_marker),str(workers)]
+            else:
+                args=["php","-d","memory_limit=256M","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),
+                      "-d","display_errors=0","-S","127.0.0.1:18080","-t",str(root)]
+            return subprocess.Popen(args,cwd=str(root),env={**os.environ,"PHP_CLI_SERVER_WORKERS":str(workers)},
+                                    stdout=logf,stderr=logf,start_new_session=True)
+        set_data_denial(False)
         with log.open("w") as logf:
-            proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(wiki)],
-                                  # Nested MCP calls consume another worker. Leave room
-                                  # for 8 proxy calls + 8 upstream calls + HTML traffic.
-                                  env={**os.environ,"PHP_CLI_SERVER_WORKERS":"20"},stdout=logf,stderr=logf,start_new_session=True)
+            # Nested requests consume another worker.
+            proc=start_backend(wiki,20,logf)
             server=http.server.ThreadingHTTPServer(("127.0.0.1",18443),Proxy)
             tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,certkey)
             server.socket=tls.wrap_socket(server.socket,server_side=True)
@@ -316,9 +336,40 @@ $conf['mediarevisions']=1;
                     assert "error" in r or r.get("result",{}).get("isError") is True,label
                     print("PASS",label,flush=True)
                 for _ in range(40):
+                    if proc.poll() is not None:
+                        raise RuntimeError("Integration backend exited before readiness")
                     try:
                         if req(ISSUER+"/oauth.php?action=metadata")[0] in (200,500):break
-                    except Exception:time.sleep(.25)
+                    except (OSError,urllib.error.URLError):pass
+                    time.sleep(.25)
+                else:
+                    raise RuntimeError("Integration backend readiness timed out")
+                if fpm_backend:
+                    probe=wiki/"fixture-sapi.php"
+                    # Emit booleans only, never actual credentials or server variables.
+                    probe.write_text("""<?php header('Content-Type: application/json');
+                    echo json_encode(['sapi'=>PHP_SAPI,'version'=>PHP_VERSION,
+                    'auth_present'=>isset($_SERVER['HTTP_AUTHORIZATION']),
+                    'redirect_auth_present'=>isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']),
+                    'basic_user_present'=>isset($_SERVER['PHP_AUTH_USER']),
+                    'synthetic_bearer_matches'=>($_SERVER['HTTP_AUTHORIZATION']??null)==='Bearer fixture-header-probe']);""")
+                    try:
+                        identity=js(status(req(BASE+"/fixture-sapi.php"),200,"actual PHP-FPM SAPI probe"))
+                        assert identity=={"sapi":"fpm-fcgi","version":command("php","-r","echo PHP_VERSION;"),
+                            "auth_present":False,"redirect_auth_present":False,"basic_user_present":False,
+                            "synthetic_bearer_matches":False}, "Missing Authorization must stay absent in PHP-FPM"
+                        received=js(status(req(BASE+"/fixture-sapi.php",token="fixture-header-probe"),200,
+                                           "PHP-FPM synthetic bearer forwarding"))
+                        assert received["auth_present"] and received["synthetic_bearer_matches"]
+                        print("PASS real Nginx FastCGI backend and absent/present Authorization semantics",identity["version"],flush=True)
+                    finally:probe.unlink()
+                if fpm_backend:
+                    asset=status(req(ISSUER+"/src/admin-ui.js"),200,"public admin JavaScript asset")
+                    assert asset[2]==(ROOT/"src/admin-ui.js").read_bytes()
+                    assert asset[1].get("Content-Type","").split(";")[0] in ("application/javascript","text/javascript")
+                    for name in ("bootstrap.php","OAuth.php","admin-ui.css"):
+                        status(req(ISSUER+"/src/"+name),403,"private implementation path denied: "+name)
+                    print("PASS exact admin script allowlist, private src remains denied",flush=True)
                 meta=js(status(req(BASE+"/.well-known/oauth-authorization-server/lib/plugins/mcpoauth"),200,"OAuth discovery"))
                 assert meta["issuer"]==ISSUER and meta["code_challenge_methods_supported"]==["S256"]
                 rm=js(status(req(BASE+"/.well-known/oauth-protected-resource/lib/plugins/mcpoauth/mcp.php"),200,"resource discovery"))
@@ -335,9 +386,12 @@ $conf['mediarevisions']=1;
                 q={"action":"authorize","client_id":CLIENT,"redirect_uri":CALLBACK,"response_type":"code","scope":"wiki:read wiki:write wiki:media:read",
                    "state":secrets.token_hex(24),"code_challenge":challenge,"code_challenge_method":"S256","resource":MCP}
                 def url(q):return ISSUER+"/oauth.php?"+urllib.parse.urlencode(q)
-                status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected")
+                invalid_pkce=js(status(req(url({**q,"code_challenge_method":"plain"})),400,"plain PKCE rejected"))
+                assert invalid_pkce["error"]=="invalid_request"
                 status(req(url({**q,"redirect_uri":"https://other.example.invalid/"})),400,"unregistered callback rejected")
-                status(req(url(q)),403,"consent requires wiki login")
+                anonymous_consent=status(req(url(q)),403,"consent requires wiki login")
+                assert b"access_denied / login_required" in anonymous_consent[2]
+                status(req(url(q),token="fixture-header-probe"),403,"consent denies bearer authentication")
                 status(req(url({**q,"u":USER,"p":"not-a-password"})),403,"URL credentials denied")
                 status(req(url({**q,"resource":"https://other.example.invalid/mcp"})),400,"wrong resource denied")
                 login=req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
@@ -1676,9 +1730,15 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         page.locator('input[name="p"]').fill(admin_password)
                         page.locator('input[name="p"]').press("Enter")
                         page.wait_for_load_state("load")
-                        page.goto(admin_url)
-                        assert page.locator("#mcpoauth-overview").is_visible()
-                        assert not page.locator("#mcpoauth-tokens").is_visible()
+                        # Observe the real script load; a generic visibility assertion
+                        # alone obscures blocked assets and JS initialization failures.
+                        with page.expect_response(lambda response: urllib.parse.urlsplit(response.url).path==
+                                                  "/lib/plugins/mcpoauth/src/admin-ui.js") as asset_response:
+                            page.goto(admin_url)
+                        assert asset_response.value.status==200, "Admin JavaScript failed to load"
+                        from playwright.sync_api import expect
+                        expect(page.locator("#mcpoauth-overview")).to_be_visible(timeout=5000)
+                        expect(page.locator("#mcpoauth-tokens")).to_be_hidden(timeout=5000)
                         page.locator('#mcpoauth-admin nav a[href="#mcpoauth-config"]').click()
                         forms=page.locator('form').filter(has=page.locator('button[name="mcpoauth_action"][value="save"]'))
                         assert forms.count()==1
@@ -1725,7 +1785,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert not (portable/"private.pem").exists() and not (portable/"local.php").exists()
                 assert not (wiki/"conf/mcpoauth.path").exists()
                 print("PASS exposed portable data rejected before credentials",flush=True)
-                Proxy.deny_data=True
+                set_data_denial(True)
                 portable.mkdir(exist_ok=True)
                 portable.chmod(0o755)
                 sentinel=portable/"existing.txt"
@@ -1752,6 +1812,26 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert pcfg["enable_writes"] is False
                 for ext in ("private.pem","oauth.sqlite","local.php","storage-guard.txt"):
                     status(req(BASE+"/data/mcpoauth/"+ext),403,"direct private file blocked: "+ext)
+                if fpm_backend:
+                    # Check the backend itself (no TLS proxy deny rule or login).
+                    # Only use a synthetic sentinel for all path-normalization checks.
+                    sentinel=portable/"fixture-deny.txt"
+                    sentinel.write_text("fixture-private-nonsecret")
+                    try:
+                        for path in ("/data/mcpoauth/fixture-deny.txt","/%64ata/mcpoauth/fixture-deny.txt",
+                                     "/data//mcpoauth/fixture-deny.txt","/data/mcpoauth/../mcpoauth/fixture-deny.txt",
+                                     "/conf/mcpoauth.path","/lib/plugins/mcpoauth/vendor/composer/installed.json",
+                                     "/lib/plugins/mcpoauth/src/bootstrap.php"):
+                            for method in ("GET","HEAD"):
+                                conn=http.client.HTTPConnection("127.0.0.1",18080,timeout=10)
+                                try:
+                                    conn.request(method,path,headers={"Host":"localhost:18443"})
+                                    response=conn.getresponse();body=response.read()
+                                    assert response.status in (403,404), (method,path,response.status)
+                                    assert b"fixture-private-nonsecret" not in body
+                                finally:conn.close()
+                        print("PASS Nginx direct backend private paths, normalized aliases and HEAD denial",flush=True)
+                    finally:sentinel.unlink()
                 # Change settings using the real wizard, preserving the portable marker.
                 original_config=(portable/"local.php").read_bytes()
                 req(admin_url,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"save",
@@ -1788,9 +1868,9 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 print("PASS wiki-wide creation with native ACL and deletion protection",flush=True)
                 # Simulate host losing its data deny rule. Only synthetic fixture data exists.
-                Proxy.deny_data=False
+                set_data_denial(False)
                 status(rpc(MCP,"tools/list",token=token),500,"portable runtime guard blocks unprotected storage")
-                Proxy.deny_data=True
+                set_data_denial(True)
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 # Stop all fixture workers. Create a separate offline backup and
                 # restore it into a new absolute path (not just a rename).
@@ -1822,8 +1902,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 with contextlib.closing(sqlite3.connect((private/"oauth.sqlite").as_uri()+"?mode=ro",uri=True)) as db:
                     assert db.execute("PRAGMA quick_check").fetchall()==[("ok",)]
                 print("PASS offline backup and restore content, permissions and SQLite quick_check",flush=True)
-                proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
-                    env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                proc=start_backend(moved,5,logf)
                 for _ in range(40):
                     try:
                         if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
@@ -1853,8 +1932,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     os.killpg(proc.pid,signal.SIGTERM)
                     proc.wait(timeout=10)
                     local.write_text("<?php\n$conf['lang']="+php_string(lang)+";\n$conf['dontlog']="+php_string("" if debug else "debug")+";\n")
-                    proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
-                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    proc=start_backend(moved,5,logf)
                     for _ in range(40):
                         try:
                             if req(ISSUER+"/oauth.php?action=metadata")[0]==200:return
@@ -2278,8 +2356,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     shutil.rmtree(root)
                     with zipfile.ZipFile(stable_zip) as z:z.extractall(root.parent)
                     (moved/"conf/mcpoauth-media.lock").unlink(missing_ok=True)
-                    proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
-                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    proc=start_backend(moved,5,logf)
                     for _ in range(40):
                         try:
                             if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
@@ -2408,8 +2485,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         print("Migration: restarting PHP before discovery",expected,flush=True)
                         os.killpg(proc.pid,signal.SIGTERM)
                         proc.wait(timeout=10)
-                        proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
-                            cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                        proc=start_backend(moved,5,logf)
                         for attempt in range(40):
                             try:
                                 if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
@@ -2552,8 +2628,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     # Actually drain and restart the entire isolated PHP process group.
                     os.killpg(proc.pid,signal.SIGTERM)
                     proc.wait(timeout=10)
-                    proc=subprocess.Popen(["php","-d","memory_limit=256M","-d","opcache.enable_cli=0","-d","curl.cainfo="+str(cert),"-d","display_errors=0","-S","127.0.0.1:18080","-t",str(moved)],
-                        cwd=str(moved),env={**os.environ,"PHP_CLI_SERVER_WORKERS":"5"},stdout=logf,stderr=logf,start_new_session=True)
+                    proc=start_backend(moved,5,logf)
                     for attempt in range(40):
                         try:
                             if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
