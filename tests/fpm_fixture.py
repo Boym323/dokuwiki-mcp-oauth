@@ -28,6 +28,7 @@ def main():
         raise SystemExit("Missing fixture")
     fpm=os.environ["MCP_FIXTURE_FPM"]
     nginx=os.environ["MCP_FIXTURE_NGINX"]
+    opcache="on" if os.environ.get("MCP_HTTP_BACKEND")=="nginx-fpm-opcache-apache" else "off"
     sessions=marker.parent/"fpm-sessions"
     sessions.mkdir(mode=0o700,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fpm-backend-",dir=marker.parent) as tmp:
@@ -52,7 +53,10 @@ php_admin_value[curl.cainfo] = {cert}
 php_admin_value[openssl.cafile] = {cert}
 php_admin_value[session.save_path] = {sessions}
 php_admin_flag[display_errors] = off
-php_admin_flag[opcache.enable] = off
+php_admin_flag[opcache.enable] = {opcache}
+php_admin_flag[opcache.validate_timestamps] = on
+php_admin_value[opcache.revalidate_freq] = 0
+php_admin_value[opcache.file_update_protection] = 0
 php_admin_flag[opcache.enable_cli] = off
 php_admin_value[cgi.fix_pathinfo] = 0
 """)

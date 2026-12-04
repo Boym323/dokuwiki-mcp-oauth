@@ -27,6 +27,8 @@ Results: [PR E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/471
 
 Ubuntu 24.04 with a local TLS proxy and actual loopback Nginx/FPM under the same unprivileged user. FPM sessions survive worker restarts; OPcache off. Deliberate temporary exposure of synthetic data is a negative test, not a deployment configuration. Evidence does not establish a separate Debian/LXC host, Apache, separate UIDs, native TLS or every alias. Full new CI is required after integration with current main and documentation PR #53. VERSION 0.8.2, no new release.
 
+A proposed additional CI leg adds full Nginx/FPM regression with active OPcache and a focused direct Apache TLS probe with separate UID. CI pending. Actual additional hosting is recommended to extend declared compatibility; a particular LXC is not mandatory. Independent audit and real production/client acceptance remain open.
+
 ## Release gates
 
 Each gate needs exact commit/CI, sanitized evidence, environment, date and result. Do not use production secrets. A PASS on another revision is not automatically a candidate PASS. The owner approves documented closure or explicit limitations; independent audit and blocking security findings cannot be waived merely by approval.

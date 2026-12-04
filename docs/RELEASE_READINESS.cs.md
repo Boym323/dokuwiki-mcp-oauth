@@ -27,6 +27,8 @@ Výsledek: [PR E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/4
 
 Test běží na Ubuntu 24.04 s lokální TLS proxy, skutečným Nginx/FPM na loopbacku pod stejným neprivilegovaným účtem. FPM session úložiště zachováno při restartech, OPcache vypnuta. Záměrné dočasné odkrytí syntetických dat je negativní test, nikoli konfigurace pro nasazení. Výsledky nejsou důkazem provozu na samostatném Debian/LXC hostu, Apache, oddělených UID, nativního TLS ani všech aliasů. Po integraci s aktuálním main a dokumentačním PR #53 je nutné nové úplné CI. VERSION 0.8.2, žádné nové vydání.
 
+Další navržená CI větev přidává plnou Nginx/FPM regresi s aktivní OPcache a cílenou přímou Apache TLS sondu s rozdílným UID. Čeká na CI. Skutečný alternativní hosting zůstává doporučený pro rozšíření deklarované kompatibility; konkrétní LXC není povinný. Brány nezávislého auditu a skutečné produkční/klientské akceptace tím nejsou uzavřeny.
+
 ## Brány pro vydání
 
 Každá brána potřebuje konkrétní důkaz (commit/CI, sanitizovaný protokol, testovací prostředí, datum, výsledek). Nepoužívat produkční tajemství. PASS na jiné revizi nepřenášet automaticky na kandidáta. Před zveřejněním vlastník schválí uzavření nebo explicitní omezení všech relevantních bran; nezávislý audit a bezpečnostní blokery nelze nahradit pouhým souhlasem.

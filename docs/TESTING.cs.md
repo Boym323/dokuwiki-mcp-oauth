@@ -16,6 +16,8 @@ Pro lokální vývoj v izolované kopii: `composer install --no-interaction --no
 
 ## Kritéria a evidence
 
+Čtvrtá větev `nginx-fpm-opcache-apache` opakuje celou E2E sadu s aktivní OPcache (validace časových značek, revalidate_freq=0, file_update_protection=0). Cílená sonda skutečného Apache na loopbacku ukončuje TLS přímo, ověřuje odlišný UID webserveru, aktivní cache PHP skriptu, předání Authorization, OAuth identitu, ACL a ochranu soukromých cest. Využívá stejné FPM a syntetickou wiki, původní proxy zůstává pro testy závodů. Nejde o plnou Apache E2E; žádná deklarace nového hostingu před výsledkem CI.
+
 - Kladné i záporné scénáře; žádné oslabení ACL nebo preconditions kvůli testu. Při chybě znovu ověřit stav dat a rollback.
 - Pro souběh měřit p50/p95/p99/max, počty odmítnutí a integritu dat; srovnat monitoring zap/vyp a uvést prostředí. Záměrné ACL blokace nepočítat mezi neočekávané chyby.
 - PR #51: izolovaný read-only HTTPS profil 1/4/8 klientů, nejvýše 1 % ztrát auditu, při vypnutí žádné nové auditní čtení; žádné neočekávané chyby ani změny hashů. Latence nemá schválené SLA. Skutečné přenosy a zápisy při souběhu testovat odděleně.

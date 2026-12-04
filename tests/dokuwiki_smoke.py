@@ -263,7 +263,8 @@ $conf['mediarevisions']=1;
         conf.chmod(0o600)
         (wiki/"conf/mcpoauth.path").write_text(str(conf)+"\n")
         log=tmp/"php.log"
-        fpm_backend=os.environ.get("MCP_HTTP_BACKEND")=="nginx-fpm"
+        apache_probe=os.environ.get("MCP_HTTP_BACKEND")=="nginx-fpm-opcache-apache"
+        fpm_backend=os.environ.get("MCP_HTTP_BACKEND") in ("nginx-fpm","nginx-fpm-opcache-apache")
         deny_marker=tmp/"nginx-deny-data"
         def set_data_denial(enabled):
             if fpm_backend:
@@ -531,6 +532,9 @@ $conf['mediarevisions']=1;
                 status(req(meta["token_endpoint"],body),400,"authorization code reuse denied")
                 status(rpc(MCP,"tools/list",token=native),401,"native token not an OAuth token")
                 assert token!=native
+                if apache_probe:
+                    from apache_tls_fixture import check_apache
+                    check_apache(wiki,state,cert,certkey,token,native,USER,ISSUER,MCP)
                 initialized=js(status(rpc(MCP,"initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}},token),200,"MCP initialize"))
                 assert "protocolVersion" in initialized["result"]
                 status(rpc(MCP,"notifications/initialized",token=token,id=None),202,"MCP notification")
