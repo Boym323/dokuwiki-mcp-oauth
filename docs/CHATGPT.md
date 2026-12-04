@@ -1,5 +1,7 @@
 # Connect ChatGPT directly to DokuWiki
 
+**Candidate v1.0.0-rc.1 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2. The RC is not yet published; do not use it in production. See [updates](UPDATES.md) for the test installation procedure.
+
 [Čeština](CHATGPT.cs.md) | **English**
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)

@@ -1,5 +1,7 @@
 # Attachment management – v0.8.2
 
+**Candidate v1.0.0-rc.1 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2. The RC is not yet published; do not use it in production. See [updates](UPDATES.md) for the test installation procedure.
+
 [Čeština](MEDIA.cs.md) | **English**
 
 [Home](../README.en.md) · [Setup](SETUP.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Historical development evidence (Czech)](MEDIA.history.cs.md)
