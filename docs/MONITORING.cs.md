@@ -6,7 +6,7 @@ MCP audit pokrývá autentizované požadavky a ukládá jen čas, známý náze
 
 ## Stabilizační změna v0.8.1
 
-Zápis záznamu opakuje pouze kolidující neblokující flock s plánovaným rozpočtem 5 ms, interval 250 µs; při vyčerpání rozpočtu nebo jiné chybě záznam vynechá. Nejde o garantovaný limit celého I/O: plánovač a filesystem mohou prodloužit skutečný čas. Na čtení souhrnu ani změnu retence se retry nepoužívá. OAuth, ACL a mediální guard se nemění. Měřená MCP latence v auditním řádku končí před jeho zápisem; overhead zápisu se měří zvlášť. CI měří integritu, vynechané záznamy a p50/p95/p99/max doby record() s 1, 4 a 8 zapisovači. Výsledky nejsou síťová latence ani SLA. Cíl pro další akceptaci: nejvýše 1 % vynechaných záznamů ve srovnatelném syntetickém scénáři a p95 record() nejvýše 5 ms; nejde o již ověřený produkční limit.
+Zápis záznamu opakuje pouze kolidující neblokující flock s plánovaným rozpočtem 20 ms, interval 250 µs; při vyčerpání rozpočtu nebo jiné chybě záznam vynechá. Nejde o garantovaný limit celého I/O: plánovač a filesystem mohou prodloužit skutečný čas. Na čtení souhrnu ani změnu retence se retry nepoužívá. OAuth, ACL a mediální guard se nemění. Měřená MCP latence v auditním řádku končí před jeho zápisem; overhead zápisu se měří zvlášť. CI měří integritu, vynechané záznamy a p50/p95/p99/max doby record() s 1, 4 a 8 zapisovači. Výsledky nejsou síťová latence ani SLA. Cíl pro další akceptaci: nejvýše 1 % vynechaných záznamů ve srovnatelném syntetickém scénáři a p95 record() nejvýše 5 ms; nejde o již ověřený produkční limit.
 
 ## Doložené výsledky
 

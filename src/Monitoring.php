@@ -6,7 +6,7 @@ namespace DokuWikiMcpOAuth;
 final class Monitoring {
     public const MAX_DAY_BYTES=2097152;
     public const DEFAULT_DAYS=30;
-    public const WRITE_LOCK_WAIT_US=5000;
+    public const WRITE_LOCK_WAIT_US=20000;
     private const LOCK_RETRY_US=250;
     private static ?array $context=null;
     public static function retention(array $c): int {

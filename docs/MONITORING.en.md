@@ -6,7 +6,7 @@ Authenticated MCP audit stores only time, allowlisted operation, outcome categor
 
 ## v0.8.1 stabilization change
 
-Recording retries only a contended non-blocking flock with a 5 ms intended wait budget and 250 µs intervals. When exhausted or on another failure, the record is dropped. This does not guarantee a hard wall-clock limit for filesystem I/O or OS scheduling. Summary reads and retention changes remain non-blocking. OAuth, ACL and media guard are unchanged. Logged MCP processing latency ends before the record write; record overhead is measured separately. CI measures integrity, dropped records and p50/p95/p99/max record() duration with 1, 4 and 8 writers. Results are not network latency or an SLA. Proposed acceptance target: at most 1% dropped records in a comparable synthetic scenario and p95 record() at most 5 ms, not an already established production guarantee.
+Recording retries only a contended non-blocking flock with a 20 ms intended wait budget and 250 µs intervals. When exhausted or on another failure, the record is dropped. This does not guarantee a hard wall-clock limit for filesystem I/O or OS scheduling. Summary reads and retention changes remain non-blocking. OAuth, ACL and media guard are unchanged. Logged MCP processing latency ends before the record write; record overhead is measured separately. CI measures integrity, dropped records and p50/p95/p99/max record() duration with 1, 4 and 8 writers. Results are not network latency or an SLA. Proposed acceptance target: at most 1% dropped records in a comparable synthetic scenario and p95 record() at most 5 ms, not an already established production guarantee.
 
 ## Evidence
 

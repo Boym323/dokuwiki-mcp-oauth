@@ -28,7 +28,7 @@ try {
         $start=hrtime(true);
         check(!Monitoring::record($c,$r),'bounded retry under persistent lock contention');
         $elapsed=(hrtime(true)-$start)/1000000;
-        check(Monitoring::WRITE_LOCK_WAIT_US===5000&&$elapsed>=3&&$elapsed<500,'retry wait budget with scheduling tolerance');
+        check(Monitoring::WRITE_LOCK_WAIT_US===20000&&$elapsed>=15&&$elapsed<500,'retry wait budget with scheduling tolerance');
         try {Monitoring::summary($c);throw new RuntimeException('summary lock unexpectedly acquired');}
         catch(RuntimeException $e) {check($e->getMessage()==='Monitoring busy','summary remains nonblocking');}
     } finally {fclose($f);}
