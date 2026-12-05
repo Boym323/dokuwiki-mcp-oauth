@@ -47,7 +47,21 @@ try {
     guardDenied(fn()=>MediaGuard::prepare([]),'invalid existing lock is not repaired');
     clearstatcache(true,MediaGuard::path());
     guardCheck(fileinode(MediaGuard::path())===$oldInode&&(fileperms(MediaGuard::path())&0777)===0660,'existing lock unchanged');
+    $script='define("DOKU_CONF",$argv[1]."/"); require $argv[2]; DokuWikiMcpOAuth\\MediaGuard::beginNativeRequest();';
+    $child=proc_open([PHP_BINARY,'-r',$script,$dir,__DIR__.'/../src/MediaGuard.php'],
+        [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+    if(!is_resource($child)) throw new RuntimeException('CLI guard fixture failed');
+    fclose($pipes[0]);$stdout=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);
+    fclose($pipes[1]);fclose($pipes[2]);$rc=proc_close($child);
+    guardCheck($rc===1&&$stdout===''&&str_starts_with($stderr,'media_guard_busy'),'CLI invalid guard fails with stderr and nonzero exit');
     unlink(MediaGuard::path());
+    $same=new ReflectionMethod(MediaMutation::class,'sameMediaFilesystem');
+    guardCheck($same->invoke(null,$dir,$dir.'/not-created/sub/file.png'),'same-device preflight supports missing namespace without creating it');
+    guardCheck(!file_exists($dir.'/not-created'),'filesystem preflight never creates a directory');
+    guardCheck(!$same->invoke(null,$dir.'/missing',$dir.'/file.png'),'missing staging directory denied');
+    if(is_dir('/dev/shm')&&stat('/dev/shm')['dev']!==stat($dir)['dev']) {
+        guardCheck(!$same->invoke(null,$dir,'/dev/shm/mcpoauth-disposable-nonexistent/file.png'),'different-device staging denied');
+    } else echo "SKIP distinct filesystem fixture unavailable\n";
     // Simulate inherited permissive ACL mode on a stranded empty marker.
     touch(MediaGuard::pendingPath());chmod(MediaGuard::pendingPath(),0660);
     $d=MediaGuard::diagnostics();

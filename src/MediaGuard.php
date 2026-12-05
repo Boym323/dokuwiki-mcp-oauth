@@ -178,6 +178,10 @@ final class MediaGuard {
         return self::available()&&self::$exclusive&&is_resource(self::$handle)&&self::sameFile(self::$handle);
     }
     private static function busy(): never {
+        if(PHP_SAPI==='cli') {
+            fwrite(STDERR,"media_guard_busy — run maintenance as the PHP-FPM user and check the existing guard.\n");
+            exit(1);
+        }
         http_response_code(503);
         header('Cache-Control: no-store');header('Retry-After: 5');
         header('X-Content-Type-Options: nosniff');

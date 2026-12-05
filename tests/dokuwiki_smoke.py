@@ -53,6 +53,7 @@ def php_string(value):
 class Proxy(http.server.BaseHTTPRequestHandler):
     deny_data = False
     native_intent_hook = None
+    native_read_hook = None
     def log_message(self, *_):
         pass
     def do_GET(self):
@@ -85,6 +86,10 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             payload=json.loads(body)
             if payload.get("params",{}).get("name")=="plugin_mcpoauth_executeMediaIntent":
                 hook(payload["params"]["arguments"]["nonce"])
+        read_hook=type(self).native_read_hook
+        if read_hook is not None and body and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
+            payload=json.loads(body)
+            read_hook(payload.get("params",{}).get("name"))
         headers = {k:v for k,v in self.headers.items()
                    if k.lower() not in ("connection", "transfer-encoding", "host")}
         headers.update({"Host":"localhost:18443","X-Forwarded-Proto":"https"})
@@ -1001,6 +1006,35 @@ $conf['mediarevisions']=1;
                     timer.start()
                     status(req(BASE+"/doku.php?id=nodered"),200,"short exclusive contention clears without HTTP 503")
                     timer.join()
+                # Acquire contention only after version/discovery checks have passed.
+                # A guard held from the start would never exercise the local catches.
+                for name,args,native_name in (
+                    ("core_searchMedia",{"query":"sample","namespace":"mediawrite"},"core_listMedia"),
+                    ("core_getMediaInventory",{"namespace":"mediawrite"},"core_listMedia"),
+                    ("core_getMediaHistory",{"media":mid},"core_getMediaHistory"),
+                    ("core_getMedia",{"media":mid},"core_getMediaInfo"),
+                    ("core_getMediaDownloadLink",{"media":mid},"core_getMediaInfo"),
+                    ("core_getMediaDigest",{"media":mid},"plugin_mcpoauth_mediaDigest"),
+                    ("core_pickerExportMedia",{"media":mid},"plugin_mcpoauth_mediaExport"),
+                ):
+                    with guard.open("r+b") as held:
+                        hit=[]
+                        def hold_for_read(called):
+                            if called==native_name and not hit:
+                                fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                                hit.append(called)
+                        before=len(monitoring_rows())
+                        Proxy.native_read_hook=hold_for_read
+                        try:
+                            blocked=status(rpc(MCP,"tools/call",{"name":name,"arguments":args},mt),503,
+                                           "late native contention: "+name)
+                            assert hit==[native_name] and js(blocked)=={"error":"media_guard_busy"}
+                            assert blocked[1]["Retry-After"]=="5"
+                        finally:
+                            Proxy.native_read_hook=None
+                            fcntl.flock(held,fcntl.LOCK_UN)
+                        rows=monitoring_rows()[before:]
+                        assert any(row["tool"]==name and row["outcome"]=="guard_busy" and row["http"]==503 for row in rows), rows
                 # Release a competing native reader only after the actual
                 # mutation dispatch, proving the exclusive conversion retries.
                 with guard.open("r+b") as held:
@@ -1873,6 +1907,41 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 rejected(tool("core_savePage",{"page":ppage,"text":" ","expected_revision":0,"expected_hash":""},token),"wiki-wide blank write denied")
                 assert result(tool("core_whoAmI",token=token))["login"]==USER
                 print("PASS wiki-wide creation with native ACL and deletion protection",flush=True)
+                if fpm_backend:
+                    # Small real pool, protected portable data, one writer and one reader.
+                    # Existing 20-worker profiles remain unchanged.
+                    os.killpg(proc.pid,signal.SIGTERM)
+                    proc.wait(timeout=10)
+                    proc=start_backend(wiki,4,logf)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except (OSError,urllib.error.URLError):pass
+                        time.sleep(.25)
+                    else:raise RuntimeError("Small FPM fixture startup failed")
+                    import concurrent.futures
+                    barrier=threading.Barrier(2)
+                    def portable_write():
+                        barrier.wait(timeout=10)
+                        return result(tool("core_savePage",{"page":"playground:mcpoauth_small_pool",
+                            "text":"Isolated portable FPM fixture","expected_revision":0,"expected_hash":""},token))
+                    def portable_read():
+                        barrier.wait(timeout=10)
+                        return result(tool("core_getPage",{"page":ppage},token))
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                        write=pool.submit(portable_write);read=pool.submit(portable_read)
+                        write.result(timeout=90)
+                        assert read.result(timeout=90)=="Before migration"
+                    assert result(tool("core_getPage",{"page":"playground:mcpoauth_small_pool"},token))=="Isolated portable FPM fixture"
+                    print("PASS portable storage with four FPM workers, concurrent page read/write and static data deny",flush=True)
+                    os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10)
+                    proc=start_backend(wiki,20,logf)
+                    for _ in range(40):
+                        try:
+                            if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                        except (OSError,urllib.error.URLError):pass
+                        time.sleep(.25)
+                    else:raise RuntimeError("Normal FPM fixture restart failed")
                 # Simulate host losing its data deny rule. Only synthetic fixture data exists.
                 set_data_denial(False)
                 status(rpc(MCP,"tools/list",token=token),500,"portable runtime guard blocks unprotected storage")

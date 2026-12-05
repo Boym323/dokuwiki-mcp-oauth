@@ -412,6 +412,9 @@ jobs:
         run: php tests/oauth_flow.php
       - name: Updater archive and release policy tests
         run: php tests/updater.php
+      - name: Actual HTTPS updater predecessor download
+        if: matrix.php == '8.4' && matrix.backend == 'cli'
+        run: MCP_UPDATER_NETWORK_TEST=1 php tests/updater.php
       - name: Build exact numeric candidate for migration tests
         run: |
           set -euo pipefail

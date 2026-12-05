@@ -265,7 +265,8 @@ try {
                 }
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
             } catch(Throwable $e) {
-                $result=['content'=>[['type'=>'text','text'=>$e instanceof WikiToolException&&$e->getMessage()==='media_guard_busy'?'media_guard_busy — retry read after lock release.':'Media digest or download link unavailable.']],'isError'=>true];
+                if($e instanceof WikiToolException&&$e->getMessage()==='media_guard_busy') throw $e;
+                $result=['content'=>[['type'=>'text','text'=>'Media digest or download link unavailable.']],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
@@ -321,6 +322,7 @@ try {
                     'items'=>array_slice($matches,$offset,$limit)];
                 $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
             } catch(WikiToolException $e) {
+                if($e->getMessage()==='media_guard_busy') throw $e;
                 $result=['content'=>[['type'=>'text','text'=>'Media search unavailable.']],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
@@ -332,7 +334,8 @@ try {
                 // Only the user-controlled component receives the bytes.
                 // Never place file content in model-visible text/structuredContent.
                 $result=['content'=>[['type'=>'text','text'=>'Attachment ready for explicit export in the component.']],'_meta'=>['attachment'=>$value],'isError'=>false];
-            } catch(Throwable) {
+            } catch(Throwable $e) {
+                if($e instanceof WikiToolException&&$e->getMessage()==='media_guard_busy') throw $e;
                 $result=['content'=>[['type'=>'text','text'=>'Attachment export unavailable (ACL, format, size or revision).']],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
@@ -343,6 +346,7 @@ try {
                 $media=$upstream->readMedia($args);
                 $result=['content'=>[['type'=>'text','text'=>json_encode($media,JSON_THROW_ON_ERROR)]],'isError'=>false];
             } catch(WikiToolException $e) {
+                if($e->getMessage()==='media_guard_busy') throw $e;
                 $result=['content'=>[['type'=>'text','text'=>$e->getMessage()]],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
@@ -359,6 +363,8 @@ try {
                     // independently rechecks identity, media ACL and absence.
                     $archived=$upstream->call('plugin_mcpoauth_deletedMediaHistory',
                         ['media'=>$args['media'],'first'=>$args['first']??0]);
+                    if(is_array($archived)&&($archived['ok']??null)===false&&($archived['error']??null)==='media_guard_busy')
+                        throw new WikiToolException('media_guard_busy');
                     if(!is_array($archived)||($archived['ok']??false)!==true||
                         ($archived['id']??null)!==$args['media'])
                         throw new WikiToolException('invalid_media_history');
@@ -376,6 +382,7 @@ try {
                 }
                 $result=['content'=>[['type'=>'text','text'=>json_encode($safe,JSON_THROW_ON_ERROR)]],'isError'=>false];
             } catch(WikiToolException $e) {
+                if($e->getMessage()==='media_guard_busy') throw $e;
                 $result=['content'=>[['type'=>'text','text'=>'Media history unavailable.']],'isError'=>true];
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);

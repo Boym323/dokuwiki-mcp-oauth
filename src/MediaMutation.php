@@ -454,6 +454,20 @@ final class MediaMutation {
         catch(\Throwable) {self::referenceBlocked('scan_exception');}
         finally {$ID=$keep;}
     }
+    /** Existing nearest parent, checked under the native guard. Never create
+     * directories or copy across devices merely to make preflight succeed. */
+    private static function sameMediaFilesystem(string $state,string $target): bool {
+        $parent=dirname($target);
+        while(!file_exists($parent)&&!is_link($parent)) {
+            $next=dirname($parent);
+            if($next===$parent) return false;
+            $parent=$next;
+        }
+        clearstatcache(true,$state);clearstatcache(true,$parent);
+        if(is_link($state)||is_link($parent)||!is_dir($state)||!is_dir($parent)) return false;
+        $a=@stat($state);$b=@stat($parent);
+        return is_array($a)&&is_array($b)&&$a['dev']===$b['dev'];
+    }
     private static function apply(array $c,string $name,array $args,?array $stage=null,string $nonce='',?array $validated=null): array {
         global $conf,$REV;
         if(!MediaGuard::exclusive()) self::denied('media_guard_busy');
@@ -464,6 +478,8 @@ final class MediaMutation {
         $target=mediaFN($id);
         self::safePath($target,$conf['mediadir']);
         self::safePath(mediaMetaFN($id,'.changes'),$conf['mediametadir']);
+        if($name!=='core_deleteMedia'&&!self::sameMediaFilesystem($c['state_dir'],$target))
+            self::denied('media_filesystem_mismatch');
         if($name==='core_preflightMediaUpload') {
             clearstatcache(true,$target);
             if(file_exists($target)||is_link($target)) self::denied('revision_conflict');
