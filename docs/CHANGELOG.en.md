@@ -8,11 +8,11 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- Add the actual HTTPS downloader path for published 0.8.2 and a bounded four-worker portable FPM read/write profile. Not a complete network install test, concurrent large-stream profile or DSM acceptance. RAR network matrix, independent audit and actual client remain open. CI pending.
-
-- Static-review remediation: consistent media_guard_busy for reads including late contention and monitoring, CLI guard STDERR/exit 1 and early same-filesystem check without weakening atomic writes. New regressions, fresh exact-head CI pending; no release/deployment.
-
 ## v1.0.0 – 2026-12-04
+
+- Static-review remediation (PR #61): read tools consistently signal confirmed `media_guard_busy` with HTTP 503 and Retry-After, including late contention and monitoring. The CLI guard reports an error to STDERR and exits 1; the same-filesystem check precedes preflight and archival without weakening atomic writes.
+
+- Extend regressions with actual HTTPS retrieval of published v0.8.2 and a bounded four-worker portable FPM read/write profile. Final PR #61 passed 14/14 push/PR jobs; the first main run after merge failed in the live HTTPS probe (`update_api_denied`), while the other three E2E legs and PHP matrix passed. This is not a full network install, concurrent large-stream profile or DSM acceptance. The RAR network matrix, independent audit and actual client remain open. The final candidate requires fresh verification; no release/deployment.
 
 - Numeric 1.0.0 candidate for isolated acceptance only: build the exact CI ZIP before E2E, validate SHA-256 and source commit/tree manifest, repeat native upgrade and exact rollback from published v0.8.2 and RC1 using the actual package and retain the original metadata-only fixture. Preserve existing CI and licence checks; retire the RC publication job, leave stable publication and scheduling disabled. Fresh CI and independent audit pending. Not a release or production deployment.
 
