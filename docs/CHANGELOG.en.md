@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.0 – 2026-12-04
 
+- L-01 retest: the private deleted-attachment history fallback preserves confirmed `media_guard_busy` when shared-to-exclusive lock conversion fails; other errors remain generic. Add a focused integration regression for HTTP 503, Retry-After, monitoring, unchanged data and reading after lock release. Fresh CI pending; no permission or write-retry changes.
+
 - Static-review remediation (PR #61): read tools consistently signal confirmed `media_guard_busy` with HTTP 503 and Retry-After, including late contention and monitoring. The CLI guard reports an error to STDERR and exits 1; the same-filesystem check precedes preflight and archival without weakening atomic writes.
 
 - Extend regressions with actual HTTPS retrieval of published v0.8.2 and a bounded four-worker portable FPM read/write profile. Final PR #61 passed 14/14 push/PR jobs; the first main run after merge failed in the live HTTPS probe (`update_api_denied`), while the other three E2E legs and PHP matrix passed. This is not a full network install, concurrent large-stream profile or DSM acceptance. The RAR network matrix, independent audit and actual client remain open. The final candidate requires fresh verification; no release/deployment.

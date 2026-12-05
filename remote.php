@@ -73,6 +73,9 @@ final class remote_plugin_mcpoauth extends RemotePlugin {
                 !in_array('mcp',(array)($USERINFO['grps']??[]),true)||auth_isadmin()||auth_ismanager())
                 return ['ok'=>false,'error'=>'media_history_unavailable'];
             return MediaMutation::deletedHistory($media,$first,$c);
+        } catch(\DokuWikiMcpOAuth\MediaMutationException $e) {
+            // Preserve a confirmed guard conflict without exposing other internal errors.
+            return ['ok'=>false,'error'=>$e->getMessage()==='media_guard_busy'?'media_guard_busy':'media_history_unavailable'];
         } catch(\Throwable) {return ['ok'=>false,'error'=>'media_history_unavailable'];}
     }
     /**

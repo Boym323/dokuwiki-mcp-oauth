@@ -23,6 +23,8 @@ The fourth `nginx-fpm-opcache-apache` leg repeats the complete E2E suite with ac
 
 See [readiness](RELEASE_READINESS.en.md), [compatibility](COMPATIBILITY.en.md) and [AGENTS.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md).
 
+The deleted-attachment history regression holds an independent shared lock only at the private fallback, exercising actual failed exclusive conversion rather than initial native request denial. Expect HTTP 503, Retry-After 5, guard_busy monitoring, unchanged changelog and media, and successful reading after release; negative ACL cases remain mandatory.
+
 ## Updater network acceptance
 
 The mandatory PHP 8.4 CLI real HTTPS downloader test uses pre-fetched authenticated and verified metadata for published v0.8.2 (`MCP_UPDATER_METADATA_FILE`, test only), but actual `Updater::get()` retrieves the ZIP and checksum via HTTPS without passing the CI token; digest, size, archive, foreign-host denial and response-limit checks remain mandatory. Without the fixture, `MCP_UPDATER_NETWORK_TEST=1 php tests/updater.php` also exercises anonymous API transport and fails on denial. Run it in an isolated environment or manually via workflow_dispatch with `live_anonymous_metadata=true`. Record anonymous network acceptance separately for the exact candidate; ordinary green CI does not establish that path. This is not a full network installation. No production tokens or runtime changes.

@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.0 – 2026-12-04
 
+- Retest L-01: soukromý fallback historie smazané přílohy zachová potvrzené `media_guard_busy` při neúspěšné konverzi sdíleného zámku na výhradní; ostatní chyby zůstávají obecné. Doplněna cílená integrační regrese HTTP 503, Retry-After, monitoringu, nezměněných dat a čtení po uvolnění zámku. CI nové revize čeká; bez změny oprávnění nebo zápisových retry.
+
 - Opravy po statické oponentuře (PR #61): čtecí nástroje jednotně signalizují potvrzené `media_guard_busy` pomocí HTTP 503 a Retry-After, včetně pozdní kolize a monitoringu. CLI guard končí s chybou na STDERR a exit 1; kontrola shodného filesystemu probíhá před preflightem a archivací bez oslabení atomického zápisu.
 
 - Rozšířeny regrese o skutečné HTTPS stažení publikované v0.8.2 a omezený čtyřworkerový portable FPM profil čtení/zápisu. Finální PR #61 prošel 14/14 push/PR joby; první main běh po sloučení selhal v živé HTTPS sondě (`update_api_denied`), ostatní tři E2E větve a PHP matice prošly. Nejde o úplný síťový install, souběh velkých streamů ani DSM akceptaci. RAR síťová matice, nezávislý audit a skutečný klient zůstávají otevřené. Finální kandidát vyžaduje nové ověření; bez vydání/nasazení.
