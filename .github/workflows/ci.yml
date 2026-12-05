@@ -5,6 +5,12 @@ on:
   pull_request:
   # Candidate-only phase: no publication or scheduled release recovery.
   workflow_dispatch:
+    inputs:
+      live_anonymous_metadata:
+        description: Require separate live anonymous GitHub API acceptance
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -412,9 +418,17 @@ jobs:
         run: php tests/oauth_flow.php
       - name: Updater archive and release policy tests
         run: php tests/updater.php
-      - name: Actual HTTPS updater predecessor download
+      - name: Actual HTTPS updater predecessor assets with verified CI metadata
         if: matrix.php == '8.4' && matrix.backend == 'cli'
-        run: MCP_UPDATER_NETWORK_TEST=1 php tests/updater.php
+        run: |
+          set -euo pipefail
+          MCP_UPDATER_NETWORK_TEST=1 MCP_UPDATER_METADATA_FILE="$RUNNER_TEMP/mcpoauth-v082-release.json" php tests/updater.php
+      - name: Separate anonymous GitHub API transport acceptance
+        if: ${{ matrix.php == '8.4' && matrix.backend == 'cli' && github.event_name == 'workflow_dispatch' && inputs.live_anonymous_metadata }}
+        env:
+          MCP_UPDATER_NETWORK_TEST: '1'
+          MCP_UPDATER_METADATA_FILE: ''
+        run: php tests/updater.php
       - name: Build exact numeric candidate for migration tests
         run: |
           set -euo pipefail

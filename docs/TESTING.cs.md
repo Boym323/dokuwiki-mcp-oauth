@@ -24,3 +24,7 @@ Pro lokální vývoj v izolované kopii: `composer install --no-interaction --no
 - Uvést commit, PHP/DokuWiki/upstream, run ID, datum, scénář, výsledek, omezení. PASS na jiné revizi nepřenášet na kandidáta; počty řádků PASS nejsou počty unikátních testů.
 
 Podrobné výsledky a otevřené brány: [připravenost](RELEASE_READINESS.cs.md), [kompatibilita](COMPATIBILITY.cs.md). Pravidla přípravy změn: [AGENTS.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md).
+
+## Síťová akceptace updateru
+
+Povinný CI test skutečného HTTPS downloaderu v PHP 8.4 CLI používá předem autentizovaně získaná a ověřená metadata vydané v0.8.2 (`MCP_UPDATER_METADATA_FILE`, pouze test), ale skutečný `Updater::get()` stahuje ZIP i checksum přes HTTPS bez předání CI tokenu; kontrola digestu, velikosti, archivu, nepovoleného hostu a limitu odpovědi zůstává povinná. Bez fixture příkaz `MCP_UPDATER_NETWORK_TEST=1 php tests/updater.php` ověřuje také anonymní API cestu a při odmítnutí selže. Lze jej spustit v izolovaném prostředí nebo ručně přes workflow_dispatch s `live_anonymous_metadata=true`. Výsledek anonymní síťové akceptace evidovat samostatně pro přesný kandidát; zelené běžné CI není důkazem této cesty. Nejde o úplnou síťovou instalaci. Žádné produkční tokeny ani změna runtime.
