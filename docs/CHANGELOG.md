@@ -8,11 +8,13 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
-- Doplněna skutečná HTTPS cesta downloaderu publikované 0.8.2 a omezený čtyřworkerový portable FPM profil čtení/zápisu. Nejde o úplný síťový install test, souběh velkých streamů ani DSM akceptaci. RAR síťová matice, nezávislý audit a reálný klient zůstávají otevřené. CI čeká.
-
-- Opravy po statické oponentuře: jednotná signalizace media_guard_busy pro čtecí nástroje včetně pozdní kolize a monitoringu, CLI guard STDERR/exit 1 a předběžná kontrola shodného filesystemu bez oslabení atomického zápisu. Nové regrese, CI nového head čeká; bez vydání/nasazení.
-
 ## v1.0.0 – 2026-12-04
+
+- Opravy po statické oponentuře (PR #61): čtecí nástroje jednotně signalizují potvrzené `media_guard_busy` pomocí HTTP 503 a Retry-After, včetně pozdní kolize a monitoringu. CLI guard končí s chybou na STDERR a exit 1; kontrola shodného filesystemu probíhá před preflightem a archivací bez oslabení atomického zápisu.
+
+- Rozšířeny regrese o skutečné HTTPS stažení publikované v0.8.2 a omezený čtyřworkerový portable FPM profil čtení/zápisu. Finální PR #61 prošel 14/14 push/PR joby; první main běh po sloučení selhal v živé HTTPS sondě (`update_api_denied`), ostatní tři E2E větve a PHP matice prošly. Nejde o úplný síťový install, souběh velkých streamů ani DSM akceptaci. RAR síťová matice, nezávislý audit a skutečný klient zůstávají otevřené. Finální kandidát vyžaduje nové ověření; bez vydání/nasazení.
+
+- CI: odděleno ověření skutečného HTTPS stažení ZIP a sidecaru produkčním downloaderem od dostupnosti anonymního GitHub API. Povinný test používá autentizovaně získaná a již ověřená metadata CI, kontroluje přesný tag, digest a velikost; bez této fixture zůstává samostatný plný anonymní test, při odmítnutí selže. První main běh i opakování po PR #61 skončily `update_api_denied`; nový CI výsledek čeká. Anonymní síťová akceptace přesného kandidáta není uzavřena a nenahrazuje ji zelený CI. Runtime a bezpečnostní kontroly nezměněny.
 
 - Numerický kandidát 1.0.0 pouze pro izolovanou akceptaci: sestavit přesný CI ZIP před E2E, zkontrolovat SHA-256 a manifest zdrojového commitu/stromu, dvakrát ověřit nativní aktualizaci a přesný rollback z publikovaných v0.8.2 i RC1 se skutečným balíčkem a zachovat původní metadata-only fixture. Všechna stávající CI a licenční ověření zachována; publikační job RC odstraněn, stabilní publikace a schedule vypnuty. Nové CI a nezávislý audit čekají. Nejde o vydání ani produkční nasazení.
 

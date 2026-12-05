@@ -160,9 +160,23 @@ try {
         $url='https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/mcpoauth-v0.8.2.zip';
         $name='mcpoauth-v0.8.2.zip';
         $expected='39d0a2a1158251f12ecacec57be2738c79a98d2e680643eb1ab7077225c55d54';
-        $api=$get->invoke(null,'https://api.github.com/repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v0.8.2',1048576,true);
-        $release=Updater::select([json_decode($api,true,512,JSON_THROW_ON_ERROR)]);
-        check($release!==null&&$release['version']==='0.8.2','real HTTPS exact predecessor metadata');
+        // Test-only metadata input from the independently authenticated and checked CI baseline.
+        // Without it, exercise the unchanged anonymous production API transport and fail on denial.
+        $metadataFile=getenv('MCP_UPDATER_METADATA_FILE');
+        if($metadataFile!==false&&$metadataFile!=='') {
+            check(is_file($metadataFile)&&is_readable($metadataFile),'CI predecessor metadata file available');
+            $api=file_get_contents($metadataFile,false,null,0,1048577);
+            $metadataLabel='authenticated CI predecessor metadata (not anonymous API transport)';
+        } else {
+            $api=$get->invoke(null,'https://api.github.com/repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v0.8.2',1048576,true);
+            $metadataLabel='real anonymous HTTPS exact predecessor metadata';
+        }
+        check(is_string($api)&&strlen($api)<=1048576,'bounded predecessor metadata');
+        $decoded=json_decode($api,true,512,JSON_THROW_ON_ERROR);
+        check(is_array($decoded),'predecessor metadata JSON object');
+        $release=Updater::select([$decoded]);
+        check($release!==null&&$release['version']==='0.8.2'&&$release['preview']===false&&
+            $release['digest']==='sha256:'.$expected,$metadataLabel);
         $sidecar=$get->invoke(null,$url.'.sha256',4096);
         check(Updater::checksum($sidecar,$name)===$expected,'real HTTPS predecessor checksum sidecar');
         $bytes=$get->invoke(null,$url,16*1024*1024);
