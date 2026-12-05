@@ -1230,6 +1230,31 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert result(tool("core_getMediaHistory",{"media":move_src,"first":1},token))==archive_history
                 assert result(tool("core_getMediaHistory",{"media":move_src,"first":2},token))==[]
                 assert changes.read_bytes()==before_log
+                # A competing shared holder permits native request acquisition
+                # but denies exclusive upgrade inside the deleted-history fallback.
+                # Trigger only at that fallback, not at discovery or live history.
+                with guard.open("r+b") as held:
+                    hit=[]
+                    def hold_for_deleted_history(called):
+                        if called=="plugin_mcpoauth_deletedMediaHistory" and not hit:
+                            fcntl.flock(held,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                            hit.append(called)
+                    before=len(monitoring_rows())
+                    Proxy.native_read_hook=hold_for_deleted_history
+                    try:
+                        blocked=status(rpc(MCP,"tools/call",{"name":"core_getMediaHistory",
+                            "arguments":{"media":move_src}},token),503,"archived history exclusive upgrade contention")
+                        assert hit==["plugin_mcpoauth_deletedMediaHistory"]
+                        assert js(blocked)=={"error":"media_guard_busy"} and blocked[1]["Retry-After"]=="5"
+                    finally:
+                        Proxy.native_read_hook=None
+                        fcntl.flock(held,fcntl.LOCK_UN)
+                    rows=monitoring_rows()[before:]
+                    assert any(row["tool"]=="core_getMediaHistory" and row["outcome"]=="guard_busy" and row["http"]==503 for row in rows), rows
+                assert changes.read_bytes()==before_log
+                assert not (wiki/"data/media/mediawrite/move-source.png").exists()
+                assert (wiki/"data/media/mediawrite/move-target.png").read_bytes()==first
+                assert result(tool("core_getMediaHistory",{"media":move_src},token))==archive_history
                 rejected(tool("core_getMediaHistory",{"media":"mediawrite:missing.png"},token),"unknown deleted media history denied")
                 rejected(tool("plugin_mcpoauth_deletedMediaHistory",{"media":move_src},token),"private deleted history method denied through OAuth")
                 # Revoke ACL after deletion; native fallback must deny access
