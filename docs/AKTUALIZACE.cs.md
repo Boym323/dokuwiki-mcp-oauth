@@ -110,6 +110,12 @@ Serverový plugin v0.8.1 je povinný kompatibilní mezikrok pro vestavěný upda
 
 Stabilní v0.8.2 neakceptuje verze s příponou `-rc.N` ve vestavěném updateru. Kandidát se do produkce nenabízí automaticky. V testovací kopii bez produkčních dat a tokenů ověřte dostupnost výslovně schváleného prerelease ZIP a SHA-256, zastavte provoz a všechny PHP workery, zálohujte kód, conf/data a privátní OAuth stav. Nahraďte celý adresář pluginu ověřeným balíčkem (nikoli overlay; privátní stav musí zůstat mimo něj), ověřte manifest, restartujte a proveďte OAuth, ACL, guard, čtení a mediální akceptaci. Pro návrat zastavte workery a obnovte přesný zálohovaný strom v0.8.2; neobnovujte starý stav tokenů bez samostatného posouzení. Nový updater přijímá přesně `-rc.N` jen při výslovném výběru a správném označení prerelease, automatické vyhledávání RC vynechá. Nezávislý audit a skutečná provozní akceptace ještě nejsou uzavřeny. Používejte pouze testovací prostředí.
 
-## Numerický kandidát v1.0.0 (nevydáno)
+## Přechod z v0.8.2 nebo v1.0.0-rc.1 na stabilní v1.0.0
 
-Připravovaná 1.0.0 dosud není stabilním release. CI sestavuje skutečný ZIP a zkouší opakovanou nativní aktualizaci a přesný rollback z publikovaných v0.8.2 a RC1, bez oslabení původních bezpečnostních kontrol. Výsledky přesného kandidáta a nezávislý audit jsou podmínky vydání. Pro izolovanou akceptaci kontrolujte SHA-256, manifest a revizi artefaktu; neinstalujte vývojový ZIP na produkci. Po vydání používejte jen schválený release ZIP.
+[v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) je veřejné stabilní vydání od 7. 12. 2026. Použijte `mcpoauth-v1.0.0.zip` (923443 B, SHA-256 `156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa`) a publikovaný checksum. Z v0.8.2 nebo RC1 CI ověřilo opakovanou nativní aktualizaci a přesný rollback s původním instalačním balíčkem. Starší verze musí dodržet výše uvedené migrační mezikroky. Pro RC1 použijte stabilní numerický cíl 1.0.0, nikoli novou předběžnou verzi.
+
+1. Ověřte tag a oba soubory, zálohujte kód, wiki data, konfiguraci a konzistentní privátní OAuth stav.
+2. Odstavte provoz, použijte podporovaný updater podle výše uvedeného postupu; nikdy neinstalujte automatický archiv zdrojů ani nepřepisujte živý kód overlayem. Při chybě anonymního GitHub API nepovažujte odmítnutí za nedostupnou aktualizaci; ověřte veřejný release a případně použijte ověřený offline postup.
+3. Restartujte PHP workery a ověřte verzi, identitu, scope, ACL, guard, povolené operace a monitoring. Při chybě obnovte přesnou zálohu kódu a zopakujte kontroly; neobnovujte automaticky zastaralý tokenový stav.
+
+Základní živé kontroly 1.0.0 po nasazení správce prošly. Anonymní síťová akceptace updateru, úplná obnova na konkrétním hostu, klientské přenosy a nezávislý audit zůstávají otevřené. Viz [stav akceptace](RELEASE_READINESS.cs.md).

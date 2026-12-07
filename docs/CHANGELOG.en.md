@@ -8,9 +8,11 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
-- CI/CD: restore v1.0.0 release preparation as a manual main workflow, with a read-only verification mode and separate creation of an unpublished draft from the immutable original artifact. No runtime changes, rebuild, automatic stable publication or schedule. A maintainer publishes the draft separately after closing acceptance gates. CI and actual workflow execution not yet verified.
+- CI/CD (PR #64): restore manual draft staging from the immutable original artifact; PR and main CI passed all seven jobs. No automatic publication or schedule; the earlier workflow successfully staged the draft, published by the maintainer on 2026-12-07. A separate documentation PR synchronizes public guides with the actual release without altering the tag, installer or runtime.
 
 ## v1.0.0 – 2026-12-04
+
+- **Publication on 2026-12-07:** [stable Latest v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), commit `db09e634ea2d13685765e2193cce1e02f54941d0`, ZIP SHA-256 `156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa`, final PHP/E2E CI all seven jobs passed. Entries below are historical development notes, not current pending CI status. Full acceptance and distribution rights remain open; see [acceptance status](RELEASE_READINESS.en.md).
 
 - L-01 retest: the private deleted-attachment history fallback preserves confirmed `media_guard_busy` when shared-to-exclusive lock conversion fails; other errors remain generic. Add a focused integration regression for HTTP 503, Retry-After, monitoring, unchanged data and reading after lock release. Fresh CI pending; no permission or write-retry changes.
 
