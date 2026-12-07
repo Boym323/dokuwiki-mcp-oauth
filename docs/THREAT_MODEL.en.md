@@ -15,4 +15,4 @@ Internal review model, not an independent audit. Assets: wiki content/history, A
 | Resource exhaustion/incomplete audit | bounds and best-effort metrics; review FPM, disk, load and retention |
 | Restoring old token state | stop source, isolate restore, assess revocation/rotation; do not run two cloned identities |
 
-See [readiness](RELEASE_READINESS.en.md) for residual risks and evidence. Independent audit of the exact 1.0.0 candidate and closure of high/critical findings required. Report sensitive findings privately per [SECURITY.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md).
+See [readiness](RELEASE_READINESS.en.md) for residual risks and evidence. Stable 1.0.0 has been published; independent review of its exact released commit and installer and closure of high/critical findings remain required for full security assurance. Report sensitive findings privately per [SECURITY.md](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md).

@@ -1,16 +1,16 @@
-# v0.8.2 setup wizard without SSH
+# v1.0.0 setup wizard without SSH
 
-**Unreleased numeric candidate v1.0.0 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2; v1.0.0-rc.1 is an older prerelease. Do not publish or deploy the development ZIP in production. See [updates](UPDATES.md) for the test installation procedure.
+**The current stable release is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
 [Home](../README.en.md) · [Installation](INSTALL.md) · [ChatGPT](CHATGPT.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Guide for v0.8.2; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
+Guide for v1.0.0; verify the published stable release before installation. Validate each new deployment on an isolated wiki copy and start with read-only access.
 
 ## 1. Installation
 
-- Download **mcpoauth-v0.8.2.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download **mcpoauth-v1.0.0.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 
@@ -55,6 +55,6 @@ The installed version label is neutral; local readiness and estimated limits are
 
 Select a section or All sections. Configure attachments separately: prepare the guard only with writes disabled, restart all PHP workers, activate the guard and choose exact IDs or ACL-wide mode. Saving settings revokes tokens; MIME changes do not. Filter formats in the MIME section; on DSM automatic writes may be blocked. Use the [manual preview and verification procedure](MEDIA.md).
 
-## Candidate 1.0.0 operational notes
+## Version 1.0.0 operational notes
 
-Candidate 1.0.0: contention on media read tools returns HTTP 503, Retry-After: 5 and media_guard_busy; retry safe reads after release. Never replay ambiguous writes before checking the result. Run CLI maintenance (e.g. bin/indexer.php) as the actual PHP-FPM user, not another UID; an invalid/busy guard reports STDERR and exits 1. Never remove or change locks online. media_filesystem_mismatch means staging state_dir and the destination media directory are not on the same filesystem or cannot be verified. Move storage through an approved offline migration; no non-atomic fallback. For portable storage enforce static web-server denial of data, provide capacity for nested requests and measure concurrency on the target host. Prefer private external state_dir outside every webroot and alias on the same filesystem; do not disable runtime HTTPS protection.
+Version 1.0.0: contention on media read tools returns HTTP 503, Retry-After: 5 and media_guard_busy; retry safe reads after release. Never replay ambiguous writes before checking the result. Run CLI maintenance (e.g. bin/indexer.php) as the actual PHP-FPM user, not another UID; an invalid/busy guard reports STDERR and exits 1. Never remove or change locks online. media_filesystem_mismatch means staging state_dir and the destination media directory are not on the same filesystem or cannot be verified. Move storage through an approved offline migration; no non-atomic fallback. For portable storage enforce static web-server denial of data, provide capacity for nested requests and measure concurrency on the target host. Prefer private external state_dir outside every webroot and alias on the same filesystem; do not disable runtime HTTPS protection.

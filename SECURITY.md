@@ -12,8 +12,8 @@ Do not publish tokens, client secrets, private pages, signed file URLs, producti
 
 ## Release assurance
 
-The code target is the unreleased numeric v1.0.0, for isolated acceptance only; the stable baseline is v0.8.2. See Releases for publication status. Automated CI and the maintainers' review are not an independent security audit. Independent review of the exact 1.0.0 candidate, resolution of release-blocking findings and documented acceptance of residual risks are required before calling 1.0.0 production-ready. See [release readiness](docs/RELEASE_READINESS.en.md). No guarantee of support for untested versions or hosting environments is implied.
+The current [stable release is v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07. Publication and passing automated CI do not establish full production readiness. Independent review of the exact released commit and installer, remediation of high/critical findings and documented acceptance of residual risks remain required for full assurance. See [acceptance status](docs/RELEASE_READINESS.en.md). No guarantee of support for untested versions or hosting environments is implied.
 
 ## Česky
 
-Citlivé bezpečnostní chyby hlaste soukromě správci projektu; veřejně nesdílejte tajné údaje ani zneužitelné detaily. Začněte na izolované wiki pouze pro čtení. CI a interní kontrola nenahrazují nezávislý audit. Podmínky vydání: [připravenost v1.0.0](docs/RELEASE_READINESS.cs.md).
+Citlivé bezpečnostní chyby hlaste soukromě správci projektu; veřejně nesdílejte tajné údaje ani zneužitelné detaily. Začněte na izolované wiki pouze pro čtení. CI a interní kontrola nenahrazují nezávislý audit. Stabilní 1.0.0 byla vydána; úplná akceptace dosud neuzavřena. Stav akceptace: [připravenost v1.0.0](docs/RELEASE_READINESS.cs.md).

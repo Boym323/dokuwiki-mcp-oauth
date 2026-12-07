@@ -8,9 +8,11 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
-- CI/CD: obnovena příprava vydání 1.0.0 jako ruční workflow na main, s režimem ověření bez zápisu a odděleným vytvořením neveřejného draftu z neměnného původního artefaktu. Změny runtime, rebuild, automatická stabilní publikace a schedule nejsou součástí opravy. Publikaci draftu po uzavření bran provádí správce samostatně. CI a reálné spuštění workflow zatím neověřeny.
+- CI/CD (PR #64): obnovena ruční příprava draftu z neměnného původního artefaktu; PR a main CI 7/7 PASS. Automatická publikace ani schedule nepovoleny; starší workflow úspěšně připravilo draft, správce jej zveřejnil 7. 12. 2026. Samostatný dokumentační PR synchronizuje veřejné návody se skutečným vydáním bez změny tagu, ZIPu a runtime.
 
 ## v1.0.0 – 2026-12-04
+
+- **Publikace 7. 12. 2026:** [stabilní Latest v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), commit `db09e634ea2d13685765e2193cce1e02f54941d0`, ZIP SHA-256 `156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa`, finální PHP/E2E CI 7/7 PASS. Níže jsou historické vývojové záznamy, nikoli aktuální stav čekajících CI. Úplná akceptace a distribuční práva nadále otevřené; viz [akceptace](RELEASE_READINESS.cs.md).
 
 - Retest L-01: soukromý fallback historie smazané přílohy zachová potvrzené `media_guard_busy` při neúspěšné konverzi sdíleného zámku na výhradní; ostatní chyby zůstávají obecné. Doplněna cílená integrační regrese HTTP 503, Retry-After, monitoringu, nezměněných dat a čtení po uvolnění zámku. CI nové revize čeká; bez změny oprávnění nebo zápisových retry.
 

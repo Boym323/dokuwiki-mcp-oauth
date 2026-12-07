@@ -11,8 +11,8 @@ Czech is the primary documentation language; maintain an equivalent English vers
 
 ## CI/CD recovery / Obnova CI/CD
 
-- Scheduled release recovery checks the exact explicitly configured stable tag twice per hour, on the original main branch only. Keep `STABLE_RELEASE_TAG`, VERSION and the stable publishing job aligned when preparing a stable release. Do not enable scheduled stable publishing for a preview. During the v1.0.0-rc.1 phase scheduled recovery is disabled; only a separately approved explicit main workflow dispatch with publish_rc=true may publish a prerelease, never latest. Existing releases, malformed responses and API failures must never cause replacement of assets; full verification is mandatory before publication.
-- Plánovaná obnova kontroluje výslovně určený stabilní tag dvakrát za hodinu pouze na původní hlavní větvi. Při přípravě stabilního vydání slaďte `STABLE_RELEASE_TAG`, VERSION a publikační job. Nepoužívejte plánovanou stabilní publikaci pro preview. Existující vydání, neplatná odpověď ani chyba API nesmí vyvolat přepsání assetů; před publikací je povinné úplné CI.
+- Standard CI builds and verifies candidate packages only. Stable publication and scheduled recovery are disabled. Prepare an explicitly approved draft from the exact verified original artifact, verify assets and publish separately; never rebuild or overwrite the published assets. The manual `prepare-v100-draft.yml` workflow is scoped to the already released v1.0.0; do not rerun draft mode for that tag or reuse its pinned identities for a different version.
+- Standardní CI pouze sestavuje a ověřuje kandidáty. Automatická stabilní publikace a schedule jsou vypnuty. Připravit výslovně schválený draft z ověřeného původního artefaktu, ověřit assety a zveřejnit samostatně; bez rebuildu a přepisu publikovaných souborů. Ruční `prepare-v100-draft.yml` je určen pouze pro již vydanou 1.0.0; neopakovat režim draft ani nepoužít jeho připnuté hodnoty pro jiné vydání.
 
 ## Mandatory development workflow / Povinný postup vývoje
 

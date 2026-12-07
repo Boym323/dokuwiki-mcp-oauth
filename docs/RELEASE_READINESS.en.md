@@ -4,6 +4,25 @@
 
 [Home](../README.en.md) · [Security](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Catalogue](CATALOG.md)
 
+## Current status of published v1.0.0 (2026-12-07)
+
+**Publication: PASS; basic live acceptance: PASS within the stated scope; full acceptance: open.** The maintainer published [stable Latest v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) and deployed it. The tag points directly to commit `db09e634ea2d13685765e2193cce1e02f54941d0`, tree `964ab687c890fc161c4f73cfa7c4f39737cddc5a`. The original installer from artifact 15926140846 (923443 bytes, SHA-256 `156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa`) was staged and verified without rebuilding in [CI 47903849846](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47903849846); published assets match the verified draft according to the API. [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953037) and [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953072) passed all seven jobs for the exact candidate. Following release-mechanism PR #64, [PHP](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47907894988) and [E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47907894994) on main passed all seven jobs.
+
+Basic live checks confirmed version 1.0.0, the existing OAuth session, reads, revision-checked writes, an existing attachment digest and active guard. They did not cover new OAuth connectivity, negative ACL scenarios, client upload/export, load, or independent verification of installed hashes and backups.
+
+| Gate | Current status and remaining work |
+|---|---|
+| G1 | BLOCKED – independent expert audit of the exact commit and ZIP |
+| G2 | PARTIAL – combined load and failure scenarios on a real host |
+| G3 | PASS – established PHP 8.4/8.5, Nginx/FPM CI and targeted Apache probe |
+| G4 | PARTIAL – basic live checks, complete retest of the exact ZIP on another host open |
+| G5 | PARTIAL – CI upgrade/rollback from 0.8.2/RC1 PASS, actual isolated restore open |
+| G6 | PARTIAL – existing client connection works, new separate connection, fileParams/export/batch, RAR and client revocation unverified |
+| G7 | BLOCKED – technical licences 17/17 verified, distribution-rights confirmation and catalogue registration open |
+| Anonymous updater | BLOCKED – separate anonymous network test not established; ordinary CI using verified fixtures does not establish it |
+
+Publication and deployment do not establish closure of remaining gates. Historical notes and original prerequisites below are retained as evidence of the preparation phase. Use the table above for current status; perform remaining tests safely in isolation.
+
 ## Historical v0.8.0 baseline (2026-12-03)
 
 Production v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) succeeded. Mort 2026-07-14c/PHP 8.4 CI and basic Synology DSM acceptance. Initial administration monitoring showed 11 requests, zero errors and three successful exclusive locks; this is not a load test. Existing isolated tests include near-128 MiB STL under 32 MiB PHP memory, OAuth rotation, migration, rollback, Chromium and security regressions. None replaces an actual client transfer or independent assessment. The stabilization branch at that time retained VERSION 0.8.0.
@@ -89,10 +108,10 @@ Selected source paths reviewed; this is not an independent audit or comprehensiv
 | R3 | Locks, interruption and disk exhaustion cause incomplete operations/logs | Best-effort audit; re-read before retry; concurrent test, interrupted-line separation and staging cleanup |
 | R4 | Picker cap varies by workers/client | DSM admin showed 1 MiB versus proxy 4 MiB; measure PHP processes and actual 1–4 MiB export |
 | R5 | Scope or import abuse | Retain ACL/scopes, preconditions, explicit confirmation, no redirects, public IPv4 and format checks; independently review SSRF, OAuth, XSS, updater and races |
-| R6 | Public repository licence unclear | Common LICENSE/COPYING paths not found during review; owner must confirm contributor and dependency/distribution rights and choose licence |
+| R6 | Public repository licence unclear | GPL-2.0-only for project-owned code and 17 vendor notices established; contributor, artwork and distribution-rights confirmation remains open |
 | R7 | GitHub release/CI trust | SHA-256 and manifest, least privilege, artifact provenance; independent supply-chain review |
 | R8 | Audit is incomplete | Authenticated operations and selected native lock events only, contention can drop records; do not infer global error rate |
 
 ## Acceptance procedure
 
-Load test only disposable synthetic installations. Start with 1, 4 and 8 concurrent clients, agree latency and loss thresholds before measuring, compare monitoring enabled and disabled. Measure p50/p95/p99, memory, disk, errors and locks. Exercise low memory, provider interruption, low disk, lock timeout, hash mismatch and ACL denial. Verify restored public URL, native identity, storage protection, SQLite and modes without exposing tokens. Close gates and then update VERSION, bilingual changelog, installation docs and release workflow as a separate approved change. Do not publish stable 1.0.0 before acceptance.
+Load test only disposable synthetic installations. Start with 1, 4 and 8 concurrent clients, agree latency and loss thresholds before measuring, compare monitoring enabled and disabled. Measure p50/p95/p99, memory, disk, errors and locks. Exercise low memory, provider interruption, low disk, lock timeout, hash mismatch and ACL denial. Verify restored public URL, native identity, storage protection, SQLite and modes without exposing tokens. For full acceptance of published 1.0.0, close outstanding gates. Release code or package corrections under a new version, never overwrite existing release assets. Record exact revision, scope and limitations.

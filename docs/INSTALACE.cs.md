@@ -1,6 +1,6 @@
 # Instalace DokuWiki MCP OAuth (Synology / DSM)
 
-**Nevydaný numerický kandidát v1.0.0 je pouze pro izolovanou akceptaci.** Návod a odkazy níže nadále popisují publikovanou stabilní v0.8.2; v1.0.0-rc.1 je starší prerelease. Nevydávejte ani neinstalujte vývojový ZIP na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
+**Aktuální stabilní vydání je [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), publikované 7. 12. 2026.** Používejte pouze zveřejněný instalační ZIP s ověřeným SHA-256. Nové nasazení nejprve ověřte v izolovaném prostředí; viz [akceptace](RELEASE_READINESS.cs.md).
 
 **Čeština** | [English](INSTALL.md)
 
@@ -8,7 +8,7 @@
 
 ## 0. Stav a architektura
 
-Používejte nejnovější ověřený stabilní release; tento návod popisuje v0.8.2. PHP 8.4 a DokuWiki Mort jsou testovány v CI. Začněte na izolované kopii wiki bez citlivých dat. Nezapínejte produkční zápisy před ověřením vlastního nasazení.
+Používejte nejnovější ověřený stabilní release; tento návod popisuje v1.0.0. PHP 8.4 a DokuWiki Mort jsou testovány v CI. Začněte na izolované kopii wiki bez citlivých dat. Nezapínejte produkční zápisy před ověřením vlastního nasazení.
 
 ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → stávající plugin mcp → DokuWiki ACL.
 
@@ -43,16 +43,16 @@ Proměnnou PHP nastavte na ověřenou absolutní cestu binárky. Neinstalujte ve
 ## 2. Instalace rozšíření
 
 1. Otevřete [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
-2. Vyhledejte v0.8.2 a soubory mcpoauth-v0.8.2.zip a mcpoauth-v0.8.2.zip.sha256. Pokud release nebo asset ještě není dostupný, nepoužívejte automatický zdrojový ZIP; chybí mu vendor.
+2. Vyhledejte v1.0.0 a soubory mcpoauth-v1.0.0.zip a mcpoauth-v1.0.0.zip.sha256. Pokud release nebo asset ještě není dostupný, nepoužívejte automatický zdrojový ZIP; chybí mu vendor.
 3. Stáhněte oba soubory a ověřte SHA-256. Na macOS lze použít shasum -a 256 -c, na Linuxu sha256sum -c.
 4. V DokuWiki → Administrace → Správce rozšíření → Ruční instalace nahrajte ověřený ZIP. Případně použijte adresu release assetu, pokud správce rozšíření podporuje instalaci přes URL. Po instalaci ověřte, že existuje lib/plugins/mcpoauth/plugin.info.txt a lib/plugins/mcpoauth/vendor/autoload.php.
 5. Ponechte původní mcp plugin nainstalovaný a funkční.
 
 URL instalačního balíčku (používejte pouze pokud je skutečně uveden na stránce vydání):
 
-https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/mcpoauth-v0.8.2.zip
+https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0/mcpoauth-v1.0.0.zip
 
-**Doporučeno:** použijte [průvodce v0.8.2 v administraci](PRUVODCE.cs.md) pro vytvoření klíčů a nastavení OAuth. Výchozí přenositelné úložiště `@data/mcpoauth` vyžaduje [ochranu datového adresáře a pravidla migrace](MIGRACE.cs.md). Pokud průvodce uspěje, přeskočte část 3 a pokračujte nastavením reverse proxy a kontrolami připojení.
+**Doporučeno:** použijte [průvodce v1.0.0 v administraci](PRUVODCE.cs.md) pro vytvoření klíčů a nastavení OAuth. Výchozí přenositelné úložiště `@data/mcpoauth` vyžaduje [ochranu datového adresáře a pravidla migrace](MIGRACE.cs.md). Pokud průvodce uspěje, přeskočte část 3 a pokračujte nastavením reverse proxy a kontrolami připojení.
 
 ## 3. Alternativa: ruční soukromá konfigurace
 

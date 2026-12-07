@@ -1,12 +1,12 @@
 # Connect ChatGPT directly to DokuWiki
 
-**Unreleased numeric candidate v1.0.0 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2; v1.0.0-rc.1 is an older prerelease. Do not publish or deploy the development ZIP in production. See [updates](UPDATES.md) for the test installation procedure.
+**The current stable release is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
 
 [Čeština](CHATGPT.cs.md) | **English**
 
 [Home](../README.en.md) · [Setup wizard](SETUP.md) · [Installation](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Guide for current v0.8.2 code; verify package availability in Releases. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
+Guide for released v1.0.0 code; verify package availability in Releases. Availability of custom MCP plugins and write functionality depends on the ChatGPT account/client. Seeing the configuration form does not establish successful connectivity or write access.
 
 ## 1. Obtain the callback URL
 
