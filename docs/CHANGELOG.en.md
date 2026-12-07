@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- CI/CD: restore v1.0.0 release preparation as a manual main workflow, with a read-only verification mode and separate creation of an unpublished draft from the immutable original artifact. No runtime changes, rebuild, automatic stable publication or schedule. A maintainer publishes the draft separately after closing acceptance gates. CI and actual workflow execution not yet verified.
+
 ## v1.0.0 – 2026-12-04
 
 - L-01 retest: the private deleted-attachment history fallback preserves confirmed `media_guard_busy` when shared-to-exclusive lock conversion fails; other errors remain generic. Add a focused integration regression for HTTP 503, Retry-After, monitoring, unchanged data and reading after lock release. Fresh CI pending; no permission or write-retry changes.

@@ -1,0 +1,112 @@
+name: Promote frozen v1.0.0 candidate
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Verify package or create an unpublished draft
+        type: choice
+        options: [verify, draft]
+        default: verify
+        required: true
+permissions:
+  contents: read
+jobs:
+  prepare-draft:
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: mcpoauth-v1.0.0-draft
+      cancel-in-progress: false
+    env:
+      GH_REPO: Boym323/dokuwiki-mcp-oauth
+      OPERATION: ${{ inputs.operation }}
+      CANDIDATE: db09e634ea2d13685765e2193cce1e02f54941d0
+      TREE: 964ab687c890fc161c4f73cfa7c4f39737cddc5a
+      OUTER_HASH: 33349e4056d66c296292dd36b00c7bdcf987a035472fb324341dea1bd150056d
+      INSTALLER_HASH: 156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: db09e634ea2d13685765e2193cce1e02f54941d0
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify original candidate and prepare draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
+          test "$(cat VERSION)" = '1.0.0'
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$CANDIDATE" "$GITHUB_SHA"
+          # Only publication machinery and its documentation may differ from the frozen source.
+          git diff --name-only "$CANDIDATE" "$GITHUB_SHA" | while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/prepare-v100-draft.yml|docs/CHANGELOG.md|docs/CHANGELOG.en.md) ;;
+              *) echo "Unexpected source change: $path" >&2; exit 1 ;;
+            esac
+          done
+          for run in 47502953037 47502953072; do
+            gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$CANDIDATE" '.head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success"'
+          done
+          gh api "repos/$GH_REPO/actions/runs/47502953072/artifacts" | jq -e --arg sha "$CANDIDATE" --arg digest "sha256:$OUTER_HASH" '[.artifacts[] | select(.id==15926140846 and .name=="mcpoauth-candidate" and .expired==false and .size_in_bytes==844140 and .digest==$digest and .workflow_run.head_sha==$sha)] | length==1'
+          mkdir -p "$RUNNER_TEMP/promotion"
+          cd "$RUNNER_TEMP/promotion"
+          gh api "repos/$GH_REPO/actions/artifacts/15926140846/zip" > outer.zip
+          test "$(wc -c < outer.zip)" -eq 844140
+          printf '%s  outer.zip\n' "$OUTER_HASH" | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          expected = {"mcpoauth-candidate.zip","mcpoauth-candidate.zip.sha256","candidate-manifest.json","release-notes.md"}
+          with zipfile.ZipFile("outer.zip") as z:
+              assert len(z.infolist()) == len(expected) and set(z.namelist()) == expected
+              assert z.testzip() is None
+              assert sum(i.file_size for i in z.infolist()) < 4*1024*1024
+              for name in sorted(expected):
+                  Path(name).write_bytes(z.read(name))
+          PY
+          test "$(wc -c < mcpoauth-candidate.zip)" -eq 923443
+          printf '%s  mcpoauth-candidate.zip\n' "$INSTALLER_HASH" | sha256sum -c -
+          sha256sum -c mcpoauth-candidate.zip.sha256
+          python3 "$GITHUB_WORKSPACE/tests/candidate_manifest.py" verify mcpoauth-candidate.zip candidate-manifest.json
+          jq -e '.files | length==528' candidate-manifest.json
+          unzip -tq mcpoauth-candidate.zip
+          cp mcpoauth-candidate.zip mcpoauth-v1.0.0.zip
+          sha256sum mcpoauth-v1.0.0.zip > mcpoauth-v1.0.0.zip.sha256
+          if [ "$OPERATION" = verify ]; then
+            echo "PASS: exact archived candidate verified, no release changed."
+            exit 0
+          fi
+          test "$OPERATION" = draft
+          # Never overwrite an existing draft, release or tag. Only exact 404 permits creation.
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -se 'add | all(.tag_name != "v1.0.0")'
+          for endpoint in releases/tags/v1.0.0 git/ref/tags/v1.0.0; do
+            status=$(curl --silent --show-error --max-time 30 --proto '=https' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' --output response.json --write-out '%{http_code}' "https://api.github.com/repos/$GH_REPO/$endpoint")
+            test "$status" = 404
+          done
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.8.2
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          cat > draft-notes.md <<'NOTES'
+          ## v1.0.0 — návrh vydání / release draft
+          Instalační balíček pochází z ověřeného CI kandidáta; nebyl znovu sestaven. PHP a E2E CI a integrita manifestu prošly. Nezávislá odborná akceptace, test skutečného odděleného klienta, část hostitelských testů, anonymní updater a potvrzení distribučních práv nejsou uzavřeny. Tento draft není schválením stabilní publikace ani instalace. Před publikací dokončit akceptaci a nahradit tento text konečnými poznámkami.
+          
+          The installer is the verified original CI candidate, not a rebuild. PHP and E2E CI and manifest checks passed. Independent expert acceptance, separate live-client testing, remaining hosting tests, anonymous updater acceptance and distribution-rights confirmation remain open. This draft is not approval for stable publication or deployment. Complete acceptance and replace this text with final release notes before publishing.
+          NOTES
+          gh release create v1.0.0 mcpoauth-v1.0.0.zip mcpoauth-v1.0.0.zip.sha256 --target "$CANDIDATE" --draft --latest=false --title "v1.0.0 — draft" --notes-file draft-notes.md
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -se '[add[] | select(.tag_name=="v1.0.0")] | if length==1 then .[0] else error("Expected one draft") end' > draft.json
+          jq -e --arg sha "$CANDIDATE" '.draft==true and .target_commitish==$sha and .prerelease==false and (.assets|length)==2' draft.json
+          mkdir roundtrip
+          for name in mcpoauth-v1.0.0.zip mcpoauth-v1.0.0.zip.sha256; do
+            id=$(jq -er --arg name "$name" '.assets[] | select(.name==$name and .state=="uploaded") | .id' draft.json)
+            gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$id" > "roundtrip/$name"
+            cmp "$name" "roundtrip/$name"
+          done
+          (cd roundtrip && sha256sum -c mcpoauth-v1.0.0.zip.sha256)
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.8.2
+          echo "Verified draft prepared; stable publishing deliberately not performed."
