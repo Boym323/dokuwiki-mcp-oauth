@@ -4,7 +4,7 @@
 
 [Čeština](README.md) | **English**
 
-**Code version: v1.0.0 (unreleased numeric candidate for isolated testing). Stable release remains v0.8.2; v1.0.0-rc.1 is an older published prerelease. Do not publish or deploy this candidate before acceptance.**
+**Current stable release: [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) (2026-12-07).** Independent expert review and part of operational acceptance remain open.
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
@@ -35,6 +35,7 @@ The administration interface follows the wiki's Czech or English language; other
 | [In-wiki updates](docs/UPDATES.md) | Verified GitHub updates and code recovery |
 | [Attachment management](docs/MEDIA.md) | 53 formats, MIME, ACL, limits, import/export and DSM |
 | [Troubleshooting and operations](docs/TROUBLESHOOTING.md) | Errors, maintenance and issue reporting |
+| [v1.0.0 acceptance status](docs/RELEASE_READINESS.en.md) | Acceptance evidence, matrix and residual risks |
 
 ## Features and security
 
@@ -48,7 +49,7 @@ The administration interface follows the wiki's Czech or English language; other
 
 ## Verification and upgrades
 
-Published baseline **v0.8.2**: [publication CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494) PASS; basic non-destructive Synology acceptance documented on 2026-12-03. Main may contain unreleased changes. [PR #51](https://github.com/Boym323/dokuwiki-mcp-oauth/pull/51) and [main E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47195765568) exercised PHP 8.4.28/8.5.13 in isolated CLI-server environments, not every PHP-FPM host. Independent audit, actual production load and client transfers remain open. See [compatibility](docs/COMPATIBILITY.en.md) and [1.0.0 gates](docs/RELEASE_READINESS.en.md).
+Published **v1.0.0** corresponds to commit `db09e634ea2d13685765e2193cce1e02f54941d0`. [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953037) and [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953072) passed all seven jobs, including installer and 528-file manifest verification. PHP 8.4/8.5 and Nginx/FPM were exercised in isolated CI, Apache in a targeted probe. Basic live v1.0.0 checks were recorded following maintainer deployment; this is not full hosting or client-transfer acceptance or an independent audit. See [compatibility](docs/COMPATIBILITY.en.md) and [acceptance status](docs/RELEASE_READINESS.en.md).
 
 When upgrading v0.8.0 to v0.8.2, use the mandatory v0.8.1 bridge. Verify ZIP/SHA-256, back up, drain traffic, restart all PHP workers and validate your deployment. [Update procedure](docs/UPDATES.md).
 
@@ -56,4 +57,4 @@ When upgrading v0.8.0 to v0.8.2, use the mandatory v0.8.1 bridge. Verify ZIP/SHA
 
 [Repository rules](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/AGENTS.md) · [Testing](docs/TESTING.en.md) · [Releasing](docs/RELEASING.en.md) · [Roadmap](docs/ROADMAP.en.md) · [Changelog](docs/CHANGELOG.en.md). Historical details remain in the changelog, guides and [previous README revision](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/b77bee1c0a425bd22c7c7aa8c7adf9734a52fc76/README.en.md).
 
-Original [MCP plugin](https://github.com/cosmocode/dokuwiki-plugin-mcp), [OAuth library](https://oauth2.thephpleague.com/), [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization). Project code for which the maintainer holds distribution rights is designated [GNU GPL version 2](docs/LICENSE.txt) (`GPL-2.0-only`) in this development branch. Bundled libraries retain their own notices in `vendor/`; see the [third-party inventory](docs/THIRD_PARTY.json). The original MCP plugin and DokuWiki are installed separately under their own licences. This does not grant third-party rights. Release and catalogue approval remain pending; see [release gates](docs/RELEASE_READINESS.en.md) for provenance and exact installation ZIP verification.
+Original [MCP plugin](https://github.com/cosmocode/dokuwiki-plugin-mcp), [OAuth library](https://oauth2.thephpleague.com/), [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization). Project code for which the maintainer holds distribution rights is designated [GNU GPL version 2](docs/LICENSE.txt) (`GPL-2.0-only`) for this project. Bundled libraries retain their own notices in `vendor/`; see the [third-party inventory](docs/THIRD_PARTY.json). The original MCP plugin and DokuWiki are installed separately under their own licences. This does not grant third-party rights. The release is public; full distribution-rights confirmation and catalogue registration remain open; see [release gates](docs/RELEASE_READINESS.en.md) for provenance and exact installation ZIP verification.

@@ -1,6 +1,6 @@
 # DokuWiki catalog submission draft
 
-**Unreleased numeric candidate v1.0.0 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2; v1.0.0-rc.1 is an older prerelease. Do not publish or deploy the development ZIP in production. See [updates](UPDATES.md) for the test installation procedure.
+**Stable [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) is publicly released.** Catalogue submission has not occurred and requires separate confirmation of the prerequisites below.
 
 [Čeština](CATALOG.cs.md) | **English**
 
@@ -10,7 +10,7 @@ Not submitted yet.
 
 ## Before submission
 
-- Verify the published installation ZIP and SHA-256.
+- Download the public ZIP again and verify SHA-256 `156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa`; confirm all distribution rights.
 - Validate real ChatGPT connectivity on an isolated wiki and complete an independent security review.
 - Check whether the plugin ID mcpoauth is available.
 - Use a maintainer account on dokuwiki.org and create plugin:mcpoauth using the current catalog template.
@@ -25,15 +25,15 @@ Not submitted yet.
 description: Connect DokuWiki to ChatGPT over MCP and OAuth with read access and explicitly restricted writes.
 author     : Boym323
 type       : admin
-lastupdate : 2026-12-03
+lastupdate : 2026-12-04
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
-downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/mcpoauth-v0.8.2.zip
+downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0/mcpoauth-v1.0.0.zip
 sourcerepo : https://github.com/Boym323/dokuwiki-mcp-oauth
 bugtracker : https://github.com/Boym323/dokuwiki-mcp-oauth/issues
 ----
 
-Guide for v0.8.2; verify the published stable release before installation. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
+Guide for v1.0.0; verify the published stable release before installation. Requires PHP 8.4 and the original MCP plugin. Each hosting environment requires separate validation.
 
 Documentation: [[https://github.com/Boym323/dokuwiki-mcp-oauth|Čeština]] · [[https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/README.en.md|English]]
 ```
