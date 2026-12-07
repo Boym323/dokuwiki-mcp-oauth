@@ -1,13 +1,18 @@
-name: Prepare v1.0.0 release draft from frozen candidate
+name: Promote frozen v1.0.0 candidate
 on:
-  push:
-    branches: [release-v1.0.0-promotion]
-    paths: ['.github/workflows/prepare-v100-draft.yml']
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Verify package or create an unpublished draft
+        type: choice
+        options: [verify, draft]
+        default: verify
+        required: true
 permissions:
   contents: read
 jobs:
   prepare-draft:
-    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/release-v1.0.0-promotion'
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -18,6 +23,7 @@ jobs:
       cancel-in-progress: false
     env:
       GH_REPO: Boym323/dokuwiki-mcp-oauth
+      OPERATION: ${{ inputs.operation }}
       CANDIDATE: db09e634ea2d13685765e2193cce1e02f54941d0
       TREE: 964ab687c890fc161c4f73cfa7c4f39737cddc5a
       OUTER_HASH: 33349e4056d66c296292dd36b00c7bdcf987a035472fb324341dea1bd150056d
@@ -27,6 +33,7 @@ jobs:
         with:
           ref: db09e634ea2d13685765e2193cce1e02f54941d0
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify original candidate and prepare draft only
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,7 +42,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
           test "$(cat VERSION)" = '1.0.0'
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$CANDIDATE"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$CANDIDATE" "$GITHUB_SHA"
+          # Only publication machinery and its documentation may differ from the frozen source.
+          git diff --name-only "$CANDIDATE" "$GITHUB_SHA" | while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/prepare-v100-draft.yml|docs/CHANGELOG.md|docs/CHANGELOG.en.md) ;;
+              *) echo "Unexpected source change: $path" >&2; exit 1 ;;
+            esac
+          done
           for run in 47502953037 47502953072; do
             gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$CANDIDATE" '.head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success"'
           done
@@ -64,6 +79,11 @@ jobs:
           unzip -tq mcpoauth-candidate.zip
           cp mcpoauth-candidate.zip mcpoauth-v1.0.0.zip
           sha256sum mcpoauth-v1.0.0.zip > mcpoauth-v1.0.0.zip.sha256
+          if [ "$OPERATION" = verify ]; then
+            echo "PASS: exact archived candidate verified, no release changed."
+            exit 0
+          fi
+          test "$OPERATION" = draft
           # Never overwrite an existing draft, release or tag. Only exact 404 permits creation.
           gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -se 'add | all(.tag_name != "v1.0.0")'
           for endpoint in releases/tags/v1.0.0 git/ref/tags/v1.0.0; do
@@ -71,7 +91,7 @@ jobs:
             test "$status" = 404
           done
           test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.8.2
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$CANDIDATE"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           cat > draft-notes.md <<'NOTES'
           ## v1.0.0 — návrh vydání / release draft
           Instalační balíček pochází z ověřeného CI kandidáta; nebyl znovu sestaven. PHP a E2E CI a integrita manifestu prošly. Nezávislá odborná akceptace, test skutečného odděleného klienta, část hostitelských testů, anonymní updater a potvrzení distribučních práv nejsou uzavřeny. Tento draft není schválením stabilní publikace ani instalace. Před publikací dokončit akceptaci a nahradit tento text konečnými poznámkami.
