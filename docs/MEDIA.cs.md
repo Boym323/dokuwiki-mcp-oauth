@@ -1,6 +1,6 @@
-# Správa příloh – v0.8.2
+# Správa příloh – v1.0.0
 
-**Nevydaný numerický kandidát v1.0.0 je pouze pro izolovanou akceptaci.** Návod a odkazy níže nadále popisují publikovanou stabilní v0.8.2; v1.0.0-rc.1 je starší prerelease. Nevydávejte ani neinstalujte vývojový ZIP na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
+**Aktuální stabilní vydání je [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), publikované 7. 12. 2026.** Používejte pouze zveřejněný instalační ZIP s ověřeným SHA-256. Nové nasazení nejprve ověřte v izolovaném prostředí; viz [akceptace](RELEASE_READINESS.cs.md).
 
 **Čeština** | [English](MEDIA.md)
 
@@ -110,6 +110,6 @@ Ověřená strukturální syntaxe WRAP 2026-06-02 ([upstream commit](https://git
 
 Na hostech, kde libmagic neumí odlišit validní PCAPNG od obecného binárního obsahu, může pro skutečný obsah vrátit `application/octet-stream`. Pokud je přípona PCAPNG explicitně mapována na `!application/x-pcapng`, validátor přijímá tento obecný výsledek pouze společně s PCAPNG magic a endian markerem.
 
-## Provozní upřesnění kandidáta 1.0.0
+## Provozní upřesnění verze 1.0.0
 
-Kandidát 1.0.0: kolize čtecích mediálních nástrojů vracejí HTTP 503, Retry-After: 5 a media_guard_busy; bezpečné čtení lze opakovat po uvolnění. Zápisy při nejednoznačném výsledku neopakujte bez ověření. CLI údržbu (např. bin/indexer.php) spouštějte pod skutečným účtem PHP-FPM, nikoli jiným UID; neplatný/obsazený guard končí na STDERR s kódem 1. Zámky nikdy neodstraňujte ani neměňte za provozu. Chyba media_filesystem_mismatch znamená, že staging state_dir a cílový adresář médií neleží na stejném souborovém systému nebo stav nelze ověřit. Přesuňte úložiště schválenou offline migrací; žádný neatomický fallback. U přenositelného úložiště zajistěte statickou blokaci data na webserveru, kapacitu pro vnořené požadavky a měřte souběh na cílovém hostu. Preferujte soukromý externí state_dir mimo všechny webrooty a aliasy, na stejném filesystemu; runtime HTTPS ochranu nevypínejte.
+Verze 1.0.0: kolize čtecích mediálních nástrojů vracejí HTTP 503, Retry-After: 5 a media_guard_busy; bezpečné čtení lze opakovat po uvolnění. Zápisy při nejednoznačném výsledku neopakujte bez ověření. CLI údržbu (např. bin/indexer.php) spouštějte pod skutečným účtem PHP-FPM, nikoli jiným UID; neplatný/obsazený guard končí na STDERR s kódem 1. Zámky nikdy neodstraňujte ani neměňte za provozu. Chyba media_filesystem_mismatch znamená, že staging state_dir a cílový adresář médií neleží na stejném souborovém systému nebo stav nelze ověřit. Přesuňte úložiště schválenou offline migrací; žádný neatomický fallback. U přenositelného úložiště zajistěte statickou blokaci data na webserveru, kapacitu pro vnořené požadavky a měřte souběh na cílovém hostu. Preferujte soukromý externí state_dir mimo všechny webrooty a aliasy, na stejném filesystemu; runtime HTTPS ochranu nevypínejte.

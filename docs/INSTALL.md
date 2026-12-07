@@ -1,6 +1,6 @@
 # Installation on Synology (DSM)
 
-**Unreleased numeric candidate v1.0.0 is for isolated acceptance only.** The guide and installer links below still describe published stable v0.8.2; v1.0.0-rc.1 is an older prerelease. Do not publish or deploy the development ZIP in production. See [updates](UPDATES.md) for the test installation procedure.
+**The current stable release is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
 
 [Čeština](INSTALACE.cs.md) | **English**
 
@@ -8,7 +8,7 @@
 
 ## 0. Status and architecture
 
-Use the latest verified stable release; this guide describes v0.8.2. PHP 8.4 and DokuWiki Mort are tested in CI. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validating your deployment.
+Use the latest verified stable release; this guide describes v1.0.0. PHP 8.4 and DokuWiki Mort are tested in CI. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validating your deployment.
 
 ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → existing mcp plugin → DokuWiki ACL.
 
@@ -43,16 +43,16 @@ Set PHP to the verified absolute executable path. Do not deploy a publicly acces
 ## 2. Install the extension
 
 1. Open [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
-2. Locate v0.8.2 and mcpoauth-v0.8.2.zip plus mcpoauth-v0.8.2.zip.sha256. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
+2. Locate v1.0.0 and mcpoauth-v1.0.0.zip plus mcpoauth-v1.0.0.zip.sha256. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
 3. Download both files and verify SHA-256 using shasum -a 256 -c on macOS or sha256sum -c on Linux.
 4. In DokuWiki → Administration → Extension Manager → Manual Install, upload the verified ZIP. Alternatively use the release asset URL if supported. Check lib/plugins/mcpoauth/plugin.info.txt and lib/plugins/mcpoauth/vendor/autoload.php exist.
 5. Keep the original mcp plugin installed and working.
 
 Expected asset URL (use only if listed in the actual release):
 
-https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v0.8.2/mcpoauth-v0.8.2.zip
+https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0/mcpoauth-v1.0.0.zip
 
-**Recommended:** use the [v0.8.2 browser setup wizard](SETUP.md) to generate keys and configure OAuth. Default portable storage `@data/mcpoauth` requires [data-directory protection and migration precautions](MIGRATION.md). Skip section 3 if the wizard succeeds, then continue with reverse proxy and connectivity checks.
+**Recommended:** use the [v1.0.0 browser setup wizard](SETUP.md) to generate keys and configure OAuth. Default portable storage `@data/mcpoauth` requires [data-directory protection and migration precautions](MIGRATION.md). Skip section 3 if the wizard succeeds, then continue with reverse proxy and connectivity checks.
 
 ## 3. Alternative: manual private configuration
 

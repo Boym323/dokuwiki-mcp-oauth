@@ -1,16 +1,16 @@
-# Průvodce nastavením v0.8.2 bez SSH
+# Průvodce nastavením v1.0.0 bez SSH
 
-**Nevydaný numerický kandidát v1.0.0 je pouze pro izolovanou akceptaci.** Návod a odkazy níže nadále popisují publikovanou stabilní v0.8.2; v1.0.0-rc.1 je starší prerelease. Nevydávejte ani neinstalujte vývojový ZIP na produkci. Postup testovací instalace viz [aktualizace](AKTUALIZACE.cs.md).
+**Aktuální stabilní vydání je [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), publikované 7. 12. 2026.** Používejte pouze zveřejněný instalační ZIP s ověřeným SHA-256. Nové nasazení nejprve ověřte v izolovaném prostředí; viz [akceptace](RELEASE_READINESS.cs.md).
 
 **Čeština** | [English](SETUP.md)
 
 [Úvod](../README.md) · [Instalace](INSTALACE.cs.md) · [ChatGPT](CHATGPT.cs.md) · [Diagnostika](DIAGNOSTIKA.cs.md)
 
-Návod pro aktuální administraci v0.8.2. Každé nové nasazení nejprve ověřte na testovací kopii wiki a začněte pouze čtením.
+Návod pro aktuální administraci v1.0.0. Každé nové nasazení nejprve ověřte na testovací kopii wiki a začněte pouze čtením.
 
 ## 1. Instalace
 
-- Stáhněte ZIP **mcpoauth-v0.8.2.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
+- Stáhněte ZIP **mcpoauth-v1.0.0.zip** z [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), pokud je vydání dostupné. Ověřte SHA-256. Nepoužívejte Source code ZIP bez závislostí.
 - Nahrajte ZIP přes Správce rozšíření DokuWiki. Původní plugin mcp ponechte aktivní. Existující konfigurace v0.1.0 zůstane zachovaná.
 - Otevřete Administrace → MCP OAuth jako přihlášený správce wiki.
 
@@ -55,6 +55,6 @@ Nahoře je skutečné číslo instalované verze (bez pevného označení předb
 
 Vyberte sekci nebo Všechny sekce. Přílohy nastavte odděleně: mediální zámek připravte pouze při vypnutých mediálních zápisech, restartujte všechny PHP workery, aktivujte zámek a povolte přesná ID nebo ACL režim. Uložení konfigurace odvolá tokeny, změna MIME nikoli. V sekci MIME lze filtrovat a vybrat formáty; na DSM může být automatický zápis zablokován. Použijte [ruční náhled a ověřovací postup](MEDIA.cs.md).
 
-## Provozní upřesnění kandidáta 1.0.0
+## Provozní upřesnění verze 1.0.0
 
-Kandidát 1.0.0: kolize čtecích mediálních nástrojů vracejí HTTP 503, Retry-After: 5 a media_guard_busy; bezpečné čtení lze opakovat po uvolnění. Zápisy při nejednoznačném výsledku neopakujte bez ověření. CLI údržbu (např. bin/indexer.php) spouštějte pod skutečným účtem PHP-FPM, nikoli jiným UID; neplatný/obsazený guard končí na STDERR s kódem 1. Zámky nikdy neodstraňujte ani neměňte za provozu. Chyba media_filesystem_mismatch znamená, že staging state_dir a cílový adresář médií neleží na stejném souborovém systému nebo stav nelze ověřit. Přesuňte úložiště schválenou offline migrací; žádný neatomický fallback. U přenositelného úložiště zajistěte statickou blokaci data na webserveru, kapacitu pro vnořené požadavky a měřte souběh na cílovém hostu. Preferujte soukromý externí state_dir mimo všechny webrooty a aliasy, na stejném filesystemu; runtime HTTPS ochranu nevypínejte.
+Verze 1.0.0: kolize čtecích mediálních nástrojů vracejí HTTP 503, Retry-After: 5 a media_guard_busy; bezpečné čtení lze opakovat po uvolnění. Zápisy při nejednoznačném výsledku neopakujte bez ověření. CLI údržbu (např. bin/indexer.php) spouštějte pod skutečným účtem PHP-FPM, nikoli jiným UID; neplatný/obsazený guard končí na STDERR s kódem 1. Zámky nikdy neodstraňujte ani neměňte za provozu. Chyba media_filesystem_mismatch znamená, že staging state_dir a cílový adresář médií neleží na stejném souborovém systému nebo stav nelze ověřit. Přesuňte úložiště schválenou offline migrací; žádný neatomický fallback. U přenositelného úložiště zajistěte statickou blokaci data na webserveru, kapacitu pro vnořené požadavky a měřte souběh na cílovém hostu. Preferujte soukromý externí state_dir mimo všechny webrooty a aliasy, na stejném filesystemu; runtime HTTPS ochranu nevypínejte.
