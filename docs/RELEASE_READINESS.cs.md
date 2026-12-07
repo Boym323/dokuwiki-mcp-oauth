@@ -4,6 +4,25 @@
 
 [Úvod](../README.md) · [Bezpečnost](https://github.com/Boym323/dokuwiki-mcp-oauth/blob/main/SECURITY.md) · [Katalog](CATALOG.cs.md)
 
+## Aktuální stav vydané v1.0.0 (7. 12. 2026)
+
+**Vydání: PASS; základní živá akceptace: PASS v uvedeném rozsahu; úplná akceptace: neuzavřena.** Správce zveřejnil [stabilní Latest v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) a provedl nasazení. Tag ukazuje přímo na commit `db09e634ea2d13685765e2193cce1e02f54941d0`, strom `964ab687c890fc161c4f73cfa7c4f39737cddc5a`. Původní instalační ZIP z artefaktu 15926140846 (923443 B, SHA-256 `156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa`) byl bez rebuildu připraven a ověřen v [CI 47903849846](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47903849846); publikované assety odpovídají ověřenému draftu dle API. [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953037) a [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953072) přesného kandidáta 7/7 PASS. Po opravě publikačního mechanismu PR #64 prošly i [PHP](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47907894988) a [E2E](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47907894994) na main 7/7.
+
+Živé základní kontroly potvrdily verzi 1.0.0, stávající OAuth relaci, čtení, revizní zápis, digest existující přílohy a aktivní guard. Nešlo o nové OAuth připojení, test negativních ACL, klientský upload/export, zátěž nebo samostatné ověření nainstalovaných hashů a zálohy.
+
+| Brána | Aktuální stav a zbývající práce |
+|---|---|
+| G1 | BLOCKED – nezávislý odborný audit přesného commitu a ZIPu |
+| G2 | PARTIAL – kombinovaná zátěž a poruchové scénáře na hostu |
+| G3 | PASS – doložený rozsah CI PHP 8.4/8.5, Nginx/FPM a cílená Apache sonda |
+| G4 | PARTIAL – základní živé kontroly, úplný retest přesného ZIPu na dalším hostu otevřen |
+| G5 | PARTIAL – CI upgrade a rollback z 0.8.2/RC1 PASS, skutečná izolovaná obnova otevřena |
+| G6 | PARTIAL – existující klientské spojení funguje, nové oddělené připojení, fileParams/export/batch, RAR a revokace na klientovi nedoloženy |
+| G7 | BLOCKED – technické licence 17/17 ověřeny, potvrzení distribučních práv a registrace katalogu otevřeny |
+| Anonymní updater | BLOCKED – oddělený anonymní síťový test nebyl doložen; běžné CI s ověřenou fixture jej nenahrazuje |
+
+Publikace a nasazení nejsou důkazem splnění zbývajících bran. Níže jsou zachovány historické záznamy a původní podmínky, které popisují stav v době přípravy. Pro aktuální stav použijte tabulku výše; otevřené testy provádějte bezpečně v izolovaném prostředí.
+
 ## Historická baseline v0.8.0 (3. 12. 2026)
 
 Produkční baseline v0.8.0, main 9bda5f81f02845e7ff9b8df8dd9e79f078f1da80, [CI 47148183774](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47148183774) success. Mort 2026-07-14c/PHP 8.4 v CI a základní akceptace na Synology DSM. První monitoring v administraci: 11 požadavků, 0 chyb, 3 úspěšné výhradní zámky; pouze malý vzorek, nikoli zátěžový test. Předchozí izolované testy obsahují 128 MiB STL s omezením PHP paměti 32 MiB, OAuth rotaci, migraci, rollback, Chromium a bezpečnostní regrese. Nezaměňovat tento test s reálným přenosem přes klienta ani s nezávislou revizí. Tehdejší stabilizační větev ponechávala VERSION 0.8.0.
@@ -89,7 +108,7 @@ Tento přehled je kontrola vybraných zdrojových cest, nikoli nezávislý audit
 | R3 | Zámky, přerušení nebo plný disk mohou způsobit neúplné operace/logy | Best-effort audit, re-read před opakováním; nový test souběhu, oddělení nedokončeného řádku, staging a cleanup testy |
 | R4 | Limit pickeru závisí na obou workerech a klientovi | Na DSM doložen rozpor 1 MiB v admin vs 4 MiB proxy; změřit jednotlivé PHP procesy a reálný export 1–4 MiB |
 | R5 | Zneužití oprávnění nebo importu | Zachovat scope/ACL, preconditions, explicitní potvrzení, no redirect, veřejný IPv4 a kontrolu formátu; nezávisle testovat SSRF, OAuth, XSS, update a souběhy |
-| R6 | Nejasná licence veřejného repozitáře | Běžné soubory LICENSE/COPYING nebyly při kontrole nalezeny; ověřit práva autorů a závislostí, licenci musí schválit vlastník |
+| R6 | Nejasná licence veřejného repozitáře | GPL-2.0-only pro vlastní kód a 17 vendor notices doloženy; potvrzení práv autorů, grafiky a distribuce zůstává otevřeno |
 | R7 | Důvěra v GitHub release a CI | Kontrola SHA-256 a manifestu, minimalizace oprávnění, ověření původu artefaktu; nezávislá revize release řetězce |
 | R8 | Audit není úplný bezpečnostní log | Měří jen autentizované požadavky a vybrané nativní zámky, při souběhu může vynechat záznam; neměřit chybovost celého provozu z těchto dat |
 
@@ -97,4 +116,4 @@ Tento přehled je kontrola vybraných zdrojových cest, nikoli nezávislý audit
 
 Zátěž provádět výhradně v izolované kopii s umělými daty. Začít s 1, 4 a 8 souběžnými klienty; zátěžový profil a přijatelné mezní hodnoty latence a ztrát monitoringu dohodnout před měřením. Měřit i vypnutý monitoring jako srovnávací základ. Zkoušet nízkou paměť, výpadek provideru, nedostatek disku, lock timeout, poškozený/hashově neshodný soubor a ACL odmítnutí. Pro obnovenou wiki zkontrolovat stejné veřejné URL, native identity, ochranu všech datových aliasů, SQLite a oprávnění; žádné skutečné tokeny v protokolu.
 
-Před označením 1.0.0 za stabilní vyřešit otevřené brány, upravit VERSION, dvojjazyčný changelog, veřejné instalační návody a release workflow jako samostatnou změnu. Do té doby nevydávat stabilní 1.0.0.
+Pro úplnou akceptaci vydané 1.0.0 uzavřít otevřené brány. Změny kódu či balíčku vydávat pod novou verzí, nepřepisovat existující release. Výsledky zaznamenat s přesnou revizí, rozsahem a omezeními.
