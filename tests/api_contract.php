@@ -38,6 +38,13 @@ for($mask=0;$mask<32;$mask++) {
 ensure(ToolPolicy::PICKER_URI==='ui://mcpoauth/media-picker.html','picker resource URI changed');
 ensure(ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"'),'known media ACL baseline changed');
 ensure(ToolPolicy::supportsMediaRead('Release 2026-07-14d "Mort"'),'Mort d media compatibility regression');
-foreach(['Release 2026-07-14 "Mort"','Release 2026-07-14b "Mort"','Release 2026-07-14e "Mort"','Release 2026-07-14d "Mort" ','Git 2026-07-14d "Mort"',true,[], 'unreviewed',null] as $v)
+foreach(ToolPolicy::MEDIA_RELEASES as $version=>$commit) {
+    ensure(ToolPolicy::supportsMediaRead($version) && preg_match('/^[a-f0-9]{40}$/D',$commit)===1,'invalid reviewed release registry');
+    ensure(!ToolPolicy::supportsMediaRead($version.' '),'non-exact reviewed version allowed');
+}
+foreach(ToolPolicy::MEDIA_ARCHIVE_SHA256 as $version=>$digest) {
+    ensure(isset(ToolPolicy::MEDIA_RELEASES[$version]) && preg_match('/^[a-f0-9]{64}$/D',$digest)===1,'invalid archive pin');
+}
+foreach(['Release 2026-07-14 "Mort"','Release 2026-07-14b "Mort"','Release 9999-12-31z "Unreviewed"','Release 2026-07-14d "Mort" ','Git 2026-07-14d "Mort"',true,[], 'unreviewed',null] as $v)
     ensure(!ToolPolicy::supportsMediaRead($v),'unreviewed media version allowed');
 echo "PASS v0.8.0 API scope/discovery contract for all 32 scope combinations\n";

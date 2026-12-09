@@ -290,7 +290,7 @@ echo "PASS: tool list scopes\n";
 
 if (!ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"')
     || !ToolPolicy::supportsMediaRead('Release 2026-07-14d "Mort"')
-    || ToolPolicy::supportsMediaRead('Release 2026-07-14e "Mort"')
+    || ToolPolicy::supportsMediaRead('Release 9999-12-31z "Unreviewed"')
     || ToolPolicy::supportsMediaRead('Release 2026-07-14d "Mort" ')
     || ToolPolicy::supportsMediaRead('Release 2026-07-14b "Mort"')
     || ToolPolicy::supportsMediaRead(null)
