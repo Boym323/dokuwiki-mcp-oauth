@@ -9,6 +9,8 @@ on:
       - 'tests/upstream_fixture.py'
       - 'tests/test_upstream_fixture.py'
       - 'tests/propose_upstream_compatibility.py'
+      - 'tests/upstream_auto_policy.py'
+      - 'tests/test_upstream_auto_policy.py'
       - 'tests/dokuwiki_smoke.py'
       - 'src/ToolPolicy.php'
 permissions:
@@ -121,16 +123,15 @@ jobs:
           sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443 >/dev/null
           printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
           python3 tests/dokuwiki_smoke.py
-  propose:
-    needs: [discover, test]
-    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.discover.outputs.propose == 'true' && needs.test.result == 'success'
-    # Separate fresh trusted runner. No upstream installer, test artifacts,
-    # untrusted checkout, test credentials or executable test output.
+  eligibility:
+    needs: discover
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.discover.outputs.propose == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      eligible: ${{ steps.policy.outputs.eligible }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -139,11 +140,41 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-      - name: Revalidate metadata and prepare draft PR only
+      - name: Compare original archives and immutable upstream source trees without executing them
+        id: policy
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_METADATA: ${{ needs.discover.outputs.metadata }}
         run: |
           set -euo pipefail
+          python3 tests/test_upstream_auto_policy.py
           printf '%s\n' "$RELEASE_METADATA" > "$RUNNER_TEMP/upstream.json"
-          python3 -B tests/propose_upstream_compatibility.py --metadata "$RUNNER_TEMP/upstream.json"
+          python3 tests/upstream_auto_policy.py --metadata "$RUNNER_TEMP/upstream.json"
+  propose:
+    needs: [discover, test, eligibility]
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.discover.outputs.propose == 'true' && needs.test.result == 'success' && needs.eligibility.result == 'success'
+    # Separate fresh trusted runner. No upstream installer, test artifacts,
+    # untrusted checkout, test credentials or executable test output.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Revalidate metadata, prepare draft or progress an exact policy-approved PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_METADATA: ${{ needs.discover.outputs.metadata }}
+          AUTO_ELIGIBLE: ${{ needs.eligibility.outputs.eligible }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$RELEASE_METADATA" > "$RUNNER_TEMP/upstream.json"
+          python3 -B tests/propose_upstream_compatibility.py --metadata "$RUNNER_TEMP/upstream.json" --automatic "$AUTO_ELIGIBLE"

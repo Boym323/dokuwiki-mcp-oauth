@@ -417,6 +417,8 @@ jobs:
           bash -n tests/prepare_stable_draft.sh
           python3 -m py_compile tests/upstream_fixture.py tests/check_upstream_release.py tests/propose_upstream_compatibility.py tests/candidate_manifest.py tests/dokuwiki_smoke.py
           python3 tests/test_upstream_fixture.py
+          python3 tests/test_upstream_auto_policy.py
+          python3 tests/test_upstream_proposal.py
           python3 tests/test_prepare_stable_draft.py
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l

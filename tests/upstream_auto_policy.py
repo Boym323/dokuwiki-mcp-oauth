@@ -24,19 +24,17 @@ def source_tree(commit):
     entries=value["tree"]
     require(len({e["path"] for e in entries})==len(entries),"Duplicate tree path")
     require(any(e["path"]=="VERSION" and e["type"]=="blob" for e in entries),"Missing VERSION")
-    return {e["path"]:(e["mode"],e["type"],e["sha"]) for e in entries if e["path"]!="VERSION"}
+    return {e["path"]:(e["mode"],e["type"],None if e["path"]=="VERSION" else e["sha"]) for e in entries}
 
 def inventory(root):
     result={}
     for path in root.rglob("*"):
         relative=path.relative_to(root).as_posix()
-        if relative=="VERSION":
-            continue
         require(not path.is_symlink(),"Unexpected symlink")
         mode=path.stat().st_mode & 0o777
         if path.is_file():
             with path.open("rb") as f:
-                result[relative]=("file",mode,hashlib.file_digest(f,"sha256").hexdigest())
+                result[relative]=("file",mode,None if relative=="VERSION" else hashlib.file_digest(f,"sha256").hexdigest())
         elif path.is_dir():
             result[relative]=("directory",mode)
         else:
