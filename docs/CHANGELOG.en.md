@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Fix media regression after upgrading DokuWiki to Mort d (target release 1.0.1): add exact `Release 2026-07-14d "Mort"` to the allowlist. [Upstream c→d comparison](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) changes only VERSION and date handling in doku.php. Unknown-version and debug-logging checks, ACL and guard remain unchanged. Positive and negative contract regressions added; CI, Mort d integration verification, independent review and publication not yet evidenced.
+
 - CI/CD (PR #64): restore manual draft staging from the immutable original artifact; PR and main CI passed all seven jobs. No automatic publication or schedule; the earlier workflow successfully staged the draft, published by the maintainer on 2026-12-07. A separate documentation PR synchronizes public guides with the actual release without altering the tag, installer or runtime.
 
 ## v1.0.0 – 2026-12-04

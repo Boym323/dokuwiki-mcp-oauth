@@ -28,8 +28,13 @@ final class ToolPolicy
         return in_array($name, self::MEDIA_READ, true);
     }
     public static function supportsMediaRead(mixed $version): bool {
-        // Mort c is the first baseline independently inspected for namespace media ACL.
-        return $version === 'Release 2026-07-14c "Mort"';
+        // Mort c is the inspected media ACL baseline. Mort d changes only VERSION
+        // and date parsing in doku.php, not media ACL or media handling.
+        // Keep unknown versions fail-closed; do not infer support from a prefix.
+        return in_array($version, [
+            'Release 2026-07-14c "Mort"',
+            'Release 2026-07-14d "Mort"',
+        ], true);
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
     private const MEDIA_WRITE = ['core_preflightMediaUpload','core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];

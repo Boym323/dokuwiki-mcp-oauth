@@ -37,6 +37,7 @@ for($mask=0;$mask<32;$mask++) {
 }
 ensure(ToolPolicy::PICKER_URI==='ui://mcpoauth/media-picker.html','picker resource URI changed');
 ensure(ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"'),'known media ACL baseline changed');
-foreach(['Release 2026-07-14 "Mort"','Release 2026-07-14b "Mort"','unreviewed',null] as $v)
+ensure(ToolPolicy::supportsMediaRead('Release 2026-07-14d "Mort"'),'Mort d media compatibility regression');
+foreach(['Release 2026-07-14 "Mort"','Release 2026-07-14b "Mort"','Release 2026-07-14e "Mort"','Release 2026-07-14d "Mort" ','Git 2026-07-14d "Mort"',true,[], 'unreviewed',null] as $v)
     ensure(!ToolPolicy::supportsMediaRead($v),'unreviewed media version allowed');
 echo "PASS v0.8.0 API scope/discovery contract for all 32 scope combinations\n";

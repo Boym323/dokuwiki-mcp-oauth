@@ -289,6 +289,9 @@ if (in_array('core_savePage', ToolPolicy::allowedTools($read), true)
 echo "PASS: tool list scopes\n";
 
 if (!ToolPolicy::supportsMediaRead('Release 2026-07-14c "Mort"')
+    || !ToolPolicy::supportsMediaRead('Release 2026-07-14d "Mort"')
+    || ToolPolicy::supportsMediaRead('Release 2026-07-14e "Mort"')
+    || ToolPolicy::supportsMediaRead('Release 2026-07-14d "Mort" ')
     || ToolPolicy::supportsMediaRead('Release 2026-07-14b "Mort"')
     || ToolPolicy::supportsMediaRead(null)
     || ToolPolicy::supportsMediaRead('unknown')) {

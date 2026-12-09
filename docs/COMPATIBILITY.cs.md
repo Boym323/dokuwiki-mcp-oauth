@@ -15,6 +15,8 @@ Stav důkazů k 7. 12. 2026; nikoli záruka všech kombinací. Stabilní [v1.0.0
 
 Přesný vydaný commit: [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953037) a [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953072) 7/7 PASS včetně artifact roundtrip; samostatná anonymní API akceptace nedoložena. Skutečné klientské přenosy, nezávislý audit a distribuční práva zůstávají otevřené.
 
+Nevydaná oprava pro Mort 2026-07-14d rozšiřuje pouze přesný allowlist. [Porovnání upstreamu c→d](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) obsahuje jen VERSION a změnu zpracování data v doku.php, bez změn mediálních ACL nebo správy médií. Kladné a záporné kontraktové testy jsou doplněny; skutečný integrační retest Mort d a produkční akceptace zůstávají otevřené. Matice PASS pro Mort c není důkazem E2E na Mort d.
+
 Upstream MCP v rozšířeném CI je připnut na `c44faefa170c63435ccd19c3a25e84e2e2a24c53`; naměřený SHA-256 archivu Mort c není nezávislé ověření jeho původu. Po změně DokuWiki nebo upstreamu znovu prověřit ACL a mediální guard; nepovolovat neznámou kombinaci automaticky.
 
 Důkazy: [vydání 1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), [příprava původního artefaktu](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47903849846), [historická akceptace 0.8.2](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494). Klientská podpora OAuth, fileParams a pickeru závisí na konkrétním klientovi a účtu, nikoli pouze na PHP. Viz [instalace](INSTALACE.cs.md), [akceptace](RELEASE_READINESS.cs.md).

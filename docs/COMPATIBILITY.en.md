@@ -15,6 +15,8 @@ Evidence as of 2026-12-07, not a guarantee of every combination. Stable [v1.0.0]
 
 Exact released commit: [PHP CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953037) and [E2E CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47502953072) passed all seven jobs including artifact roundtrip; separate anonymous API acceptance not established. Actual client transfers, independent audit and distribution rights remain open.
 
+The unreleased fix for Mort 2026-07-14d extends only the exact-version allowlist. The [upstream c→d comparison](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) contains only VERSION and date handling in doku.php, with no changes to media ACL or media handling. Positive and negative contract tests are added; actual Mort d integration retesting and production acceptance remain open. The Mort c PASS matrix is not evidence of Mort d E2E.
+
 Expanded CI pins upstream MCP at `c44faefa170c63435ccd19c3a25e84e2e2a24c53`. The observed Mort c archive SHA-256 is not independent origin verification. Reassess ACL and media guard after changing DokuWiki or upstream; never automatically allow an unknown combination.
 
 Evidence: [v1.0.0 release](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), [original artifact staging](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47903849846), [historical v0.8.2 acceptance](https://github.com/Boym323/dokuwiki-mcp-oauth/actions/runs/47191430494). Actual OAuth, fileParams and picker support depends on client/account, not PHP alone. See [installation](INSTALL.md) and [acceptance status](RELEASE_READINESS.en.md).
