@@ -67,7 +67,7 @@ def baseline(head,previous,previous_commit,tag):
 def main():
     require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")==REPO
             and os.environ.get("GITHUB_REF")=="refs/heads/main"
-            and os.environ.get("GITHUB_EVENT_NAME") in ("push","schedule","workflow_dispatch"),
+            and os.environ.get("GITHUB_EVENT_NAME") in ("push","schedule","workflow_dispatch","workflow_run"),
             "Trusted main only")
     head=os.environ["GITHUB_SHA"]
     require(SHA.fullmatch(head) and not run("git","status","--porcelain"),"Invalid checkout")
