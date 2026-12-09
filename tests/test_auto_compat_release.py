@@ -31,7 +31,13 @@ def main():
             except ValueError: pass
             else: raise AssertionError("Non-main release allowed")
             gh.assert_not_called()
-    print("PASS automatic release marker, exact patch increments and ordinary/non-main no-write gates")
+    assert release.download_command("actions/artifacts/123/zip")[3]=="Accept: application/vnd.github+json"
+    assert release.download_command("releases/assets/456")[3]=="Accept: application/octet-stream"
+    for path in ("actions/artifacts/0/zip","actions/artifacts/12","releases/assets/1?x=y","../../secret"):
+        try: release.download_command(path)
+        except ValueError: pass
+        else: raise AssertionError("Unexpected download route accepted")
+    print("PASS automatic release marker, exact patch increments, endpoint media types and ordinary/non-main no-write gates")
 
 if __name__=="__main__":
     main()

@@ -116,18 +116,33 @@ def sha(path):
     with Path(path).open("rb") as f:
         return hashlib.file_digest(f,"sha256").hexdigest()
 
+def download_command(path):
+    # Actions ZIP endpoint returns a redirect and requires the normal JSON
+    # media type. Only release asset downloads request octet-stream.
+    if re.fullmatch(r"actions/artifacts/[1-9][0-9]{0,14}/zip",path):
+        accept="application/vnd.github+json"
+    elif re.fullmatch(r"releases/assets/[1-9][0-9]{0,14}",path):
+        accept="application/octet-stream"
+    else:
+        raise ValueError("Unexpected binary download endpoint")
+    return ["gh","api","-H","Accept: "+accept,"repos/"+REPO+"/"+path]
+
 def download_api(path,dest):
     with Path(dest).open("xb") as f:
-        subprocess.run(["gh","api","-H","Accept: application/octet-stream","repos/"+REPO+"/"+path],
-                       cwd=ROOT,stdout=f,check=True)
+        subprocess.run(download_command(path),cwd=ROOT,stdout=f,check=True,timeout=120)
 
-def candidate(work,head,run_id,version):
+def candidate(work,head,run_id,version,*,artifact_head=None):
+    # PR evidence uses a synthetic merge checkout while the API records PR head.
+    # Publication callers omit artifact_head and require exact main on both sides.
+    expected_head=head if artifact_head is None else artifact_head
+    require(SHA.fullmatch(head) and SHA.fullmatch(expected_head),"Invalid candidate commit")
     assets=[a for a in pages("actions/runs/"+str(run_id)+"/artifacts?per_page=100","artifacts")
             if a["name"]=="mcpoauth-candidate"]
     require(len(assets)==1,"Expected one original candidate artifact")
     a=assets[0]
     digest=a.get("digest")
-    require(not a["expired"] and a["workflow_run"]["head_sha"]==head and
+    require(not a["expired"] and a["workflow_run"]["id"]==int(run_id)
+            and a["workflow_run"]["head_sha"]==expected_head and
             type(a["id"]) is int and a["id"]>0 and 0<a["size_in_bytes"]<=MAX_OUTER and
             isinstance(digest,str) and digest.startswith("sha256:") and DIGEST.fullmatch(digest[7:]),
             "Invalid candidate artifact metadata")
