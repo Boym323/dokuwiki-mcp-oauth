@@ -8,16 +8,19 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import zipfile
+import stat
 
 from auto_patch_metadata import STABLE
-from upstream_fixture import ROOT, SHA, require
+from upstream_fixture import ROOT, SHA, DIGEST, require
 from auto_compat_release import (api, gh, run, assert_main, exact_runs, successful,
-    prepare_ci, candidate, release_entries, remote_tag, verify_assets, sha, WORKFLOWS)
+    prepare_ci, candidate, release_entries, remote_tag, verify_assets, sha, WORKFLOWS,
+    pages, download_api, MAX_OUTER, immutable_assets)
 
 REPO = "Boym323/dokuwiki-mcp-oauth"
 OWNER = "Boym323"
 MARKER = re.compile(r"release: authorize v([0-9.]+) \[PR ([1-9][0-9]{0,14})\]\n\n"
-                    r"mcpoauth-owner-release-v1 ([0-9a-f]{40})")
+                    r"mcpoauth-owner-release-v2 ([0-9a-f]{40}) ([1-9][0-9]{0,14}) ([1-9][0-9]{0,14})")
 
 def parse_marker(message):
     m=MARKER.fullmatch(message)
@@ -33,8 +36,63 @@ def authorized_pr(pr,head,proposal,number):
             and pr["base"]["ref"]=="main" and pr["base"]["repo"]["full_name"]==REPO
             and pr["head"]["repo"]["full_name"]==REPO and pr["head"]["sha"]==proposal)
 
+def pr_run_identity(r,wid,repo,branch,proposal,number,base,tree,merged_at):
+    # Closed PRs may have no pull_requests association in a workflow-run response.
+    # An explicit run ID, same-repo event/ref, exact head (or verified merge commit),
+    # and pre-merge completion remain mandatory. Never accept another PR.
+    if not (r["workflow_id"]==wid and r["event"]=="pull_request"
+            and r["head_repository"]["full_name"]==repo and r["repository"]["full_name"]==repo
+            and r["head_branch"]==branch and r["status"]=="completed" and r["conclusion"]=="success"
+            and r["created_at"]<=r["updated_at"]<=merged_at):
+        return False
+    associations=r.get("pull_requests") or []
+    if associations and not any(p["number"]==int(number) and p.get("head",{}).get("sha")==proposal
+                                and p.get("base",{}).get("sha")==base for p in associations):
+        return False
+    if r["head_sha"]==proposal:
+        return True
+    if not SHA.fullmatch(r["head_sha"]):
+        return False
+    merge=api("git/commits/"+r["head_sha"])
+    return (merge["tree"]["sha"]==tree and [p["sha"] for p in merge["parents"]]==[base,proposal])
+
+def verify_pr_tree(run_id,r,proposal,base,tree,version):
+    # The PR package is evidence only, never the release installer. Bind the
+    # actual checked-out PR merge tree to the authorized main tree.
+    artifacts=[a for a in pages("actions/runs/"+run_id+"/artifacts?per_page=100","artifacts")
+               if a["name"]=="mcpoauth-candidate"]
+    require(len(artifacts)==1,"Expected one PR candidate artifact")
+    a=artifacts[0]
+    digest=a.get("digest")
+    require(not a["expired"] and a["workflow_run"]["id"]==int(run_id)
+            and a["workflow_run"]["head_sha"]==r["head_sha"]
+            and type(a["id"]) is int and a["id"]>0 and 0<a["size_in_bytes"]<=MAX_OUTER
+            and isinstance(digest,str) and digest.startswith("sha256:") and DIGEST.fullmatch(digest[7:]),
+            "PR candidate artifact identity/digest invalid")
+    with tempfile.TemporaryDirectory() as tmp:
+        outer=Path(tmp)/"pr.zip"
+        download_api("actions/artifacts/"+str(a["id"])+"/zip",outer)
+        require(outer.stat().st_size==a["size_in_bytes"] and sha(outer)==digest[7:],"PR artifact digest mismatch")
+        with zipfile.ZipFile(outer) as z:
+            entries=z.infolist()
+            require(len(entries)==4 and set(z.namelist())=={"mcpoauth-candidate.zip","mcpoauth-candidate.zip.sha256",
+                      "candidate-manifest.json","release-notes.md"}
+                    and sum(i.file_size for i in entries)<=24*1024**2
+                    and all(not i.is_dir() and not stat.S_ISLNK(i.external_attr>>16) for i in entries),
+                    "Unsafe PR artifact")
+            manifest=json.loads(z.read("candidate-manifest.json"))
+    require(manifest["version"]==version and manifest["source_tree"]==tree
+            and SHA.fullmatch(manifest["source_commit"]),"PR CI tested a different source tree")
+    source=manifest["source_commit"]
+    if source!=proposal:
+        merge=api("git/commits/"+source)
+        require(merge["tree"]["sha"]==tree and [p["sha"] for p in merge["parents"]]==[base,proposal],
+                "PR candidate is not the exact tested merge tree")
+    print("PASS approved PR CI artifact tree",run_id,tree,flush=True)
+
 def verify_authorization(head,marker):
-    version,number,proposal=marker
+    version,number,proposal,ci_id,php_id=marker
+    require(ci_id!=php_id,"Duplicate approved CI IDs")
     require((ROOT/"VERSION").read_text().strip()==version,"Approval version differs from VERSION")
     pr=api("pulls/"+number)
     require(authorized_pr(pr,head,proposal,number),"Not an exact owner-authorized merge")
@@ -45,9 +103,15 @@ def verify_authorization(head,marker):
     require(run("git","rev-parse","FETCH_HEAD")==proposal
             and run("git","rev-parse",proposal+"^{tree}")==run("git","rev-parse",head+"^{tree}")
             and run("git","merge-base",base,proposal)==base,"Approved PR tree or base differs")
-    for workflow in ("ci.yml","compatibility.yml"):
-        r=exact_runs(workflow,proposal,pr["head"]["ref"],("pull_request",),int(number))
-        require(successful(r,workflow),"Missing exact approved PR CI: "+workflow)
+    tree=run("git","rev-parse",head+"^{tree}")
+    for workflow,run_id in (("ci.yml",ci_id),("compatibility.yml",php_id)):
+        r=api("actions/runs/"+run_id)
+        wid=api("actions/workflows/"+workflow)["id"]
+        require(r["id"]==int(run_id)
+                and pr_run_identity(r,wid,REPO,pr["head"]["ref"],proposal,number,base,tree,pr["merged_at"])
+                and successful(r,workflow),"Missing exact approved PR CI: "+workflow)
+        if workflow=="ci.yml":
+            verify_pr_tree(run_id,r,proposal,base,tree,version)
     latest=api("releases/latest")
     previous=latest["tag_name"]
     require(previous.startswith("v") and not latest["draft"] and not latest["prerelease"]
@@ -114,7 +178,7 @@ def main():
                     and r["id"]==runs[w] and successful(r,w) for w in WORKFLOWS),"Main CI changed")
         current=api("releases/"+str(draft["id"]))
         require(current["draft"] and current["tag_name"]==tag and current["target_commitish"]==head
-                and current["body"]==draft["body"] and current["assets"]==draft["assets"],"Draft changed")
+                and current["body"]==draft["body"] and immutable_assets(current)==immutable_assets(draft),"Draft changed")
         assert_main(head)
         require(not remote_tag(tag),"Tag appeared before publication")
         published=json.loads(gh("api","--method","PATCH","repos/"+REPO+"/releases/"+str(draft["id"]),
