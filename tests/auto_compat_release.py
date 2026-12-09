@@ -174,6 +174,12 @@ def release_entries(tag):
 def remote_tag(tag):
     return run("git","ls-remote","--tags","origin","refs/tags/"+tag,"refs/tags/"+tag+"^{}")
 
+def immutable_assets(release):
+    # Downloads may update download_count/updated_at; compare only immutable
+    # identity/content fields, not mutable counters.
+    return sorted((a["id"],a["name"],a["size"],a["state"],a.get("digest"))
+                  for a in release["assets"])
+
 def verify_assets(release,head,files,work,expect_draft):
     require(release["draft"] is expect_draft and release["prerelease"] is False
             and release["target_commitish"]==head and len(release["assets"])==len(files),"Unexpected release state")
@@ -240,7 +246,7 @@ def main():
         # No overwrite/rebuild. Publish only the already verified draft ID.
         current=api("releases/"+str(draft["id"]))
         require(current["draft"] and current["tag_name"]==tag and current["target_commitish"]==head
-                and current["body"]==draft["body"] and current["assets"]==draft["assets"],"Draft changed")
+                and current["body"]==draft["body"] and immutable_assets(current)==immutable_assets(draft),"Draft changed")
         assert_main(head)
         published=json.loads(gh("api","--method","PATCH","repos/"+REPO+"/releases/"+str(draft["id"]),
                                 "-F","draft=false","-f","make_latest=true"))

@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.1 – 2026-12-09
 
+- Oprava první praktické publikační zkoušky PR #67: autorizace v2 obsahuje přesná ID obou úspěšných PR CI; přímé ověření identity, dokončení před merge a SHA-256 manifestu otestovaného PR stromu. Nesouhlasící asociace nebo strom se odmítne; neměnné vlastnosti draft assetů se porovnávají bez proměnlivých čítačů stažení. Nový praktický test čeká.
+
 - Obnoveno automatické vydávání běžné verze po výslovném schválení vlastníkem: přesný autorizační marker squash merge, vazba na PR, verzi a head, shoda stromů, úspěšná PR a main CI, původní artefakt, SHA-256, ověřený draft a publikace jeho přesného ID. Běžný merge bez markeru nic nevydá. Bez automatické instalace a přepisu assetů. Praktická zkouška dosud nedoložena.
 
 - Vlastníkem schválená automatická publikace pouze úzké kompatibilitní opravy: přesná publikovaná základna, prázdné Nevydáno, automatický patch, synchronizace metadat a CZ/EN changelogů, přesný původ squash commitu, povinná CI na PR i main (dispatch při chybějících bězích), migrace z bezprostředního publikovaného předchůdce a původní artefakt s ověřením zdrojového stromu, SHA-256 a draft roundtrip. Publikuje se jen přesné ID ověřeného draftu; bez přepisu, rebuildu či produkční instalace. Ostatní vydání ručně. Automatická publikace a nové CI zatím neověřeny.
