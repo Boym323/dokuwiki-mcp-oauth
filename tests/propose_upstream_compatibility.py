@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 from upstream_fixture import ROOT, VERSION, SHA, discover, read_metadata, registry_patch, require
+from auto_patch_metadata import EXTRA_FILES, STABLE, patch_metadata
 
 REPO = "Boym323/dokuwiki-mcp-oauth"
 FILES = ["src/ToolPolicy.php", "docs/CHANGELOG.md", "docs/CHANGELOG.en.md",
@@ -42,9 +43,10 @@ def add_at(text,anchor,value):
     require(text.count(anchor)==1,"Unexpected documentation or registry anchor")
     return text.replace(anchor,anchor+value,1)
 
-def expected_files(meta,run_id):
+def expected_files(meta,run_id,release_date=None,read=None):
     require(ID.fullmatch(run_id),"Invalid run ID")
-    contents={name:(ROOT/name).read_text() for name in FILES}
+    read=read or (lambda name:(ROOT/name).read_text())
+    contents={name:read(name) for name in FILES}
     policy=contents["src/ToolPolicy.php"]
     if not meta["reviewed"]:
         policy=registry_patch(policy,meta)
@@ -59,10 +61,24 @@ def expected_files(meta,run_id):
     contents["docs/CHANGELOG.en.md"]=add_at(contents["docs/CHANGELOG.en.md"],"## Unreleased\n",en)
     contents["docs/COMPATIBILITY.cs.md"]+="\n"+cs
     contents["docs/COMPATIBILITY.en.md"]+="\n"+en
+    if release_date is not None:
+        patch_metadata(read,contents,release_date)
     return contents
 
-def expected_commit(meta,run_id):
-    return "test: propose DokuWiki "+VERSION.fullmatch(meta["version"])[1]+" compatibility [run "+run_id+"]"
+def expected_commit(meta,run_id,automatic=False):
+    return "test: propose DokuWiki "+VERSION.fullmatch(meta["version"])[1]+" compatibility [run "+run_id+"]"+(" [auto-patch]" if automatic else "")
+
+def run_date(run_id):
+    require(ID.fullmatch(run_id),"Invalid proposal run")
+    return api("actions/runs/"+run_id)["created_at"][:10]
+
+def published_base(base):
+    version=(ROOT/"VERSION").read_text().strip()
+    require(STABLE.fullmatch(version),"Invalid base version")
+    release=api("releases/latest")
+    return (release["tag_name"]=="v"+version and not release["draft"] and not release["prerelease"]
+            and api("commits/v"+version)["sha"]==base)
+
 
 def job_result(jobs,required,allowed_skipped=()):
     names=[j["name"] for j in jobs]
@@ -124,23 +140,24 @@ def verify_pr(pr,meta,base,branch):
     require(run("git","rev-parse","FETCH_HEAD")==head,"Proposal head moved")
     require(run("git","rev-list","--parents","-n","1",head)==head+" "+base,"Unexpected proposal ancestry")
     message=run("git","show","-s","--format=%B",head)
-    match=re.fullmatch(r"test: propose DokuWiki [0-9a-z-]+ compatibility \[run ([1-9][0-9]{0,14})\]",message)
-    require(match and message==expected_commit(meta,match[1]),"Unexpected proposal commit message")
+    match=re.fullmatch(r"test: propose DokuWiki [0-9a-z-]+ compatibility \[run ([1-9][0-9]{0,14})\] \[auto-patch\]",message)
+    require(match and message==expected_commit(meta,match[1],True),"Unexpected automatic proposal commit message")
     require(original_run_ok(match[1],base),"Original trusted proposal run not successful")
     changes=run("git","diff","--name-status",base,head).splitlines()
-    require(set(changes)=={"M\t"+f for f in FILES}
+    expected=expected_files(meta,match[1],run_date(match[1]))
+    require(set(changes)=={"M\t"+f for f in expected}
             and not run("git","diff","--summary",base,head),"Unexpected changed paths or file modes")
-    expected=expected_files(meta,match[1])
     for name,value in expected.items():
         raw=subprocess.check_output(["git","show",head+":"+name],cwd=ROOT)
         require(raw==value.encode("utf-8"),"Unexpected proposal file bytes: "+name)
-    return head
+    return head,match[1]
 
 def progress(pr,meta,base,branch,automatic):
     if not automatic:
         print("Manual review required; no automatic approval")
         return
-    head=verify_pr(pr,meta,base,branch)
+    require(published_base(base),"Automatic patch requires exact published baseline")
+    head,origin=verify_pr(pr,meta,base,branch)
     number=pr["number"]
     require(type(number) is int and number>0,"Invalid PR number")
     if pr["draft"]:
@@ -159,8 +176,12 @@ def progress(pr,meta,base,branch,automatic):
     require(meta==discover("latest"),"Upstream metadata changed before merge")
     require(current_main()==base,"Main moved before merge")
     # No admin override, no direct push and no fake approval of the bot's own PR.
+    merge_run=os.environ["GITHUB_RUN_ID"]
+    require(ID.fullmatch(merge_run),"Invalid merge run ID")
+    title="compat: automatic patch [PR "+str(number)+"]"
+    marker="mcpoauth-auto-patch-v1 "+origin+" "+merge_run+" "+head
     result=json.loads(gh("api","--method","PUT","repos/"+REPO+"/pulls/"+str(number)+"/merge",
-                         "-f","sha="+head,"-f","merge_method=squash"))
+                         "-f","sha="+head,"-f","merge_method=squash","-f","commit_title="+title,"-f","commit_message="+marker))
     require(result["merged"] is True,"GitHub refused automatic policy-approved merge")
     print("PASS automatic compatibility policy approval and merge:",number,result["sha"])
 
@@ -180,7 +201,9 @@ def main():
     if meta["reviewed"] and meta["pinned"]:
         print("Already reviewed and archive pinned; no proposal")
         return
-    automatic=args.automatic=="true"
+    automatic=args.automatic=="true" and published_base(base)
+    if args.automatic=="true" and not automatic:
+        print("Unpublished or divergent main baseline; manual release required")
     date=VERSION.fullmatch(meta["version"])[1]
     branch="automation/dokuwiki-"+date+"-"+meta["commit"][:12]+"-"+meta["sha256"][:12]
     require(re.fullmatch(r"automation/dokuwiki-[0-9a-z-]+",branch),"Unsafe branch")
@@ -194,22 +217,30 @@ def main():
         return
     require(not any(b["name"]==branch for b in pages("branches?per_page=100")),"Existing branch requires manual review")
     run_id=os.environ["GITHUB_RUN_ID"]
-    expected=expected_files(meta,run_id)
+    if automatic:
+        try:
+            expected=expected_files(meta,run_id,run_date(run_id))
+        except ValueError as exc:
+            print("Manual release required:",str(exc))
+            automatic=False
+            expected=expected_files(meta,run_id)
+    else:
+        expected=expected_files(meta,run_id)
     for name,value in expected.items():
         (ROOT/name).write_text(value)
-    require(set(run("git","diff","--name-only").splitlines())==set(FILES),"Unexpected changed files")
+    require(set(run("git","diff","--name-only").splitlines())==set(expected),"Unexpected changed files")
     run("git","diff","--check")
     require(current_main()==base,"Main moved during proposal preparation")
     run("git","switch","-c",branch)
     run("git","config","user.name","github-actions[bot]")
     run("git","config","user.email","41898282+github-actions[bot]@users.noreply.github.com")
-    run("git","add","--",*FILES)
-    run("git","commit","-m",expected_commit(meta,run_id))
+    run("git","add","--",*expected)
+    run("git","commit","-m",expected_commit(meta,run_id,automatic))
     gh("auth","setup-git")
     require(current_main()==base,"Main moved before push")
     run("git","push","origin","HEAD:refs/heads/"+branch)
     body=("Automated draft compatibility proposal. Only the exact VERSION-only policy may approve automatically. "
-          "Other upstream changes require manual source review. No automatic release or deployment.\n\n"
+          "Only an exact published baseline permits automatic patch metadata and release; other changes require manual review. No automatic deployment.\n\n"
           "Exact official version: "+meta["version"]+"\nCommit: "+meta["commit"]+"\nSHA-256: "+meta["sha256"]+
           "\n\nIsolated PHP 8.4/8.5 tests: https://github.com/"+REPO+"/actions/runs/"+run_id+
           "\n\nAll required PR checks and branch rules still apply.")

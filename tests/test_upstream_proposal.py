@@ -24,7 +24,17 @@ def main():
     assert "'"+meta["version"]+"' => '"+meta["sha256"]+"'," in files["src/ToolPolicy.php"]
     assert expected_commit(meta,"123").endswith("[run 123]")
     assert all("actions/runs/123" in value for name,value in files.items() if name.startswith("docs/"))
-    print("PASS deterministic compatibility proposal and exact CI job gates")
+    from auto_patch_metadata import next_version, EXTRA_FILES
+    assert next_version("1.0.1")=="1.0.2"
+    for value in ("1.0.1-rc.1","01.0.1","1.0.999999","1.0"):
+        try: next_version(value)
+        except ValueError: pass
+        else: raise AssertionError(value)
+    auto=expected_files(meta,"123","2026-12-09")
+    assert set(auto)==set(files)|set(EXTRA_FILES)
+    assert auto["VERSION"]==next_version((__import__("pathlib").Path(__file__).resolve().parents[1]/"VERSION").read_text().strip())+"\n"
+    assert expected_commit(meta,"123",True).endswith("[auto-patch]")
+    print("PASS deterministic compatibility proposal, patch metadata and exact CI job gates")
 
 if __name__=="__main__":
     main()
