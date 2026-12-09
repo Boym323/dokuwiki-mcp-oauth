@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.1 – 2026-12-09
 
+- Vlastníkem schválená automatická publikace pouze úzké kompatibilitní opravy: přesná publikovaná základna, prázdné Nevydáno, automatický patch, synchronizace metadat a CZ/EN changelogů, přesný původ squash commitu, povinná CI na PR i main (dispatch při chybějících bězích), migrace z bezprostředního publikovaného předchůdce a původní artefakt s ověřením zdrojového stromu, SHA-256 a draft roundtrip. Publikuje se jen přesné ID ověřeného draftu; bez přepisu, rebuildu či produkční instalace. Ostatní vydání ručně. Automatická publikace a nové CI zatím neověřeny.
+
 - Automatické schválení kompatibility podle výslovného rozhodnutí vlastníka: pouze přesná změna označení VERSION v originálním upstream zdroji i instalátoru, připnutá základna, další opravné písmeno stejné řady, přesný generovaný PR, úspěšné povinné CI a vynucená strict pravidla větve. Oddělené čtecí porovnání, žádné obcházení review/ochrany, žádné automatické vydání ani instalace. Funkční změny vyžadují správce. Přidány záporné regresní testy; praktický automatický merge a nová CI zatím neověřeny.
 
 - Připnut SHA-256 originálního Mort d z oficiálního GitHub API (discover CI 48387751235, asset 849850335, 4168460 B): `7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1`. Denní běh při nezměněném připnutém vydání ověřuje identitu bez opakované plné matice; ruční/PR test ji zachovává. Skutečné integrační výsledky nového headu čekají.
