@@ -2759,6 +2759,16 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     baselines=[(rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION)]
                     if tuple(map(int,CURRENT_VERSION.split(".")))>(1,0,0):
                         baselines.append((stable100,"1.0.0"))
+                    immediate=None
+                    if os.environ.get("MCP_IMMEDIATE_PREDECESSOR_ZIP"):
+                        prior=os.environ["MCP_IMMEDIATE_PREDECESSOR_VERSION"]
+                        immediate=Path(os.environ["MCP_IMMEDIATE_PREDECESSOR_ZIP"]).resolve()
+                        assert re.fullmatch(r"[a-f0-9]{64}",os.environ["MCP_IMMEDIATE_PREDECESSOR_SHA256"])
+                        assert hashlib.sha256(immediate.read_bytes()).hexdigest()==os.environ["MCP_IMMEDIATE_PREDECESSOR_SHA256"]
+                        with zipfile.ZipFile(immediate) as z:
+                            assert z.read("mcpoauth/VERSION").decode("ascii").strip()==prior
+                        if prior!="1.0.0":
+                            baselines.append((immediate,prior))
                     baselines.append((published_rc,"1.0.0-rc.1"))
                     for archive,expected in baselines:
                         os.killpg(proc.pid,signal.SIGTERM)
@@ -2786,12 +2796,12 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         print("PASS offline exact code replacement, OAuth state and ACL",expected,flush=True)
                         # Rehearse both supported starting points, using their
                         # actual published code. Keep both candidate and fixture isolated.
-                        if archive in (candidate_zip,published_rc,stable100):
+                        if archive in (candidate_zip,published_rc,stable100,immediate):
                             baseline_manifest=package_files(archive)
                             # Keep the original metadata-only fixture regression and
                             # additionally exercise the exact built numerical candidate.
                             rehearsals=[(numeric_candidate,numeric_manifest,"actual numeric CI ZIP",CURRENT_VERSION)]
-                            if archive!=stable100:
+                            if archive in (candidate_zip,published_rc):
                                 rehearsals.insert(0,(final_fixture,final_manifest,"historical metadata-only fixture","1.0.0"))
                             for tested_archive,tested_manifest,label,target_version in rehearsals:
                                 for mode,from_v,to_v,expected_manifest in (

@@ -3,6 +3,9 @@ from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[1]
 version=(root/"VERSION").read_text().strip()
+from auto_patch_metadata import GUIDES, version_marker
+for name in GUIDES:
+    assert (root/name).read_text().count(version_marker(version))==1, f"Source version marker mismatch: {name}"
 pairs=[("README.md","README.en.md"),("docs/INSTALACE.cs.md","docs/INSTALL.md"),
 ("docs/PRUVODCE.cs.md","docs/SETUP.md"),("docs/CHATGPT.cs.md","docs/CHATGPT.md"),
 ("docs/MEDIA.cs.md","docs/MEDIA.md"),("docs/DIAGNOSTIKA.cs.md","docs/TROUBLESHOOTING.md"),
