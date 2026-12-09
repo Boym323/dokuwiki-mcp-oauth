@@ -33,6 +33,10 @@ final class ToolPolicy
         'Release 2026-07-14c "Mort"' => 'e674707568da10ecfdba47a1c21acccefd168ff9',
         'Release 2026-07-14d "Mort"' => 'd8f97ebcc93055567a9a9a4ecbb7c825a6230e64',
     ];
+    // Installer digest pins are separate from the exact runtime compatibility gate.
+    public const MEDIA_ARCHIVE_SHA256 = [
+        'Release 2026-07-14c "Mort"' => '7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176',
+    ];
     public static function supportsMediaRead(mixed $version): bool {
         return is_string($version) && isset(self::MEDIA_RELEASES[$version]);
     }
