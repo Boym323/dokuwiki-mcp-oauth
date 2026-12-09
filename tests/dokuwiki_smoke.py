@@ -179,37 +179,22 @@ def main():
         tmp=Path(tmp)
         wiki=tmp/"wiki";wiki.mkdir()
         state=tmp/"state";state.mkdir(mode=0o700)
-        tar=tmp/"dokuwiki.tgz"
-        subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
-            "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
-        with tar.open("rb") as f:
-            mort_digest=hashlib.file_digest(f,"sha256").hexdigest()
-        assert mort_digest=="7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176", "Mort c fixture differs from verified CI baseline"
-        print("PASS pinned DokuWiki Mort c fixture SHA-256:",mort_digest,flush=True)
-        subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
-        mort_fixture=os.environ.get("MCP_MORT_FIXTURE","c")
-        assert mort_fixture in ("c","d"), "Unknown DokuWiki fixture"
-        if mort_fixture=="d":
-            # Reconstruct the reviewed d source delta on the pinned c release
-            # archive (including its packaged dependencies); not the d release tarball.
-            reviewed=json.loads(command("php","-r",
-                'require "src/ToolPolicy.php"; echo json_encode(\\DokuWikiMcpOAuth\\ToolPolicy::MEDIA_RELEASES);'))
-            c=reviewed['Release 2026-07-14c "Mort"']
-            d=reviewed['Release 2026-07-14d "Mort"']
-            source=tmp/"mort-source"
-            subprocess.run(["git","init","-q",str(source)],check=True)
-            for commit in (c,d):
-                assert re.fullmatch(r"[a-f0-9]{40}",commit)
-                subprocess.run(["git","-C",str(source),"fetch","--depth","1",
-                    "https://github.com/dokuwiki/dokuwiki.git",commit],check=True)
-                assert command("git","-C",str(source),"rev-parse","FETCH_HEAD")==commit
-            assert set(command("git","-C",str(source),"diff","--name-only",c,d).splitlines())=={"VERSION","doku.php"}
-            for name in ("VERSION","doku.php"):
-                old=subprocess.check_output(["git","-C",str(source),"show",c+":"+name])
-                new=subprocess.check_output(["git","-C",str(source),"show",d+":"+name])
-                assert (wiki/name).read_bytes()==old, "Pinned archive differs from reviewed source: "+name
-                (wiki/name).write_bytes(new)
-            print("PASS Mort d reconstructed from reviewed exact c/d source delta",d,flush=True)
+        fixture_meta=None
+        if os.environ.get("MCP_UPSTREAM_ARCHIVE"):
+            from upstream_fixture import read_metadata, extract, allowed
+            fixture_meta=read_metadata(os.environ["MCP_UPSTREAM_METADATA"])
+            assert allowed(fixture_meta["version"]), "Exact release gate not enabled in test checkout"
+            extract(os.environ["MCP_UPSTREAM_ARCHIVE"],fixture_meta,wiki)
+        else:
+            assert os.environ.get("MCP_MORT_FIXTURE","c")=="c", "Missing original reviewed upstream archive"
+            tar=tmp/"dokuwiki.tgz"
+            subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
+                "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
+            with tar.open("rb") as f:
+                mort_digest=hashlib.file_digest(f,"sha256").hexdigest()
+            assert mort_digest=="7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176", "Mort c fixture differs from verified CI baseline"
+            print("PASS pinned DokuWiki Mort c fixture SHA-256:",mort_digest,flush=True)
+            subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
         upstream=wiki/"lib/plugins/mcp"
         upstream_commit="c44faefa170c63435ccd19c3a25e84e2e2a24c53"
         subprocess.run(["git","init","-q",str(upstream)],check=True)
@@ -576,6 +561,9 @@ $conf['mediarevisions']=1;
                 assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & names)
                 assert {"core_uploadMedia","core_uploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=names
                 auth_status=result(tool("core_getAccessStatus",token=token))
+                assert auth_status["media_version_supported"] and auth_status["binary_enabled"]
+                if fixture_meta is not None:
+                    assert result(tool("core_getWikiVersion",token=token))==fixture_meta["version"], "Live upstream version mismatch"
                 assert set(auth_status["granted_scopes"])=={"wiki:read","wiki:write","wiki:media:read"}
                 assert set(auth_status["configured_scopes"])=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"}
                 assert auth_status["media_write_configured"] and not auth_status["media_write_authorized"] and not auth_status["media_write_acl_all"]
