@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.1 – 2026-12-09
 
+- Fix first live promotion attempt in PR #67: v2 authorization binds both successful PR CI run IDs; direct identity, completion before merge and SHA-256 verification of the tested PR tree manifest. Contradictory associations or trees are rejected; compare immutable draft asset properties rather than mutable download counters. New live rehearsal pending.
+
 - Restore automatic ordinary release publication after explicit owner authorization: exact squash merge approval marker, PR/version/head binding, tree equality, successful PR and main CI, original artifact, SHA-256, verified draft and publication of its exact ID. An ordinary merge without the marker publishes nothing. No automatic installation or asset overwrite. Live publication rehearsal is pending.
 
 - Owner-approved automatic publication for the narrow compatibility patch only: exact published baseline, empty Unreleased, automatic patch increment, synchronized metadata and bilingual changelogs, exact squash provenance, required PR/main CI (dispatch missing runs), immediate published predecessor migration and original artifact with source tree, SHA-256 and draft roundtrip checks. Publish only the exact verified draft ID; no overwrite, rebuild or deployment. Other releases remain manual. Automatic publication and new CI are unverified.
