@@ -1,5 +1,7 @@
 # Documentation / Dokumentace
 
+**Kandidát / candidate v1.0.1:** nevydán / unpublished; níže / below: last published stable baseline v1.0.0.
+
 Aktuální stabilní vydání / Current stable release: [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) (2026-12-07). Používejte pouze zveřejněný instalační ZIP s ověřeným SHA-256 / Use only the published installer ZIP with verified SHA-256, not an automatic source archive. Úplná akceptace / Full acceptance: [CZ](RELEASE_READINESS.cs.md) · [EN](RELEASE_READINESS.en.md).
 
 | Oblast / Topic | Čeština | English |

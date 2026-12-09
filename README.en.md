@@ -1,5 +1,7 @@
 # DokuWiki MCP OAuth
 
+**Candidate v1.0.1 (unpublished):** compatibility and CI/CD changes await acceptance. The v1.0.0 links below identify the last published stable baseline; do not install a development ZIP.
+
 <img src="logo.svg" alt="MCP OAuth logo" width="96" height="96">
 
 [Čeština](README.md) | **English**

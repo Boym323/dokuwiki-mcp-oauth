@@ -1,5 +1,7 @@
 # Security policy
 
+**Candidate v1.0.1 (unpublished):** compatibility and CI/CD changes await acceptance. The v1.0.0 links below identify the last published stable baseline; do not install a development ZIP.
+
 DokuWiki MCP OAuth brokers access to private wiki content and potentially destructive operations. Start with a dedicated non-administrator account, read-only scopes and a disposable test wiki. Keep the upstream MCP endpoint and protected state under the existing native access policy; never expose keys, OAuth databases or backup archives through HTTP. Do not treat metadata-only monitoring as a complete or tamper-evident audit.
 
 ## Supported versions and reporting

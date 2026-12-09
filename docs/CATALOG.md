@@ -1,5 +1,7 @@
 # DokuWiki catalog submission draft
 
+**Candidate v1.0.1 (unpublished):** compatibility and CI/CD changes await acceptance. The v1.0.0 links below identify the last published stable baseline; do not install a development ZIP.
+
 **Stable [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) is publicly released.** Catalogue submission has not occurred and requires separate confirmation of the prerequisites below.
 
 [Čeština](CATALOG.cs.md) | **English**
