@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.1 – 2026-12-09
 
+- Připnut SHA-256 originálního Mort d z oficiálního GitHub API (discover CI 48387751235, asset 849850335, 4168460 B): `7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1`. Denní běh při nezměněném připnutém vydání ověřuje identitu bez opakované plné matice; ruční/PR test ji zachovává. Skutečné integrační výsledky nového headu čekají.
+
 - Originální upstream instalační archiv: identita tagu/commitu, GitHub SHA-256 a velikost, bezpečná extrakce, skutečná verze živé fixture. Profil poslední schválené verze na PHP 8.4/8.5 nahrazuje rekonstrukci Mort d; původní Mort c a historické migrační testy zachovány. Denní kontrola originálního nejnovějšího vydání testuje obě PHP verze v čtecích úlohách, dočasný allowlist pouze pro testovací checkout; oddělená důvěryhodná úloha z main po PASS může vytvořit draft PR s přesným commitem a digestem, bez merge či publikace. Neověřený digest, chyba nebo změna metadat blokují návrh. GitHub API digest není nezávislý podpis. Záporné testy archivů a registru doplněny; nová CI a praktická zkouška draft PR zatím nedoloženy.
 
 - Doplněna přímá migrace a opakovaný rollback mezi původní publikovanou v1.0.0 a kandidátem na ověřeném Mort c; přidána kontrola syntaxe a odmítnutí neplatných vstupů publikačního skriptu. Výsledky CI čekají.

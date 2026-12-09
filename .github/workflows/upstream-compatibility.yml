@@ -50,6 +50,8 @@ jobs:
           PY
   test:
     needs: discover
+    # Scheduled runs only retest a new or unpinned release; PR/manual runs exercise the fixture.
+    if: needs.discover.outputs.propose == 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -144,4 +146,4 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' "$RELEASE_METADATA" > "$RUNNER_TEMP/upstream.json"
-          python3 tests/propose_upstream_compatibility.py --metadata "$RUNNER_TEMP/upstream.json"
+          python3 -B tests/propose_upstream_compatibility.py --metadata "$RUNNER_TEMP/upstream.json"

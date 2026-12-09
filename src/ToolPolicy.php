@@ -35,6 +35,7 @@ final class ToolPolicy
     ];
     // Installer digest pins are separate from the exact runtime compatibility gate.
     public const MEDIA_ARCHIVE_SHA256 = [
+        'Release 2026-07-14d "Mort"' => '7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1',
         'Release 2026-07-14c "Mort"' => '7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176',
     ];
     public static function supportsMediaRead(mixed $version): bool {

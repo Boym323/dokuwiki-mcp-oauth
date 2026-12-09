@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.1 – 2026-12-09
 
+- Pin the original Mort d SHA-256 from the official GitHub API (discover CI 48387751235, asset 849850335, 4168460 bytes): `7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1`. Daily checks verify unchanged pinned release identity without repeating the full matrix; manual/PR runs retain it. Integration results for the new head are pending.
+
 - Original upstream installer: tag/commit identity, GitHub SHA-256 and size, safe extraction, actual live fixture version. Latest reviewed release on PHP 8.4/8.5 replaces reconstructed Mort d; original Mort c and historical migration tests remain. Daily latest official release check tests both PHP versions in read-only jobs, with a temporary gate only in the test checkout; a separate trusted main job may create a draft compatibility PR with exact commit/digest after PASS, never merge or publish. Missing digest, error or changed metadata block the proposal. GitHub API digest is not an independent signature. Negative archive/registry tests added; new CI and practical draft PR rehearsal not yet evidenced.
 
 - Add direct migration and repeated rollback between the original published v1.0.0 and the candidate on the reviewed Mort c fixture; add syntax checks and invalid-input rejection for the draft staging script. CI results pending.
