@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.1 – 2026-12-09
 
+- Druhá praktická zkouška PR #68 dosáhla stažení důkazního PR artefaktu; GitHub odmítl octet-stream na Actions ZIP endpointu (HTTP 415). Odděleny typy Accept pro Actions ZIP a release assety, přidán limit stažení a přímá read-only zkouška stejného publikačního verifikátoru v povinné artifact_roundtrip CI včetně shody zdrojových bajtů a obou transportů. Bez oslabení autorizace či kontrol integrity; nová zkouška zatím čeká.
+
 - Oprava první praktické publikační zkoušky PR #67: autorizace v2 obsahuje přesná ID obou úspěšných PR CI; přímé ověření identity, dokončení před merge a SHA-256 manifestu otestovaného PR stromu. Nesouhlasící asociace nebo strom se odmítne; neměnné vlastnosti draft assetů se porovnávají bez proměnlivých čítačů stažení. Nový praktický test čeká.
 
 - Obnoveno automatické vydávání běžné verze po výslovném schválení vlastníkem: přesný autorizační marker squash merge, vazba na PR, verzi a head, shoda stromů, úspěšná PR a main CI, původní artefakt, SHA-256, ověřený draft a publikace jeho přesného ID. Běžný merge bez markeru nic nevydá. Bez automatické instalace a přepisu assetů. Praktická zkouška dosud nedoložena.

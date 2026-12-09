@@ -544,6 +544,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -564,4 +565,9 @@ jobs:
           unzip -tq mcpoauth-candidate.zip
           unzip -p mcpoauth-candidate.zip mcpoauth/VERSION | grep -Eq '^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(-rc\.[1-9][0-9]{0,5})?$'
           echo "PASS candidate upload/download round trip and SHA-256"
+      - name: Rehearse exact publisher verification using live read-only artifact API
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tests/test_live_release_candidate.py
 

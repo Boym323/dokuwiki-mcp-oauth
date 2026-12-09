@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.1 – 2026-12-09
 
+- Second live promotion attempt in PR #68 reached PR evidence artifact download; GitHub rejected octet-stream on the Actions ZIP endpoint (HTTP 415). Separate Accept media types for Actions ZIP and release assets, add a download timeout and rehearse the same publisher verifier in mandatory read-only artifact_roundtrip CI, including source bytes and equality of both download transports. No authorization or integrity check weakened; new rehearsal pending.
+
 - Fix first live promotion attempt in PR #67: v2 authorization binds both successful PR CI run IDs; direct identity, completion before merge and SHA-256 verification of the tested PR tree manifest. Contradictory associations or trees are rejected; compare immutable draft asset properties rather than mutable download counters. New live rehearsal pending.
 
 - Restore automatic ordinary release publication after explicit owner authorization: exact squash merge approval marker, PR/version/head binding, tree equality, successful PR and main CI, original artifact, SHA-256, verified draft and publication of its exact ID. An ordinary merge without the marker publishes nothing. No automatic installation or asset overwrite. Live publication rehearsal is pending.
