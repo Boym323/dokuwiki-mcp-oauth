@@ -8,6 +8,10 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v1.0.1 – 2026-12-09
+
+- Obecné ruční workflow `prepare-stable-draft.yml` kontroluje dvě úspěšná CI na přesném aktuálním main, originální artefakt, SHA-256, manifest a release notes; odvozuje tag z VERSION, neprovádí rebuild ani publikaci. Při existujícím tagu/release, nejasné API odpovědi nebo neúspěšných testech odmítne draft. Denní čtecí kontrola upstream vydání ověřuje identitu a fail-closed chování; nové verze pouze hlásí k revizi, automaticky je nepovoluje. Výsledky CI, review, skutečný draft a publikace zatím nedoloženy.
+
 - Obecná sestava a manifest odvozují verzi z VERSION; historické instalační balíčky a metadata-only fixture zůstávají připnuté. Centrální registr přesných verzí obsahuje ověřené upstream commity. Přidán samostatný CI profil Mort d rekonstruovaný z ověřeného c archivu a přesného upstream diffu, nikoli originální d archiv. Výsledky CI zatím nedoloženy.
 
 - Oprava regrese médií po aktualizaci DokuWiki na Mort d (cílové vydání 1.0.1): přesný allowlist doplněn o `Release 2026-07-14d "Mort"`. [Porovnání upstreamu c→d](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) mění pouze VERSION a zpracování data v doku.php. Zachována kontrola neznámých verzí, debug logování, ACL a guard. Doplněny kladné i záporné kontraktové regrese; CI, integrační ověření Mort d, nezávislá kontrola a publikace zatím nedoloženy.

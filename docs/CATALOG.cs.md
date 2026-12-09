@@ -1,5 +1,7 @@
 # Podklady pro registraci v katalogu DokuWiki
 
+**Kandidát v1.0.1 (nevydán):** změny kompatibility a CI/CD čekají na akceptaci. Níže uvedené odkazy na v1.0.0 jsou poslední vydaná stabilní základna; nepoužívat vývojový ZIP.
+
 **Stabilní [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) je veřejně vydána.** Katalogová registrace dosud neproběhla a vyžaduje samostatné potvrzení podmínek níže.
 
 **Čeština** | [English](CATALOG.md)

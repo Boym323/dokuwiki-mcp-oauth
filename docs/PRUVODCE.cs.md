@@ -1,5 +1,7 @@
 # Průvodce nastavením v1.0.0 bez SSH
 
+**Kandidát v1.0.1 (nevydán):** změny kompatibility a CI/CD čekají na akceptaci. Níže uvedené odkazy na v1.0.0 jsou poslední vydaná stabilní základna; nepoužívat vývojový ZIP.
+
 **Aktuální stabilní vydání je [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), publikované 7. 12. 2026.** Používejte pouze zveřejněný instalační ZIP s ověřeným SHA-256. Nové nasazení nejprve ověřte v izolovaném prostředí; viz [akceptace](RELEASE_READINESS.cs.md).
 
 **Čeština** | [English](SETUP.md)

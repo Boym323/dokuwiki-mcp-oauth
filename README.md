@@ -1,5 +1,7 @@
 # DokuWiki MCP OAuth
 
+**Kandidát v1.0.1 (nevydán):** změny kompatibility a CI/CD čekají na akceptaci. Níže uvedené odkazy na v1.0.0 jsou poslední vydaná stabilní základna; nepoužívat vývojový ZIP.
+
 <img src="logo.svg" alt="Logo MCP OAuth" width="96" height="96">
 
 **Čeština** | [English](README.en.md)
