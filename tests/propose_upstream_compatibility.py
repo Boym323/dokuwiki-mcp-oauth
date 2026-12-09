@@ -157,6 +157,7 @@ def progress(pr,meta,base,branch,automatic):
             and fresh["state"]=="open" and not fresh["draft"] and fresh["mergeable"] is True
             and fresh["mergeable_state"]=="clean","PR changed or branch protection prevents merge")
     require(meta==discover("latest"),"Upstream metadata changed before merge")
+    require(current_main()==base,"Main moved before merge")
     # No admin override, no direct push and no fake approval of the bot's own PR.
     result=json.loads(gh("api","--method","PUT","repos/"+REPO+"/pulls/"+str(number)+"/merge",
                          "-f","sha="+head,"-f","merge_method=squash"))

@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.1 – 2026-12-09
 
+- Owner-approved automatic compatibility approval: only exact VERSION-label changes in original upstream source and installer, pinned predecessor, next patch letter in the same family, exact generated PR, successful required CI and enforced strict branch rules. Separate read-only comparison, no review/protection bypass, no automatic release or installation. Functional changes require maintainer review. Negative regressions added; actual automatic merge and new CI remain unverified.
+
 - Pin the original Mort d SHA-256 from the official GitHub API (discover CI 48387751235, asset 849850335, 4168460 bytes): `7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1`. Daily checks verify unchanged pinned release identity without repeating the full matrix; manual/PR runs retain it. Integration results for the new head are pending.
 
 - Original upstream installer: tag/commit identity, GitHub SHA-256 and size, safe extraction, actual live fixture version. Latest reviewed release on PHP 8.4/8.5 replaces reconstructed Mort d; original Mort c and historical migration tests remain. Daily latest official release check tests both PHP versions in read-only jobs, with a temporary gate only in the test checkout; a separate trusted main job may create a draft compatibility PR with exact commit/digest after PASS, never merge or publish. Missing digest, error or changed metadata block the proposal. GitHub API digest is not an independent signature. Negative archive/registry tests added; new CI and practical draft PR rehearsal not yet evidenced.
