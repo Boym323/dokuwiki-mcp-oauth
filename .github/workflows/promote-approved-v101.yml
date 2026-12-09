@@ -1,0 +1,150 @@
+name: Promote approved v1.0.1 original main artifact
+on:
+  push:
+    branches: [release-v1.0.1-promotion]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: mcpoauth-stable-draft
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.actor == 'Boym323' && github.ref == 'refs/heads/release-v1.0.1-promotion' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f7942221e89fd552bc2461c0bbdb401e9e5c6551
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify original candidate and publish authorized v1.0.1 only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          # Explicit owner-authorized recovery of an already tested ordinary merge.
+          # The workflow is not part of the installer or an authorization for later releases.
+          import json
+          import os
+          from pathlib import Path
+          import sys
+          import tempfile
+          sys.path.insert(0,str(Path.cwd()/"tests"))
+          from upstream_fixture import ROOT, require
+          from auto_compat_release import (api, gh, run, pages, assert_main, successful, candidate,
+              sha, release_entries, remote_tag, verify_assets, immutable_assets)
+          from publish_approved_release import authorized_pr, verify_pr_tree, baseline
+          
+          HEAD="f7942221e89fd552bc2461c0bbdb401e9e5c6551"
+          BASE="b619f0221b245cdb66c6398d52bd12394c3a5f65"
+          PROPOSAL="505b630fb1a5937dce076ad702f149a1c2dc7e49"
+          TREE="db8619de6944b0c0a09b49ee0637fbfdf3496655"
+          REPO="Boym323/dokuwiki-mcp-oauth"
+          VERSION="1.0.1"
+          TAG="v"+VERSION
+          PREVIOUS="v1.0.0"
+          PREVIOUS_SHA="db09e634ea2d13685765e2193cce1e02f54941d0"
+          CI=48400714749
+          PHP=48400712971
+          PR_CI=48399895234
+          PR_PHP=48399895073
+          ARTIFACT=16334221001
+          OUTER="54a3881e80db4ea08e435d1c077ff4bdd80d722e8c5cd1a8ce98fbec8335e85a"
+          INSTALLER="d0e56dfa8cf87ced3a60a8327f5f79f1031dae532a8aea035027df58cca2f39a"
+          
+          require(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_EVENT_NAME"]=="push"
+                  and os.environ["GITHUB_REF"]=="refs/heads/release-v1.0.1-promotion"
+                  and os.environ["GITHUB_ACTOR"]=="Boym323","Not the explicit owner promotion")
+          assert_main(HEAD)
+          require(not run("git","status","--porcelain") and (ROOT/"VERSION").read_text().strip()==VERSION,
+                  "Wrong clean candidate checkout")
+          require(run("git","rev-parse","HEAD^{tree}")==TREE
+                  and run("git","rev-list","--parents","-n","1",HEAD)==HEAD+" "+BASE+" "+PROPOSAL,
+                  "Candidate tree or original merge parents changed")
+          pr=api("pulls/69")
+          require(authorized_pr(pr,HEAD,PROPOSAL,"69"),"Not the exact owner-merged PR")
+          require(run("git","rev-parse",PROPOSAL+"^{tree}")==TREE,"PR tree mismatch")
+          
+          def check_run(workflow,run_id,ref,head,event):
+              r=api("actions/runs/"+str(run_id))
+              wid=api("actions/workflows/"+workflow)["id"]
+              require(r["id"]==run_id and r["workflow_id"]==wid and r["head_sha"]==head
+                      and r["head_branch"]==ref and r["event"]==event
+                      and r["head_repository"]["full_name"]==REPO and r["repository"]["full_name"]==REPO
+                      and successful(r,workflow),"Unsuccessful or mismatched exact CI run "+str(run_id))
+              return r
+          
+          def live_step(run_id):
+              jobs=pages("actions/runs/"+str(run_id)+"/jobs?filter=latest&per_page=100","jobs")
+              matches=[s for j in jobs if j["name"]=="artifact_roundtrip" for s in j["steps"]
+                       if s["name"]=="Rehearse exact publisher verification using live read-only artifact API"]
+              require(len(matches)==1 and matches[0]["status"]=="completed" and
+                      matches[0]["conclusion"]=="success","Mandatory live promotion verification not successful")
+          
+          def check_main_ci():
+              check_run("ci.yml",CI,"main",HEAD,"push")
+              check_run("compatibility.yml",PHP,"main",HEAD,"push")
+              live_step(CI)
+          
+          r=check_run("ci.yml",PR_CI,"fix/release-artifact-media-type",PROPOSAL,"pull_request")
+          check_run("compatibility.yml",PR_PHP,"fix/release-artifact-media-type",PROPOSAL,"pull_request")
+          for assoc in r.get("pull_requests") or []:
+              require(assoc["number"]==69 and assoc.get("head",{}).get("sha")==PROPOSAL
+                      and assoc.get("base",{}).get("sha")==BASE,"Contradictory PR association")
+          live_step(PR_CI)
+          verify_pr_tree(str(PR_CI),r,PROPOSAL,BASE,TREE,VERSION)
+          check_main_ci()
+          print("PASS exact merged PR and main CI, including live verification",flush=True)
+          metadata=[a for a in pages("actions/runs/"+str(CI)+"/artifacts?per_page=100","artifacts")
+                    if a["name"]=="mcpoauth-candidate"]
+          require(len(metadata)==1 and metadata[0]["id"]==ARTIFACT
+                  and metadata[0]["digest"]=="sha256:"+OUTER and metadata[0]["size_in_bytes"]==860902
+                  and not metadata[0]["expired"],"Pinned original artifact metadata changed")
+          baseline(HEAD,PREVIOUS,PREVIOUS_SHA,TAG)
+          with tempfile.TemporaryDirectory() as tmp:
+              work=Path(tmp)
+              aid,installer,checksum,notes=candidate(work,HEAD,CI,VERSION)
+              require(aid==ARTIFACT and sha(installer)==INSTALLER,"Pinned installer changed")
+              print("PASS original installer",aid,INSTALLER,flush=True)
+              baseline(HEAD,PREVIOUS,PREVIOUS_SHA,TAG)
+              check_main_ci()
+              final_notes=work/"approved-notes.md"
+              final_notes.write_text(notes.read_text()+"\n\n"
+                  +"Explicitly owner-authorized promotion of the exact tested main commit after ordinary PR #69 merge. No rebuild. Independent review and operational acceptance are not established.\n"
+                  +"Vlastníkem výslovně schválené vydání přesného otestovaného main commitu po běžném merge PR #69. Bez rebuildu. Nezávislé review a provozní akceptace nejsou doloženy.\n\n"
+                  +"Commit: "+HEAD+"\n\nPR: #69\n\nMain CI: "+str(CI)+", "+str(PHP)
+                  +"\n\nArtifact: "+str(ARTIFACT)+"\n\nInstaller SHA-256: "+INSTALLER+"\n",encoding="utf-8")
+              gh("release","create",TAG,str(installer),str(checksum),"--target",HEAD,
+                 "--draft","--latest=false","--title",TAG,"--notes-file",str(final_notes),"--repo",REPO)
+              drafts=release_entries(TAG)
+              require(len(drafts)==1,"Expected exact draft")
+              draft=drafts[0]
+              verify_assets(draft,HEAD,(installer,checksum),work,True)
+              print("PASS draft asset download roundtrip",draft["id"],flush=True)
+              assert_main(HEAD)
+              latest=api("releases/latest")
+              require(latest["tag_name"]==PREVIOUS and not latest["draft"] and not latest["prerelease"]
+                      and api("commits/"+PREVIOUS)["sha"]==PREVIOUS_SHA,"Previous release changed")
+              check_main_ci()
+              current=api("releases/"+str(draft["id"]))
+              require(current["draft"] and not current["prerelease"] and current["tag_name"]==TAG
+                      and current["target_commitish"]==HEAD and current["body"]==draft["body"]
+                      and immutable_assets(current)==immutable_assets(draft),"Draft changed")
+              require(not remote_tag(TAG),"Tag appeared before publication")
+              assert_main(HEAD)
+              published=json.loads(gh("api","--method","PATCH","repos/"+REPO+"/releases/"+str(draft["id"]),
+                                      "-F","draft=false","-f","make_latest=true"))
+              require(published["id"]==draft["id"] and published["tag_name"]==TAG,"Unexpected publication response")
+              require(api("commits/"+TAG)["sha"]==HEAD and api("releases/latest")["id"]==published["id"],
+                      "Published tag/latest mismatch")
+              verify_assets(published,HEAD,(installer,checksum),work,False)
+              print("PASS stable published release",TAG,published["id"],HEAD,INSTALLER,flush=True)
+          PY
