@@ -1,6 +1,9 @@
 # Installation on Synology (DSM)
 
-**The current stable release is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
+**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+
+
+**The historical verified baseline is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
 
 [Čeština](INSTALACE.cs.md) | **English**
 
@@ -8,7 +11,7 @@
 
 ## 0. Status and architecture
 
-Use the latest verified stable release; this guide describes v1.0.0. PHP 8.4 and DokuWiki Mort are tested in CI. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validating your deployment.
+Use the latest verified stable release; historical examples in this guide describe v1.0.0. PHP 8.4 and DokuWiki Mort are tested in CI. Start on an isolated wiki copy without sensitive data. Do not enable production writes before validating your deployment.
 
 ChatGPT → HTTPS/OAuth → mcpoauth → HTTPS/Bearer → existing mcp plugin → DokuWiki ACL.
 
@@ -43,7 +46,7 @@ Set PHP to the verified absolute executable path. Do not deploy a publicly acces
 ## 2. Install the extension
 
 1. Open [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases).
-2. Locate v1.0.0 and mcpoauth-v1.0.0.zip plus mcpoauth-v1.0.0.zip.sha256. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
+2. Open the latest stable release on GitHub and download the installer ZIP and checksum of the same version. The names below are historical v1.0.0 examples. If the release or asset is unavailable, do not substitute the source-code ZIP; it lacks vendor.
 3. Download both files and verify SHA-256 using shasum -a 256 -c on macOS or sha256sum -c on Linux.
 4. In DokuWiki → Administration → Extension Manager → Manual Install, upload the verified ZIP. Alternatively use the release asset URL if supported. Check lib/plugins/mcpoauth/plugin.info.txt and lib/plugins/mcpoauth/vendor/autoload.php exist.
 5. Keep the original mcp plugin installed and working.

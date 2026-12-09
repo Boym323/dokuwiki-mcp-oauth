@@ -1,5 +1,8 @@
 # DokuWiki catalog submission draft
 
+**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+
+
 **Stable [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) is publicly released.** Catalogue submission has not occurred and requires separate confirmation of the prerequisites below.
 
 [Čeština](CATALOG.cs.md) | **English**

@@ -179,14 +179,22 @@ def main():
         tmp=Path(tmp)
         wiki=tmp/"wiki";wiki.mkdir()
         state=tmp/"state";state.mkdir(mode=0o700)
-        tar=tmp/"dokuwiki.tgz"
-        subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
-            "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
-        with tar.open("rb") as f:
-            mort_digest=hashlib.file_digest(f,"sha256").hexdigest()
-        assert mort_digest=="7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176", "Mort c fixture differs from verified CI baseline"
-        print("PASS pinned DokuWiki Mort c fixture SHA-256:",mort_digest,flush=True)
-        subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
+        fixture_meta=None
+        if os.environ.get("MCP_UPSTREAM_ARCHIVE"):
+            from upstream_fixture import read_metadata, extract, allowed
+            fixture_meta=read_metadata(os.environ["MCP_UPSTREAM_METADATA"])
+            assert allowed(fixture_meta["version"]), "Exact release gate not enabled in test checkout"
+            extract(os.environ["MCP_UPSTREAM_ARCHIVE"],fixture_meta,wiki)
+        else:
+            assert os.environ.get("MCP_MORT_FIXTURE","c")=="c", "Missing original reviewed upstream archive"
+            tar=tmp/"dokuwiki.tgz"
+            subprocess.run(["curl","-fLsS","--retry","3","-o",str(tar),
+                "https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14c/dokuwiki-2026-07-14c.tgz"],check=True)
+            with tar.open("rb") as f:
+                mort_digest=hashlib.file_digest(f,"sha256").hexdigest()
+            assert mort_digest=="7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176", "Mort c fixture differs from verified CI baseline"
+            print("PASS pinned DokuWiki Mort c fixture SHA-256:",mort_digest,flush=True)
+            subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
         upstream=wiki/"lib/plugins/mcp"
         upstream_commit="c44faefa170c63435ccd19c3a25e84e2e2a24c53"
         subprocess.run(["git","init","-q",str(upstream)],check=True)
@@ -553,6 +561,9 @@ $conf['mediarevisions']=1;
                 assert not ({"core_saveMedia","plugin_mcpoauth_executeMediaIntent"} & names)
                 assert {"core_uploadMedia","core_uploadMediaFile","core_replaceMedia","core_deleteMedia","core_restoreMedia"}<=names
                 auth_status=result(tool("core_getAccessStatus",token=token))
+                assert auth_status["media_version_supported"] and auth_status["binary_enabled"]
+                if fixture_meta is not None:
+                    assert result(tool("core_getWikiVersion",token=token))==fixture_meta["version"], "Live upstream version mismatch"
                 assert set(auth_status["granted_scopes"])=={"wiki:read","wiki:write","wiki:media:read"}
                 assert set(auth_status["configured_scopes"])=={"wiki:read","wiki:write","wiki:media:read","wiki:media:write"}
                 assert auth_status["media_write_configured"] and not auth_status["media_write_authorized"] and not auth_status["media_write_acl_all"]
@@ -2715,10 +2726,10 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                             for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==before_rc
                     # The actual build supplied by CI must match every source/package
                     # file from this independently assembled fixture, not just VERSION.
-                    assert CURRENT_VERSION=="1.0.0"
+                    assert re.fullmatch(r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})",CURRENT_VERSION)
                     numeric_candidate=Path(os.environ["MCP_NUMERIC_CANDIDATE_ZIP"]).resolve()
                     with zipfile.ZipFile(numeric_candidate) as z:
-                        assert z.read("mcpoauth/VERSION").strip()==b"1.0.0"
+                        assert z.read("mcpoauth/VERSION").strip()==CURRENT_VERSION.encode("ascii")
                     numeric_manifest=package_files(numeric_candidate)
                     assert numeric_manifest==package_files(rc_zip)
                     print("PASS exact numeric CI candidate matches independently assembled source manifest",flush=True)
@@ -2741,7 +2752,25 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     assert {p for p in original_manifest if original_manifest[p]!=final_manifest[p]}=={"VERSION","plugin.info.txt"}
                     # Offline, exact-tree replacement with real published backup.
                     # Never apply this to a running wiki or use a production token.
-                    for archive,expected in ((rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION),(published_rc,"1.0.0-rc.1")):
+                    stable100=Path(os.environ["MCP_STABLE_100_ZIP"]).resolve()
+                    assert hashlib.sha256(stable100.read_bytes()).hexdigest()=="156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa"
+                    with zipfile.ZipFile(stable100) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"1.0.0"
+                    baselines=[(rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION)]
+                    if tuple(map(int,CURRENT_VERSION.split(".")))>(1,0,0):
+                        baselines.append((stable100,"1.0.0"))
+                    immediate=None
+                    if os.environ.get("MCP_IMMEDIATE_PREDECESSOR_ZIP"):
+                        prior=os.environ["MCP_IMMEDIATE_PREDECESSOR_VERSION"]
+                        immediate=Path(os.environ["MCP_IMMEDIATE_PREDECESSOR_ZIP"]).resolve()
+                        assert re.fullmatch(r"[a-f0-9]{64}",os.environ["MCP_IMMEDIATE_PREDECESSOR_SHA256"])
+                        assert hashlib.sha256(immediate.read_bytes()).hexdigest()==os.environ["MCP_IMMEDIATE_PREDECESSOR_SHA256"]
+                        with zipfile.ZipFile(immediate) as z:
+                            assert z.read("mcpoauth/VERSION").decode("ascii").strip()==prior
+                        if prior!="1.0.0":
+                            baselines.append((immediate,prior))
+                    baselines.append((published_rc,"1.0.0-rc.1"))
+                    for archive,expected in baselines:
                         os.killpg(proc.pid,signal.SIGTERM)
                         proc.wait(timeout=10)
                         state_files=[moved/"data/mcpoauth"/n for n in ("local.php","private.pem","public.pem","oauth.sqlite")]
@@ -2767,19 +2796,19 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         print("PASS offline exact code replacement, OAuth state and ACL",expected,flush=True)
                         # Rehearse both supported starting points, using their
                         # actual published code. Keep both candidate and fixture isolated.
-                        if archive in (candidate_zip,published_rc):
+                        if archive in (candidate_zip,published_rc,stable100,immediate):
                             baseline_manifest=package_files(archive)
                             # Keep the original metadata-only fixture regression and
                             # additionally exercise the exact built numerical candidate.
-                            for tested_archive,tested_manifest,label in (
-                                (final_fixture,final_manifest,"historical metadata-only fixture"),
-                                (numeric_candidate,numeric_manifest,"actual numeric CI ZIP"),
-                            ):
+                            rehearsals=[(numeric_candidate,numeric_manifest,"actual numeric CI ZIP",CURRENT_VERSION)]
+                            if archive in (candidate_zip,published_rc):
+                                rehearsals.insert(0,(final_fixture,final_manifest,"historical metadata-only fixture","1.0.0"))
+                            for tested_archive,tested_manifest,label,target_version in rehearsals:
                                 for mode,from_v,to_v,expected_manifest in (
-                                    ("install",expected,"1.0.0",tested_manifest),
-                                    ("rollback","1.0.0",expected,baseline_manifest),
-                                    ("install",expected,"1.0.0",tested_manifest),
-                                    ("rollback","1.0.0",expected,baseline_manifest),
+                                    ("install",expected,target_version,tested_manifest),
+                                    ("rollback",target_version,expected,baseline_manifest),
+                                    ("install",expected,target_version,tested_manifest),
+                                    ("rollback",target_version,expected,baseline_manifest),
                                 ):
                                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                                         str(moved),mode,from_v,to_v,str(tested_archive)],cwd=str(moved),check=True,timeout=120)

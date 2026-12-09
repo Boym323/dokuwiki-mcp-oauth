@@ -1,0 +1,66 @@
+name: Prepare verified stable release draft
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Verify or stage an unpublished draft (never publish)
+        type: choice
+        options: [verify, draft]
+        default: verify
+        required: true
+      candidate_commit:
+        description: Exact current main commit
+        type: string
+        required: true
+      ci_run_id:
+        description: Successful candidate package main push CI run
+        type: string
+        required: true
+      compatibility_run_id:
+        description: Successful PHP compatibility main push CI run
+        type: string
+        required: true
+      artifact_id:
+        description: Original mcpoauth-candidate artifact ID
+        type: string
+        required: true
+      artifact_sha256:
+        description: Expected outer artifact SHA-256
+        type: string
+        required: true
+      installer_sha256:
+        description: Expected installer SHA-256
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mcpoauth-stable-draft
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_REPO: ${{ github.repository }}
+      OPERATION: ${{ inputs.operation }}
+      CANDIDATE: ${{ inputs.candidate_commit }}
+      CI_RUN: ${{ inputs.ci_run_id }}
+      COMPAT_RUN: ${{ inputs.compatibility_run_id }}
+      ARTIFACT: ${{ inputs.artifact_id }}
+      OUTER_HASH: ${{ inputs.artifact_sha256 }}
+      INSTALLER_HASH: ${{ inputs.installer_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the original CI package and optionally stage a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/prepare_stable_draft.sh

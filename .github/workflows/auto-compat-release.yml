@@ -1,0 +1,33 @@
+name: Publish verified automatic compatibility patch
+on:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mcpoauth-stable-draft
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Verify exact policy-approved main commit and publish original CI artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tests/auto_compat_release.py

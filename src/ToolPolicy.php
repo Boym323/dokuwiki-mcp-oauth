@@ -27,9 +27,19 @@ final class ToolPolicy
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
+    // Central exact-version compatibility registry; reviewed upstream commits.
+    // Mort d changes only VERSION and date parsing in doku.php.
+    public const MEDIA_RELEASES = [
+        'Release 2026-07-14c "Mort"' => 'e674707568da10ecfdba47a1c21acccefd168ff9',
+        'Release 2026-07-14d "Mort"' => 'd8f97ebcc93055567a9a9a4ecbb7c825a6230e64',
+    ];
+    // Installer digest pins are separate from the exact runtime compatibility gate.
+    public const MEDIA_ARCHIVE_SHA256 = [
+        'Release 2026-07-14d "Mort"' => '7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1',
+        'Release 2026-07-14c "Mort"' => '7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176',
+    ];
     public static function supportsMediaRead(mixed $version): bool {
-        // Mort c is the first baseline independently inspected for namespace media ACL.
-        return $version === 'Release 2026-07-14c "Mort"';
+        return is_string($version) && isset(self::MEDIA_RELEASES[$version]);
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
     private const MEDIA_WRITE = ['core_preflightMediaUpload','core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];

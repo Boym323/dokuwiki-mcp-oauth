@@ -8,6 +8,24 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v1.0.1 – 2026-12-09
+
+- Vlastníkem schválená automatická publikace pouze úzké kompatibilitní opravy: přesná publikovaná základna, prázdné Nevydáno, automatický patch, synchronizace metadat a CZ/EN changelogů, přesný původ squash commitu, povinná CI na PR i main (dispatch při chybějících bězích), migrace z bezprostředního publikovaného předchůdce a původní artefakt s ověřením zdrojového stromu, SHA-256 a draft roundtrip. Publikuje se jen přesné ID ověřeného draftu; bez přepisu, rebuildu či produkční instalace. Ostatní vydání ručně. Automatická publikace a nové CI zatím neověřeny.
+
+- Automatické schválení kompatibility podle výslovného rozhodnutí vlastníka: pouze přesná změna označení VERSION v originálním upstream zdroji i instalátoru, připnutá základna, další opravné písmeno stejné řady, přesný generovaný PR, úspěšné povinné CI a vynucená strict pravidla větve. Oddělené čtecí porovnání, žádné obcházení review/ochrany, žádné automatické vydání ani instalace. Funkční změny vyžadují správce. Přidány záporné regresní testy; praktický automatický merge a nová CI zatím neověřeny.
+
+- Připnut SHA-256 originálního Mort d z oficiálního GitHub API (discover CI 48387751235, asset 849850335, 4168460 B): `7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1`. Denní běh při nezměněném připnutém vydání ověřuje identitu bez opakované plné matice; ruční/PR test ji zachovává. Skutečné integrační výsledky nového headu čekají.
+
+- Originální upstream instalační archiv: identita tagu/commitu, GitHub SHA-256 a velikost, bezpečná extrakce, skutečná verze živé fixture. Profil poslední schválené verze na PHP 8.4/8.5 nahrazuje rekonstrukci Mort d; původní Mort c a historické migrační testy zachovány. Denní kontrola originálního nejnovějšího vydání testuje obě PHP verze v čtecích úlohách, dočasný allowlist pouze pro testovací checkout; oddělená důvěryhodná úloha z main po PASS může vytvořit draft PR s přesným commitem a digestem, bez merge či publikace. Neověřený digest, chyba nebo změna metadat blokují návrh. GitHub API digest není nezávislý podpis. Záporné testy archivů a registru doplněny; nová CI a praktická zkouška draft PR zatím nedoloženy.
+
+- Doplněna přímá migrace a opakovaný rollback mezi původní publikovanou v1.0.0 a kandidátem na ověřeném Mort c; přidána kontrola syntaxe a odmítnutí neplatných vstupů publikačního skriptu. Výsledky CI čekají.
+
+- Obecné ruční workflow `prepare-stable-draft.yml` kontroluje dvě úspěšná CI na přesném aktuálním main, originální artefakt, SHA-256, manifest a release notes; odvozuje tag z VERSION, neprovádí rebuild ani publikaci. Při existujícím tagu/release, nejasné API odpovědi nebo neúspěšných testech odmítne draft. Denní čtecí kontrola upstream vydání ověřuje identitu a fail-closed chování; nové verze pouze hlásí k revizi, automaticky je nepovoluje. Výsledky CI, review, skutečný draft a publikace zatím nedoloženy.
+
+- Obecná sestava a manifest odvozují verzi z VERSION; historické instalační balíčky a metadata-only fixture zůstávají připnuté. Centrální registr přesných verzí obsahuje ověřené upstream commity. Přidán samostatný CI profil Mort d rekonstruovaný z ověřeného c archivu a přesného upstream diffu, nikoli originální d archiv. Výsledky CI zatím nedoloženy.
+
+- Oprava regrese médií po aktualizaci DokuWiki na Mort d (cílové vydání 1.0.1): přesný allowlist doplněn o `Release 2026-07-14d "Mort"`. [Porovnání upstreamu c→d](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) mění pouze VERSION a zpracování data v doku.php. Zachována kontrola neznámých verzí, debug logování, ACL a guard. Doplněny kladné i záporné kontraktové regrese; CI, integrační ověření Mort d, nezávislá kontrola a publikace zatím nedoloženy.
+
 - CI/CD (PR #64): obnovena ruční příprava draftu z neměnného původního artefaktu; PR a main CI 7/7 PASS. Automatická publikace ani schedule nepovoleny; starší workflow úspěšně připravilo draft, správce jej zveřejnil 7. 12. 2026. Samostatný dokumentační PR synchronizuje veřejné návody se skutečným vydáním bez změny tagu, ZIPu a runtime.
 
 ## v1.0.0 – 2026-12-04

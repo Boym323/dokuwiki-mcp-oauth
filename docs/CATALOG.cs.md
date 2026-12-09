@@ -1,5 +1,8 @@
 # Podklady pro registraci v katalogu DokuWiki
 
+**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+
+
 **Stabilní [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) je veřejně vydána.** Katalogová registrace dosud neproběhla a vyžaduje samostatné potvrzení podmínek níže.
 
 **Čeština** | [English](CATALOG.md)

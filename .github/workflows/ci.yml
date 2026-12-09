@@ -23,12 +23,22 @@ jobs:
         include:
           - php: "8.4"
             backend: cli
+            mort: c
           - php: "8.5"
             backend: cli
+            mort: c
           - php: "8.4"
             backend: nginx-fpm
+            mort: c
           - php: "8.4"
             backend: nginx-fpm-opcache-apache
+            mort: c
+          - php: "8.4"
+            backend: cli
+            mort: reviewed-latest
+          - php: "8.5"
+            backend: cli
+            mort: reviewed-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -388,6 +398,34 @@ jobs:
           sha256sum -c mcpoauth-v1.0.0-rc.1.zip.sha256
           echo "MCP_PUBLISHED_RC1_ZIP=$RUNNER_TEMP/mcpoauth-v1.0.0-rc.1.zip" >> "$GITHUB_ENV"
           echo "PASS exact published RC1 ZIP and checksum downloaded and verified"
+      - name: Retrieve exact published v1.0.0 for stable upgrade rehearsal
+        if: matrix.mort == 'c'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'v1.0.0^{commit}')" = "db09e634ea2d13685765e2193cce1e02f54941d0"
+          gh api repos/Boym323/dokuwiki-mcp-oauth/releases/tags/v1.0.0 |
+            jq -e '.tag_name=="v1.0.0" and .draft==false and .prerelease==false and ([.assets[] | select(.name=="mcpoauth-v1.0.0.zip" and .size==923443 and .digest=="sha256:156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa" and .state=="uploaded")]|length==1)'
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 16777216 \
+            "https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0/mcpoauth-v1.0.0.zip" --output mcpoauth-v1.0.0.zip
+          printf '%s  mcpoauth-v1.0.0.zip\n' "156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa" | sha256sum -c -
+          echo "MCP_STABLE_100_ZIP=$RUNNER_TEMP/mcpoauth-v1.0.0.zip" >> "$GITHUB_ENV"
+      - name: Retrieve verified immediate stable predecessor for patch candidates
+        if: matrix.mort == 'c'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tests/previous_stable_fixture.py
+      - name: Release preparation syntax and negative inputs
+        run: |
+          bash -n tests/prepare_stable_draft.sh
+          python3 -m py_compile tests/upstream_fixture.py tests/check_upstream_release.py tests/propose_upstream_compatibility.py tests/candidate_manifest.py tests/dokuwiki_smoke.py tests/auto_patch_metadata.py tests/auto_compat_release.py tests/previous_stable_fixture.py
+          python3 tests/test_upstream_fixture.py
+          python3 tests/test_upstream_auto_policy.py
+          python3 tests/test_upstream_proposal.py
+          python3 tests/test_auto_compat_release.py
+          python3 tests/test_prepare_stable_draft.py
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Dependency resolution and audit
@@ -419,12 +457,12 @@ jobs:
       - name: Updater archive and release policy tests
         run: php tests/updater.php
       - name: Actual HTTPS updater predecessor assets with verified CI metadata
-        if: matrix.php == '8.4' && matrix.backend == 'cli'
+        if: matrix.php == '8.4' && matrix.backend == 'cli' && matrix.mort == 'c'
         run: |
           set -euo pipefail
           MCP_UPDATER_NETWORK_TEST=1 MCP_UPDATER_METADATA_FILE="$RUNNER_TEMP/mcpoauth-v082-release.json" php tests/updater.php
       - name: Separate anonymous GitHub API transport acceptance
-        if: ${{ matrix.php == '8.4' && matrix.backend == 'cli' && github.event_name == 'workflow_dispatch' && inputs.live_anonymous_metadata }}
+        if: ${{ matrix.php == '8.4' && matrix.backend == 'cli' && matrix.mort == 'c' && github.event_name == 'workflow_dispatch' && inputs.live_anonymous_metadata }}
         env:
           MCP_UPDATER_NETWORK_TEST: '1'
           MCP_UPDATER_METADATA_FILE: ''
@@ -432,7 +470,7 @@ jobs:
       - name: Build exact numeric candidate for migration tests
         run: |
           set -euo pipefail
-          test "$(cat VERSION)" = '1.0.0'
+          grep -Ex '(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})' VERSION
           mkdir -p build/mcpoauth
           cp -a VERSION plugin.info.txt README.md README.en.md composer.json composer.lock config.example.php oauth.php mcp.php admin.php admin.svg logo.svg storage-check.php action.php remote.php src docs lang vendor build/mcpoauth/
           (cd build && zip -qr mcpoauth-candidate.zip mcpoauth)
@@ -444,11 +482,23 @@ jobs:
         run: |
           python3 -m pip install playwright==1.56.0
           python3 -m playwright install --with-deps chromium
-      - name: DokuWiki Mort end-to-end smoke test (including real Chromium)
+      - name: Obtain original latest reviewed DokuWiki installer
+        if: matrix.mort == 'reviewed-latest'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tests/upstream_fixture.py discover --selection reviewed --metadata "$RUNNER_TEMP/upstream.json"
+          python3 tests/upstream_fixture.py download --metadata "$RUNNER_TEMP/upstream.json" --archive "$RUNNER_TEMP/upstream.tgz"
+          echo "MCP_UPSTREAM_METADATA=$RUNNER_TEMP/upstream.json" >> "$GITHUB_ENV"
+          echo "MCP_UPSTREAM_ARCHIVE=$RUNNER_TEMP/upstream.tgz" >> "$GITHUB_ENV"
+      - name: DokuWiki end-to-end smoke test (including real Chromium)
         env:
           MCP_BROWSER_TEST: '1'
           MCP_FILE_IMPORT_TEST: '1'
-          MCP_MIGRATION_TEST: '1'
+          # Historical updaters deliberately reject Mort d; keep their tests on c.
+          MCP_MIGRATION_TEST: ${{ matrix.mort == 'c' && '1' || '0' }}
+          MCP_MORT_FIXTURE: ${{ matrix.mort }}
           MCP_HTTP_LOAD_TEST: '1'
           MCP_HTTP_BACKEND: ${{ matrix.backend }}
         run: |
@@ -470,13 +520,13 @@ jobs:
           printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
           python3 tests/dokuwiki_smoke.py
       - name: Recheck tested candidate before upload
-        if: matrix.php == '8.4' && matrix.backend == 'cli'
+        if: matrix.php == '8.4' && matrix.backend == 'cli' && matrix.mort == 'c'
         run: |
           set -euo pipefail
           (cd build && sha256sum -c mcpoauth-candidate.zip.sha256)
           python3 tests/candidate_manifest.py verify build/mcpoauth-candidate.zip build/candidate-manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.php == '8.4' && matrix.backend == 'cli'
+        if: matrix.php == '8.4' && matrix.backend == 'cli' && matrix.mort == 'c'
         with:
           name: mcpoauth-candidate
           path: |

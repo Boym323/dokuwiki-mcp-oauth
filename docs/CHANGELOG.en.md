@@ -8,6 +8,24 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v1.0.1 – 2026-12-09
+
+- Owner-approved automatic publication for the narrow compatibility patch only: exact published baseline, empty Unreleased, automatic patch increment, synchronized metadata and bilingual changelogs, exact squash provenance, required PR/main CI (dispatch missing runs), immediate published predecessor migration and original artifact with source tree, SHA-256 and draft roundtrip checks. Publish only the exact verified draft ID; no overwrite, rebuild or deployment. Other releases remain manual. Automatic publication and new CI are unverified.
+
+- Owner-approved automatic compatibility approval: only exact VERSION-label changes in original upstream source and installer, pinned predecessor, next patch letter in the same family, exact generated PR, successful required CI and enforced strict branch rules. Separate read-only comparison, no review/protection bypass, no automatic release or installation. Functional changes require maintainer review. Negative regressions added; actual automatic merge and new CI remain unverified.
+
+- Pin the original Mort d SHA-256 from the official GitHub API (discover CI 48387751235, asset 849850335, 4168460 bytes): `7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1`. Daily checks verify unchanged pinned release identity without repeating the full matrix; manual/PR runs retain it. Integration results for the new head are pending.
+
+- Original upstream installer: tag/commit identity, GitHub SHA-256 and size, safe extraction, actual live fixture version. Latest reviewed release on PHP 8.4/8.5 replaces reconstructed Mort d; original Mort c and historical migration tests remain. Daily latest official release check tests both PHP versions in read-only jobs, with a temporary gate only in the test checkout; a separate trusted main job may create a draft compatibility PR with exact commit/digest after PASS, never merge or publish. Missing digest, error or changed metadata block the proposal. GitHub API digest is not an independent signature. Negative archive/registry tests added; new CI and practical draft PR rehearsal not yet evidenced.
+
+- Add direct migration and repeated rollback between the original published v1.0.0 and the candidate on the reviewed Mort c fixture; add syntax checks and invalid-input rejection for the draft staging script. CI results pending.
+
+- Generic manual `prepare-stable-draft.yml` verifies both successful CI runs on exact current main, original artifact, SHA-256, manifest and release notes; derives the tag from VERSION, never rebuilds or publishes. Existing tags/releases, ambiguous API results or unsuccessful CI block staging. Daily read-only upstream surveillance checks identity and fail-closed behavior; new versions are flagged for review, never automatically authorized. CI, review, actual draft staging and publication are not yet evidenced.
+
+- Generic build and manifest derive the version from VERSION; historical installers and metadata-only fixture stay pinned. A central exact-version registry records reviewed upstream commits. A separate Mort d CI profile reconstructs the reviewed exact upstream delta on the pinned c archive, not the original d archive. CI results are not yet evidenced.
+
+- Fix media regression after upgrading DokuWiki to Mort d (target release 1.0.1): add exact `Release 2026-07-14d "Mort"` to the allowlist. [Upstream c→d comparison](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) changes only VERSION and date handling in doku.php. Unknown-version and debug-logging checks, ACL and guard remain unchanged. Positive and negative contract regressions added; CI, Mort d integration verification, independent review and publication not yet evidenced.
+
 - CI/CD (PR #64): restore manual draft staging from the immutable original artifact; PR and main CI passed all seven jobs. No automatic publication or schedule; the earlier workflow successfully staged the draft, published by the maintainer on 2026-12-07. A separate documentation PR synchronizes public guides with the actual release without altering the tag, installer or runtime.
 
 ## v1.0.0 – 2026-12-04

@@ -1,5 +1,8 @@
 # Security policy
 
+**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+
+
 DokuWiki MCP OAuth brokers access to private wiki content and potentially destructive operations. Start with a dedicated non-administrator account, read-only scopes and a disposable test wiki. Keep the upstream MCP endpoint and protected state under the existing native access policy; never expose keys, OAuth databases or backup archives through HTTP. Do not treat metadata-only monitoring as a complete or tamper-evident audit.
 
 ## Supported versions and reporting
@@ -12,7 +15,7 @@ Do not publish tokens, client secrets, private pages, signed file URLs, producti
 
 ## Release assurance
 
-The current [stable release is v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07. Publication and passing automated CI do not establish full production readiness. Independent review of the exact released commit and installer, remediation of high/critical findings and documented acceptance of residual risks remain required for full assurance. See [acceptance status](docs/RELEASE_READINESS.en.md). No guarantee of support for untested versions or hosting environments is implied.
+The historical [stable baseline is v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07. Publication and passing automated CI do not establish full production readiness. Independent review of the exact released commit and installer, remediation of high/critical findings and documented acceptance of residual risks remain required for full assurance. See [acceptance status](docs/RELEASE_READINESS.en.md). No guarantee of support for untested versions or hosting environments is implied.
 
 ## Česky
 

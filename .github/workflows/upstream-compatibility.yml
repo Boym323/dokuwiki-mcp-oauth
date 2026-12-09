@@ -1,0 +1,180 @@
+name: Test official DokuWiki upstream release
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/upstream-compatibility.yml'
+      - 'tests/upstream_fixture.py'
+      - 'tests/test_upstream_fixture.py'
+      - 'tests/propose_upstream_compatibility.py'
+      - 'tests/upstream_auto_policy.py'
+      - 'tests/test_upstream_auto_policy.py'
+      - 'tests/dokuwiki_smoke.py'
+      - 'src/ToolPolicy.php'
+permissions:
+  contents: read
+concurrency:
+  group: upstream-compatibility-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  discover:
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      metadata: ${{ steps.release.outputs.metadata }}
+      propose: ${{ steps.release.outputs.propose }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Discover and verify official release identity
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tests/test_upstream_fixture.py
+          python3 tests/upstream_fixture.py discover --selection latest --metadata "$RUNNER_TEMP/upstream.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          meta=json.loads((Path(os.environ["RUNNER_TEMP"])/"upstream.json").read_text())
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print("metadata="+json.dumps(meta,separators=(",",":")),file=out)
+              print("propose="+str(not (meta["reviewed"] and meta["pinned"])).lower(),file=out)
+          PY
+  test:
+    needs: discover
+    # Scheduled runs only retest a new or unpinned release; PR/manual runs exercise the fixture.
+    if: needs.discover.outputs.propose == 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4','8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, pdo_sqlite, openssl, mbstring, zip, xmlreader, opcache
+          tools: composer:v2
+          coverage: none
+      - name: Validate dependencies and unchanged production policy
+        run: |
+          set -euo pipefail
+          composer validate --no-check-publish
+          composer install --no-interaction --no-dev --prefer-dist
+          git diff --exit-code -- composer.lock
+          composer audit --no-dev
+          php tests/tool_policy.php
+          php tests/api_contract.php
+          python3 tests/test_upstream_fixture.py
+          python3 tests/three_mf_fixture.py "$RUNNER_TEMP/mcpoauth-3mf"
+          echo "MCP_3MF_FIXTURES=$RUNNER_TEMP/mcpoauth-3mf" >> "$GITHUB_ENV"
+          python3 -m pip install playwright==1.56.0
+          python3 -m playwright install --with-deps chromium
+      - name: Download exact original upstream release and prepare temporary gate
+        env:
+          RELEASE_METADATA: ${{ needs.discover.outputs.metadata }}
+          MCP_EPHEMERAL_UPSTREAM_TEST: '1'
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$RELEASE_METADATA" > "$RUNNER_TEMP/upstream.json"
+          python3 tests/upstream_fixture.py download --metadata "$RUNNER_TEMP/upstream.json" --archive "$RUNNER_TEMP/upstream.tgz"
+          if jq -e '.reviewed == false' "$RUNNER_TEMP/upstream.json" >/dev/null; then
+            python3 tests/upstream_fixture.py temporary-gate --metadata "$RUNNER_TEMP/upstream.json"
+          fi
+          echo "MCP_UPSTREAM_ARCHIVE=$RUNNER_TEMP/upstream.tgz" >> "$GITHUB_ENV"
+          echo "MCP_UPSTREAM_METADATA=$RUNNER_TEMP/upstream.json" >> "$GITHUB_ENV"
+      - name: Isolated complete current-plugin smoke suite on original installer
+        env:
+          MCP_BROWSER_TEST: '1'
+          MCP_FILE_IMPORT_TEST: '1'
+          MCP_MIGRATION_TEST: '0'
+          MCP_HTTP_LOAD_TEST: '1'
+          MCP_HTTP_BACKEND: cli
+        run: |
+          set -euo pipefail
+          old_port=$(sysctl -n net.ipv4.ip_unprivileged_port_start)
+          hosts_backup=$(mktemp)
+          cp /etc/hosts "$hosts_backup"
+          cleanup() {
+            sudo cp "$hosts_backup" /etc/hosts
+            sudo ip addr del 93.184.216.34/32 dev lo || true
+            sudo sysctl -w net.ipv4.ip_unprivileged_port_start="$old_port" >/dev/null
+            rm -f "$hosts_backup"
+            git restore -- src/ToolPolicy.php
+          }
+          trap cleanup EXIT
+          sudo ip addr add 93.184.216.34/32 dev lo
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443 >/dev/null
+          printf '\n93.184.216.34 files.example.com\n127.0.0.1 private.example.com\n' | sudo tee -a /etc/hosts >/dev/null
+          python3 tests/dokuwiki_smoke.py
+  eligibility:
+    needs: discover
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.discover.outputs.propose == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      eligible: ${{ steps.policy.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Compare original archives and immutable upstream source trees without executing them
+        id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_METADATA: ${{ needs.discover.outputs.metadata }}
+        run: |
+          set -euo pipefail
+          python3 tests/test_upstream_auto_policy.py
+          printf '%s\n' "$RELEASE_METADATA" > "$RUNNER_TEMP/upstream.json"
+          python3 tests/upstream_auto_policy.py --metadata "$RUNNER_TEMP/upstream.json"
+  propose:
+    needs: [discover, test, eligibility]
+    if: github.repository == 'Boym323/dokuwiki-mcp-oauth' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.discover.outputs.propose == 'true' && needs.test.result == 'success' && needs.eligibility.result == 'success'
+    # Separate fresh trusted runner. No upstream installer, test artifacts,
+    # untrusted checkout, test credentials or executable test output.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Revalidate metadata, prepare draft or progress an exact policy-approved PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_METADATA: ${{ needs.discover.outputs.metadata }}
+          AUTO_ELIGIBLE: ${{ needs.eligibility.outputs.eligible }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$RELEASE_METADATA" > "$RUNNER_TEMP/upstream.json"
+          python3 -B tests/propose_upstream_compatibility.py --metadata "$RUNNER_TEMP/upstream.json" --automatic "$AUTO_ELIGIBLE"
