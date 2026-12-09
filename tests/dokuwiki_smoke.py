@@ -187,6 +187,29 @@ def main():
         assert mort_digest=="7e9b4dcb5ecb91a57f71b9b77dcec7bcf929959881464796611349ed1d183176", "Mort c fixture differs from verified CI baseline"
         print("PASS pinned DokuWiki Mort c fixture SHA-256:",mort_digest,flush=True)
         subprocess.run(["tar","-xzf",str(tar),"-C",str(wiki),"--strip-components=1"],check=True)
+        mort_fixture=os.environ.get("MCP_MORT_FIXTURE","c")
+        assert mort_fixture in ("c","d"), "Unknown DokuWiki fixture"
+        if mort_fixture=="d":
+            # Reconstruct the reviewed d source delta on the pinned c release
+            # archive (including its packaged dependencies); not the d release tarball.
+            reviewed=json.loads(command("php","-r",
+                'require "src/ToolPolicy.php"; echo json_encode(\\DokuWikiMcpOAuth\\ToolPolicy::MEDIA_RELEASES);'))
+            c=reviewed['Release 2026-07-14c "Mort"']
+            d=reviewed['Release 2026-07-14d "Mort"']
+            source=tmp/"mort-source"
+            subprocess.run(["git","init","-q",str(source)],check=True)
+            for commit in (c,d):
+                assert re.fullmatch(r"[a-f0-9]{40}",commit)
+                subprocess.run(["git","-C",str(source),"fetch","--depth","1",
+                    "https://github.com/dokuwiki/dokuwiki.git",commit],check=True)
+                assert command("git","-C",str(source),"rev-parse","FETCH_HEAD")==commit
+            assert set(command("git","-C",str(source),"diff","--name-only",c,d).splitlines())=={"VERSION","doku.php"}
+            for name in ("VERSION","doku.php"):
+                old=subprocess.check_output(["git","-C",str(source),"show",c+":"+name])
+                new=subprocess.check_output(["git","-C",str(source),"show",d+":"+name])
+                assert (wiki/name).read_bytes()==old, "Pinned archive differs from reviewed source: "+name
+                (wiki/name).write_bytes(new)
+            print("PASS Mort d reconstructed from reviewed exact c/d source delta",d,flush=True)
         upstream=wiki/"lib/plugins/mcp"
         upstream_commit="c44faefa170c63435ccd19c3a25e84e2e2a24c53"
         subprocess.run(["git","init","-q",str(upstream)],check=True)
@@ -2715,10 +2738,10 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                             for f in root.rglob("*") if f.is_file() and f!=root/"manager.dat"}==before_rc
                     # The actual build supplied by CI must match every source/package
                     # file from this independently assembled fixture, not just VERSION.
-                    assert CURRENT_VERSION=="1.0.0"
+                    assert re.fullmatch(r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})",CURRENT_VERSION)
                     numeric_candidate=Path(os.environ["MCP_NUMERIC_CANDIDATE_ZIP"]).resolve()
                     with zipfile.ZipFile(numeric_candidate) as z:
-                        assert z.read("mcpoauth/VERSION").strip()==b"1.0.0"
+                        assert z.read("mcpoauth/VERSION").strip()==CURRENT_VERSION.encode("ascii")
                     numeric_manifest=package_files(numeric_candidate)
                     assert numeric_manifest==package_files(rc_zip)
                     print("PASS exact numeric CI candidate matches independently assembled source manifest",flush=True)
@@ -2771,15 +2794,15 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                             baseline_manifest=package_files(archive)
                             # Keep the original metadata-only fixture regression and
                             # additionally exercise the exact built numerical candidate.
-                            for tested_archive,tested_manifest,label in (
-                                (final_fixture,final_manifest,"historical metadata-only fixture"),
-                                (numeric_candidate,numeric_manifest,"actual numeric CI ZIP"),
+                            for tested_archive,tested_manifest,label,target_version in (
+                                (final_fixture,final_manifest,"historical metadata-only fixture","1.0.0"),
+                                (numeric_candidate,numeric_manifest,"actual numeric CI ZIP",CURRENT_VERSION),
                             ):
                                 for mode,from_v,to_v,expected_manifest in (
-                                    ("install",expected,"1.0.0",tested_manifest),
-                                    ("rollback","1.0.0",expected,baseline_manifest),
-                                    ("install",expected,"1.0.0",tested_manifest),
-                                    ("rollback","1.0.0",expected,baseline_manifest),
+                                    ("install",expected,target_version,tested_manifest),
+                                    ("rollback",target_version,expected,baseline_manifest),
+                                    ("install",expected,target_version,tested_manifest),
+                                    ("rollback",target_version,expected,baseline_manifest),
                                 ):
                                     subprocess.run(["php","-d","curl.cainfo="+str(cert),str(ROOT/"tests/updater_migration.php"),
                                         str(moved),mode,from_v,to_v,str(tested_archive)],cwd=str(moved),check=True,timeout=120)

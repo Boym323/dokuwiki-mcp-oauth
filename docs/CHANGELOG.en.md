@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- Generic build and manifest derive the version from VERSION; historical installers and metadata-only fixture stay pinned. A central exact-version registry records reviewed upstream commits. A separate Mort d CI profile reconstructs the reviewed exact upstream delta on the pinned c archive, not the original d archive. CI results are not yet evidenced.
+
 - Fix media regression after upgrading DokuWiki to Mort d (target release 1.0.1): add exact `Release 2026-07-14d "Mort"` to the allowlist. [Upstream c→d comparison](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) changes only VERSION and date handling in doku.php. Unknown-version and debug-logging checks, ACL and guard remain unchanged. Positive and negative contract regressions added; CI, Mort d integration verification, independent review and publication not yet evidenced.
 
 - CI/CD (PR #64): restore manual draft staging from the immutable original artifact; PR and main CI passed all seven jobs. No automatic publication or schedule; the earlier workflow successfully staged the draft, published by the maintainer on 2026-12-07. A separate documentation PR synchronizes public guides with the actual release without altering the tag, installer or runtime.

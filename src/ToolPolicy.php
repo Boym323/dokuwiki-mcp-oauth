@@ -27,14 +27,14 @@ final class ToolPolicy
     public static function isMediaRead(string $name): bool {
         return in_array($name, self::MEDIA_READ, true);
     }
+    // Central exact-version compatibility registry; reviewed upstream commits.
+    // Mort d changes only VERSION and date parsing in doku.php.
+    public const MEDIA_RELEASES = [
+        'Release 2026-07-14c "Mort"' => 'e674707568da10ecfdba47a1c21acccefd168ff9',
+        'Release 2026-07-14d "Mort"' => 'd8f97ebcc93055567a9a9a4ecbb7c825a6230e64',
+    ];
     public static function supportsMediaRead(mixed $version): bool {
-        // Mort c is the inspected media ACL baseline. Mort d changes only VERSION
-        // and date parsing in doku.php, not media ACL or media handling.
-        // Keep unknown versions fail-closed; do not infer support from a prefix.
-        return in_array($version, [
-            'Release 2026-07-14c "Mort"',
-            'Release 2026-07-14d "Mort"',
-        ], true);
+        return is_string($version) && isset(self::MEDIA_RELEASES[$version]);
     }
     private const WRITE = ['core_savePage', 'core_appendPage'];
     private const MEDIA_WRITE = ['core_preflightMediaUpload','core_uploadMedia','core_replaceMedia','core_deleteMedia','core_restoreMedia','core_uploadMediaFile','core_replaceMediaFile','core_pickerUploadMediaFile','core_pickerReplaceMediaFile'];

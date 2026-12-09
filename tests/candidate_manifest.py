@@ -29,7 +29,8 @@ def git(ref):
 def manifest(package):
     require(package.is_file() and 0 < package.stat().st_size <= 16 * 1024**2, "Invalid archive size")
     version = (ROOT / "VERSION").read_text().strip()
-    require(version == "1.0.0", "Only the numeric candidate is accepted")
+    require(bool(re.fullmatch(r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})", version)),
+            "Only a canonical stable numeric candidate is accepted")
     files = {}
     seen = set()
     expanded = 0

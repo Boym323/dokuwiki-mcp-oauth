@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- Obecná sestava a manifest odvozují verzi z VERSION; historické instalační balíčky a metadata-only fixture zůstávají připnuté. Centrální registr přesných verzí obsahuje ověřené upstream commity. Přidán samostatný CI profil Mort d rekonstruovaný z ověřeného c archivu a přesného upstream diffu, nikoli originální d archiv. Výsledky CI zatím nedoloženy.
+
 - Oprava regrese médií po aktualizaci DokuWiki na Mort d (cílové vydání 1.0.1): přesný allowlist doplněn o `Release 2026-07-14d "Mort"`. [Porovnání upstreamu c→d](https://github.com/dokuwiki/dokuwiki/compare/release-2026-07-14c...release-2026-07-14d) mění pouze VERSION a zpracování data v doku.php. Zachována kontrola neznámých verzí, debug logování, ACL a guard. Doplněny kladné i záporné kontraktové regrese; CI, integrační ověření Mort d, nezávislá kontrola a publikace zatím nedoloženy.
 
 - CI/CD (PR #64): obnovena ruční příprava draftu z neměnného původního artefaktu; PR a main CI 7/7 PASS. Automatická publikace ani schedule nepovoleny; starší workflow úspěšně připravilo draft, správce jej zveřejnil 7. 12. 2026. Samostatný dokumentační PR synchronizuje veřejné návody se skutečným vydáním bez změny tagu, ZIPu a runtime.
