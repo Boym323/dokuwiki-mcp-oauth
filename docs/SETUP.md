@@ -3,7 +3,7 @@
 **Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
 
 
-**The current stable release is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
+**The historical verified baseline is [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0), published on 2026-12-07.** Use only the published installation ZIP with verified SHA-256. Validate each new deployment in isolation first; see [readiness](RELEASE_READINESS.en.md).
 
 [Čeština](PRUVODCE.cs.md) | **English**
 
@@ -13,7 +13,7 @@ Guide for v1.0.0; verify the published stable release before installation. Valid
 
 ## 1. Installation
 
-- Download **mcpoauth-v1.0.0.zip** from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
+- Download the installer ZIP matching the latest stable release (historical example: **mcpoauth-v1.0.0.zip**) from [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases), if available. Verify its SHA-256. Do not use the source-code ZIP without dependencies.
 - Upload the ZIP through DokuWiki Extension Manager. Keep the original mcp plugin enabled. Existing v0.1.0 configuration is preserved.
 - Open Administration → MCP OAuth as an authenticated wiki administrator.
 

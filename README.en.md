@@ -7,7 +7,7 @@
 
 [Čeština](README.md) | **English**
 
-**Current stable release: [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) (2026-12-07).** Independent expert review and part of operational acceptance remain open.
+**Historical verified baseline: [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) (2026-12-07).** Independent expert review and part of operational acceptance remain open.
 
 [Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases) · [CI](https://github.com/Boym323/dokuwiki-mcp-oauth/actions) · [Changelog](docs/CHANGELOG.en.md)
 
