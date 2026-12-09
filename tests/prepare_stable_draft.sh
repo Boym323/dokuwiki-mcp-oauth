@@ -4,7 +4,7 @@ set -euo pipefail
 [[ "$GH_REPO" == "Boym323/dokuwiki-mcp-oauth" && "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]
 [[ "$OPERATION" == verify || "$OPERATION" == draft ]]
 [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$OUTER_HASH" =~ ^[0-9a-f]{64}$ && "$INSTALLER_HASH" =~ ^[0-9a-f]{64}$ ]]
-for id in "$CI_RUN" "$COMPAT_RUN" "$ARTIFACT"; do [[ "$id" =~ ^[1-9][0-9]{0,19}$ ]]; done
+for id in "$CI_RUN" "$COMPAT_RUN" "$ARTIFACT"; do [[ "$id" =~ ^[1-9][0-9]{0,14}$ ]]; done
 [[ "$CI_RUN" != "$COMPAT_RUN" ]]
 root=$(git rev-parse --show-toplevel)
 cd "$root"

@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.1 – 2026-12-09
 
+- Add direct migration and repeated rollback between the original published v1.0.0 and the candidate on the reviewed Mort c fixture; add syntax checks and invalid-input rejection for the draft staging script. CI results pending.
+
 - Generic manual `prepare-stable-draft.yml` verifies both successful CI runs on exact current main, original artifact, SHA-256, manifest and release notes; derives the tag from VERSION, never rebuilds or publishes. Existing tags/releases, ambiguous API results or unsuccessful CI block staging. Daily read-only upstream surveillance checks identity and fail-closed behavior; new versions are flagged for review, never automatically authorized. CI, review, actual draft staging and publication are not yet evidenced.
 
 - Generic build and manifest derive the version from VERSION; historical installers and metadata-only fixture stay pinned. A central exact-version registry records reviewed upstream commits. A separate Mort d CI profile reconstructs the reviewed exact upstream delta on the pinned c archive, not the original d archive. CI results are not yet evidenced.

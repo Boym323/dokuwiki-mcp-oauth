@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.1 – 2026-12-09
 
+- Doplněna přímá migrace a opakovaný rollback mezi původní publikovanou v1.0.0 a kandidátem na ověřeném Mort c; přidána kontrola syntaxe a odmítnutí neplatných vstupů publikačního skriptu. Výsledky CI čekají.
+
 - Obecné ruční workflow `prepare-stable-draft.yml` kontroluje dvě úspěšná CI na přesném aktuálním main, originální artefakt, SHA-256, manifest a release notes; odvozuje tag z VERSION, neprovádí rebuild ani publikaci. Při existujícím tagu/release, nejasné API odpovědi nebo neúspěšných testech odmítne draft. Denní čtecí kontrola upstream vydání ověřuje identitu a fail-closed chování; nové verze pouze hlásí k revizi, automaticky je nepovoluje. Výsledky CI, review, skutečný draft a publikace zatím nedoloženy.
 
 - Obecná sestava a manifest odvozují verzi z VERSION; historické instalační balíčky a metadata-only fixture zůstávají připnuté. Centrální registr přesných verzí obsahuje ověřené upstream commity. Přidán samostatný CI profil Mort d rekonstruovaný z ověřeného c archivu a přesného upstream diffu, nikoli originální d archiv. Výsledky CI zatím nedoloženy.

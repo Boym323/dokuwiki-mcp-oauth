@@ -2764,7 +2764,15 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     assert {p for p in original_manifest if original_manifest[p]!=final_manifest[p]}=={"VERSION","plugin.info.txt"}
                     # Offline, exact-tree replacement with real published backup.
                     # Never apply this to a running wiki or use a production token.
-                    for archive,expected in ((rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION),(published_rc,"1.0.0-rc.1")):
+                    stable100=Path(os.environ["MCP_STABLE_100_ZIP"]).resolve()
+                    assert hashlib.sha256(stable100.read_bytes()).hexdigest()=="156434385df23c10d7374a26ec19ce96636dec41c207860c1517e58a939c77fa"
+                    with zipfile.ZipFile(stable100) as z:
+                        assert z.read("mcpoauth/VERSION").strip()==b"1.0.0"
+                    baselines=[(rc_zip,CURRENT_VERSION),(candidate_zip,"0.8.2"),(rc_zip,CURRENT_VERSION)]
+                    if tuple(map(int,CURRENT_VERSION.split(".")))>(1,0,0):
+                        baselines.append((stable100,"1.0.0"))
+                    baselines.append((published_rc,"1.0.0-rc.1"))
+                    for archive,expected in baselines:
                         os.killpg(proc.pid,signal.SIGTERM)
                         proc.wait(timeout=10)
                         state_files=[moved/"data/mcpoauth"/n for n in ("local.php","private.pem","public.pem","oauth.sqlite")]
@@ -2790,14 +2798,14 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         print("PASS offline exact code replacement, OAuth state and ACL",expected,flush=True)
                         # Rehearse both supported starting points, using their
                         # actual published code. Keep both candidate and fixture isolated.
-                        if archive in (candidate_zip,published_rc):
+                        if archive in (candidate_zip,published_rc,stable100):
                             baseline_manifest=package_files(archive)
                             # Keep the original metadata-only fixture regression and
                             # additionally exercise the exact built numerical candidate.
-                            for tested_archive,tested_manifest,label,target_version in (
-                                (final_fixture,final_manifest,"historical metadata-only fixture","1.0.0"),
-                                (numeric_candidate,numeric_manifest,"actual numeric CI ZIP",CURRENT_VERSION),
-                            ):
+                            rehearsals=[(numeric_candidate,numeric_manifest,"actual numeric CI ZIP",CURRENT_VERSION)]
+                            if archive!=stable100:
+                                rehearsals.insert(0,(final_fixture,final_manifest,"historical metadata-only fixture","1.0.0"))
+                            for tested_archive,tested_manifest,label,target_version in rehearsals:
                                 for mode,from_v,to_v,expected_manifest in (
                                     ("install",expected,target_version,tested_manifest),
                                     ("rollback",target_version,expected,baseline_manifest),
