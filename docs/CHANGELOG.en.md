@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.1 – 2026-12-09
 
+- Restore automatic ordinary release publication after explicit owner authorization: exact squash merge approval marker, PR/version/head binding, tree equality, successful PR and main CI, original artifact, SHA-256, verified draft and publication of its exact ID. An ordinary merge without the marker publishes nothing. No automatic installation or asset overwrite. Live publication rehearsal is pending.
+
 - Owner-approved automatic publication for the narrow compatibility patch only: exact published baseline, empty Unreleased, automatic patch increment, synchronized metadata and bilingual changelogs, exact squash provenance, required PR/main CI (dispatch missing runs), immediate published predecessor migration and original artifact with source tree, SHA-256 and draft roundtrip checks. Publish only the exact verified draft ID; no overwrite, rebuild or deployment. Other releases remain manual. Automatic publication and new CI are unverified.
 
 - Owner-approved automatic compatibility approval: only exact VERSION-label changes in original upstream source and installer, pinned predecessor, next patch letter in the same family, exact generated PR, successful required CI and enforced strict branch rules. Separate read-only comparison, no review/protection bypass, no automatic release or installation. Functional changes require maintainer review. Negative regressions added; actual automatic merge and new CI remain unverified.
