@@ -54,6 +54,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
     deny_data = False
     native_intent_hook = None
     native_read_hook = None
+    native_unavailable = False
     def log_message(self, *_):
         pass
     def do_GET(self):
@@ -86,6 +87,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             payload=json.loads(body)
             if payload.get("params",{}).get("name")=="plugin_mcpoauth_executeMediaIntent":
                 hook(payload["params"]["arguments"]["nonce"])
+        if type(self).native_unavailable and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
+            self.send_response(503);self.send_header("Content-Length","0");self.end_headers();return
         read_hook=type(self).native_read_hook
         if read_hook is not None and body and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
             payload=json.loads(body)
@@ -1970,6 +1973,65 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         assert read.result(timeout=90)=="Before migration"
                     assert result(tool("core_getPage",{"page":"playground:mcpoauth_small_pool"},token))=="Isolated portable FPM fixture"
                     print("PASS portable storage with four FPM workers, concurrent page read/write and static data deny",flush=True)
+                    # Controlled upstream delay and two admitted public requests.
+                    # Never create a saturated deadlock in the production service.
+                    def delayed_native(called):
+                        if called in ("core_whoAmI","core_getPage","core_savePage"):
+                            time.sleep(.10)
+                    latencies=[]
+                    def timed(fn):
+                        started=time.monotonic()
+                        value=fn()
+                        return value,round((time.monotonic()-started)*1000,3)
+                    Proxy.native_read_hook=delayed_native
+                    try:
+                        for index in range(4):
+                            target="playground:mcpoauth_capacity_"+str(index)
+                            sync=threading.Barrier(2)
+                            def write_one():
+                                sync.wait(timeout=10)
+                                return result(tool("core_savePage",{"page":target,"text":"Capacity fixture "+str(index),
+                                    "expected_revision":0,"expected_hash":""},token))
+                            def read_one():
+                                sync.wait(timeout=10)
+                                return result(tool("core_getPage",{"page":ppage},token))
+                            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                                a=pool.submit(timed,write_one);b=pool.submit(timed,read_one)
+                                _,write_ms=a.result(timeout=90)
+                                read_value,read_ms=b.result(timeout=90)
+                            assert read_value=="Before migration"
+                            assert result(tool("core_getPage",{"page":target},token))=="Capacity fixture "+str(index)
+                            latencies.extend([write_ms,read_ms])
+                    finally:Proxy.native_read_hook=None
+                    # Synthetic upstream unavailability must fail closed, not mutate.
+                    unavailable_page="playground:mcpoauth_capacity_unavailable"
+                    Proxy.native_unavailable=True
+                    try:
+                        status(rpc(MCP,"tools/call",{"name":"core_getPage","arguments":{"page":ppage}},token),500,"small pool native outage read")
+                        status(rpc(MCP,"tools/call",{"name":"core_savePage","arguments":{"page":unavailable_page,
+                            "text":"Never written","expected_revision":0,"expected_hash":""}},token),500,"small pool native outage write")
+                        assert not (wiki/"data/pages/playground/mcpoauth_capacity_unavailable.txt").exists()
+                    finally:Proxy.native_unavailable=False
+                    assert result(tool("core_getPage",{"page":ppage},token))=="Before migration"
+                    # Linux runner only: sum resident memory of the four FPM pool workers,
+                    # not a PSS measurement and not a production memory limit.
+                    def descendants(pid):
+                        try: children=[int(p) for p in (Path("/proc")/str(pid)/"task"/str(pid)/"children").read_text().split()]
+                        except OSError:return []
+                        return children+[child for p in children for child in descendants(p)]
+                    worker_rss=[]
+                    for pid in descendants(proc.pid):
+                        try:
+                            info=(Path("/proc")/str(pid)/"cmdline").read_bytes()
+                            if b"php-fpm: pool fixture" not in info:continue
+                            status_text=(Path("/proc")/str(pid)/"status").read_text()
+                            rss=re.search(r"(?m)^VmRSS:\s+(\d+) kB$",status_text)
+                            if rss:worker_rss.append(int(rss.group(1)))
+                        except OSError:pass
+                    ordered=sorted(latencies)
+                    print("PASS small pool capacity "+json.dumps({"workers":4,"concurrent_public":2,"controlled_delay_ms":100,
+                        "samples":len(ordered),"p95_ms":ordered[(95*len(ordered)+99)//100-1],"max_ms":max(ordered),
+                        "worker_rss_kib":worker_rss,"rss_complete":len(worker_rss)==4,"native_failure_recovery":True}),flush=True)
                     os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10)
                     proc=start_backend(wiki,20,logf)
                     for _ in range(40):

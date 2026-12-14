@@ -13,6 +13,10 @@ ChatGPT uses HTTPS OAuth PKCE via oauth.php, then bearer-authenticated JSON-RPC 
 | admin.php, Storage, Updater | Wizard, private configuration, diagnostics and verified updates |
 | Monitoring | Best-effort metadata/lock audit |
 
+## PHP capacity (unreleased)
+
+Portable storage verifies HTTP protection and the proxy subsequently performs nested native HTTPS RPC. Reserve capacity for native workers and ordinary web traffic; as a conservative starting point keep concurrent public MCP/OAuth requests below half the available PHP workers, or use separate pools. This is not a universal SLA or proof for streams; measure transfer sizes/durations, CPU, RSS/PSS and disk availability separately. An isolated CI profile with four FPM workers and two public requests exercises read/write with injected native RPC delay, fail-closed behavior on 503 and recovery. It prints sample count, p95/max and available worker RSS samples; it does not establish production DSM capacity or complete pool exhaustion behavior. Never disable HTTP storage protection for capacity.
+
 ## Durable decisions
 
 - Default read-only; broader grants are explicit opt-in and retain native ACL.

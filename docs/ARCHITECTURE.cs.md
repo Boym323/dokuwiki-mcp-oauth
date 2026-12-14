@@ -29,6 +29,10 @@ Dva PHP požadavky mohou běžet současně pro jednu MCP operaci. Proxy nesmí 
 | admin.php, Storage, Updater | Průvodce, chráněná konfigurace, diagnostika a ověřené aktualizace |
 | Monitoring | Best-effort audit metadat a nativních zámků |
 
+## Kapacita PHP (nevydáno)
+
+Přenositelné úložiště ověřuje HTTP ochranu a proxy následně provádí vnořené nativní HTTPS RPC. Rezervujte kapacitu pro nativní workery a běžný web; jako konzervativní výchozí bod omezte souběžné veřejné MCP/OAuth požadavky pod polovinu dostupných PHP workerů, případně použijte oddělené pooly. Není to univerzální SLA ani důkaz pro streamy; velikost a dobu přenosů, CPU, RSS/PSS a dostupnost disku měřte zvlášť. Izolovaný CI profil se čtyřmi FPM workery a dvěma veřejnými požadavky ověřuje čtení/zápis při umělém zpoždění nativního RPC, fail-closed při 503 a následné zotavení. Vypisuje počet měření, p95/max a dostupný RSS vzorek workerů; neověřuje produkční DSM ani vyčerpání celého poolu. HTTP ochranu nikdy nevypínejte kvůli kapacitě.
+
 ## Trvalá rozhodnutí
 
 - Výchozí režim pouze čtení; širší oprávnění jsou explicitní opt-in a nadále podléhají nativní ACL.
