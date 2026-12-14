@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- #73: Successful OAuth exchanges remove up to 256 expired records in the same transaction, creating an expiry index on existing SQLite databases. Unexpired revoked tokens remain available for replay detection. Added migration, bounded cleanup and rollback regression tests; CI not yet verified.
+
 ## v1.0.1 – 2026-12-09
 
 - Second live promotion attempt in PR #68 reached PR evidence artifact download; GitHub rejected octet-stream on the Actions ZIP endpoint (HTTP 415). Separate Accept media types for Actions ZIP and release assets, add a download timeout and rehearse the same publisher verifier in mandatory read-only artifact_roundtrip CI, including source bytes and equality of both download transports. No authorization or integrity check weakened; new rehearsal pending.

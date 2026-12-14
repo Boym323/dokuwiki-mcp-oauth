@@ -35,6 +35,7 @@ Dva PHP požadavky mohou běžet současně pro jednu MCP operaci. Proxy nesmí 
 - Přenositelné úložiště @data/mcpoauth pouze po ověření ochrany všech datových cest; externí privátní adresář je alternativa.
 - Stránky měnit s revizí a hashem; média se SHA-256 a preconditions dle operace. Po nejednoznačném výsledku znovu načíst stav, ne slepě opakovat.
 - Diskový import je volitelný a omezený jednou staging lane; mediální guard koordinuje prověřené nativní cesty. Neznámé verze a syntaxe se nepovolují automaticky.
+- Evidence OAuth se po úspěšné výměně tokenu průběžně uklízí po nejvýše 256 expirovaných záznamech ve stejné transakci. První úspěšná výměna vytvoří index expirace i ve starší databázi; neexpirované revokované záznamy zůstávají zachovány. Bez úspěšných výměn se úklid nespouští; soubor SQLite se automaticky nezmenšuje, uvolněné stránky lze znovu využít.
 - Aktualizace nemá měnit ACL nebo OAuth stav bez explicitního důvodu. Kódový rollback není obnova dat.
 
 Podrobnosti: [API](API.cs.md), [hrozby](THREAT_MODEL.cs.md), [média](MEDIA.cs.md), [migrace](MIGRACE.cs.md), [monitoring](MONITORING.cs.md). Významné změny architektury zdůvodnit v PR (kontext, alternativy, rozhodnutí, důsledky, důkaz).

@@ -19,6 +19,7 @@ ChatGPT uses HTTPS OAuth PKCE via oauth.php, then bearer-authenticated JSON-RPC 
 - Portable @data/mcpoauth requires protection of every data path; an external private directory is an alternative.
 - Page writes use revision/hash; media operations use SHA-256 and operation-specific preconditions. Re-read state after ambiguous mutations.
 - Disk import is opt-in and single-lane; media guard coordinates reviewed native paths. Do not automatically allow unknown versions or syntax.
+- OAuth retention removes up to 256 expired records after each successful token exchange in the same transaction. The first successful exchange creates an expiry index on existing databases; unexpired revoked records are retained. Cleanup does not run without successful exchanges; the SQLite file is not automatically shrunk and freed pages can be reused.
 - Updates must not alter ACL/OAuth state without explicit reason. Code rollback does not restore data.
 
 See [API](API.en.md), [threat model](THREAT_MODEL.en.md), [media](MEDIA.md), [migration](MIGRATION.md), [monitoring](MONITORING.en.md). Significant decisions belong in PRs with context, alternatives, decision, consequences and evidence. The [Czech version](ARCHITECTURE.cs.md) includes the flow diagram.

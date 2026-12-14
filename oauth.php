@@ -100,6 +100,7 @@ try {
         try {
             $store->db->beginTransaction();
             $response=$server->respondToAccessTokenRequest($request,new Response());
+            $store->pruneExpired();
             $store->db->commit();
         } catch(Throwable $e) {
             if($store->db->inTransaction()) $store->db->rollBack();

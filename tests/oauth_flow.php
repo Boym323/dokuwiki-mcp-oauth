@@ -27,7 +27,39 @@ try {
     $cfg=['state_dir'=>$dir,'client_id'=>'test-chat','client_secret_hash'=>password_hash($secret,PASSWORD_DEFAULT),
       'user'=>'mcp_agent','redirect_uri'=>'https://client.example.invalid/callback','resource'=>'https://wiki.example.invalid/mcp',
       'enable_writes'=>true,'write_pages'=>['test'],'upstream_token'=>'fake'];
+    // An existing pre-retention database must migrate without changing token rows.
+    $legacy=new PDO('sqlite:'.$dir.'/oauth.sqlite');
+    $legacy->exec('CREATE TABLE tokens (kind TEXT NOT NULL, id TEXT NOT NULL, expires INTEGER NOT NULL,
+        binding TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(kind,id))');
+    $seed=$legacy->prepare('INSERT INTO tokens(kind,id,expires,binding,revoked) VALUES(?,?,?,?,?)');
+    $now=time();
+    for($i=0;$i<260;$i++) $seed->execute(['refresh','expired-'.$i,$now-60,'legacy',$i%2]);
+    $seed->execute(['code','expired-boundary',$now,'legacy',0]);
+    $seed->execute(['refresh','live',$now+3600,'legacy',0]);
+    $seed->execute(['refresh','revoked-live',$now+3600,'legacy',1]);
+    unset($seed,$legacy);
     $store=new Store($cfg);
+    $count=static fn():int=>(int)$store->db->query('SELECT COUNT(*) FROM tokens')->fetchColumn();
+    check($count()===263,'legacy token rows preserved on open');
+    try {
+        $store->pruneExpired();
+        throw new RuntimeException('FAIL retention without transaction');
+    } catch(LogicException) {check(true,'retention requires transaction');}
+    $store->db->beginTransaction();
+    check($store->pruneExpired()===256&&$count()===7,'bounded retention batch');
+    $store->db->rollBack();
+    check($count()===263,'retention rollback preserves legacy rows');
+    $store->db->beginTransaction();
+    check($store->pruneExpired()===256,'retention after rollback');
+    $store->db->commit();
+    $store->db->beginTransaction();
+    check($store->pruneExpired()===5,'retention removes remaining expired rows');
+    $store->db->commit();
+    check($count()===2,'unexpired rows retained');
+    check((int)$store->db->query("SELECT revoked FROM tokens WHERE id='revoked-live'")->fetchColumn()===1,
+        'unexpired revoked token retained');
+    check((int)$store->db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='tokens_expires_idx'")->fetchColumn()===1,
+        'expiry index created on legacy database');
     $server=new AuthorizationServer($store,$store,$store,$dir.'/private.pem',bin2hex(random_bytes(32)));
     $grant=new AuthCodeGrant($store,$store,new DateInterval('PT3M'));
     $grant->setRefreshTokenTTL(new DateInterval('P7D'));
@@ -56,6 +88,7 @@ try {
         try {
             $r=$server->respondToAccessTokenRequest((new ServerRequest('POST','https://wiki.example.invalid/token',
                 ['Content-Type'=>'application/x-www-form-urlencoded']))->withParsedBody($body),new Response());
+            $store->pruneExpired();
             $store->db->commit();
             return json_decode((string)$r->getBody(),true,512,JSON_THROW_ON_ERROR);
         } catch(Throwable $e) {
