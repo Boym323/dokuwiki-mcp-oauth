@@ -547,6 +547,15 @@ $conf['mediarevisions']=1;
                 status(req(meta["token_endpoint"],body),400,"authorization code reuse denied")
                 status(rpc(MCP,"tools/list",token=native),401,"native token not an OAuth token")
                 assert token!=native
+                security_paths=list(state.glob("monitor-security-????-??-??.txt"))
+                assert security_paths
+                security_rows=[]
+                for p in security_paths:
+                    assert p.stat().st_mode&0o777==0o600 and p.stat().st_size<=65536
+                    security_rows.extend(json.loads(row) for row in p.read_text().splitlines() if row)
+                assert {"security_token_denied","security_origin_denied","security_oauth_exchange_denied","security_consent_denied"} <= {r["method"] for r in security_rows}
+                assert all(r["tool"]=="" and r["outcome"]=="http_error" and all(r[k]==0 for k in ("in","out","ms","media_in","media_out","guard_hits","hold_ms")) for r in security_rows)
+                print("PASS isolated security telemetry from real HTTP rejections",flush=True)
                 if apache_probe:
                     from apache_tls_fixture import check_apache
                     check_apache(wiki,state,cert,certkey,token,native,USER,ISSUER,MCP)
