@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- #71: Automatic compatibility exception requires effective main protection (PR, no force push/deletion) and strict current checks for all nine CI jobs; corrected recommended check names and added negative tests. Actual GitHub settings remain unchanged.
+
 ## v1.0.1 – 2026-12-09
 
 - Second live promotion attempt in PR #68 reached PR evidence artifact download; GitHub rejected octet-stream on the Actions ZIP endpoint (HTTP 415). Separate Accept media types for Actions ZIP and release assets, add a download timeout and rehearse the same publisher verifier in mandatory read-only artifact_roundtrip CI, including source bytes and equality of both download transports. No authorization or integrity check weakened; new rehearsal pending.
