@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- #75: Volitelný profil Nginx s oddělenými a souhrnnými limity OAuth/MCP, odpovědí 429 a Retry-After; izolovaný test používá dokumentovanou konfiguraci. Produkční kapacita a skutečný proxy profil vyžadují ověření.
+
 ## v1.0.1 – 2026-12-09
 
 - Druhá praktická zkouška PR #68 dosáhla stažení důkazního PR artefaktu; GitHub odmítl octet-stream na Actions ZIP endpointu (HTTP 415). Odděleny typy Accept pro Actions ZIP a release assety, přidán limit stažení a přímá read-only zkouška stejného publikačního verifikátoru v povinné artifact_roundtrip CI včetně shody zdrojových bajtů a obou transportů. Bez oslabení autorizace či kontrol integrity; nová zkouška zatím čeká.
