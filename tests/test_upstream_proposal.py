@@ -30,7 +30,32 @@ def main():
         try: next_version(value)
         except ValueError: pass
         else: raise AssertionError(value)
-    auto=expected_files(meta,"123","2026-12-09")
+    # Manual PRs legitimately contain Unreleased entries. Exercise both policies
+    # using isolated fixtures, not the current working tree's release state.
+    from pathlib import Path
+    root=Path(__file__).resolve().parents[1]
+    anchors={"docs/CHANGELOG.md":"## Nevydáno\n","docs/CHANGELOG.en.md":"## Unreleased\n"}
+    def clean_read(name):
+        text=(root/name).read_text()
+        if name in anchors:
+            anchor=anchors[name]
+            prefix,tail=text.split(anchor,1)
+            first=tail.index("## v")
+            return prefix+anchor+"\n"+tail[first:]
+        return text
+    def dirty_read(name):
+        text=clean_read(name)
+        if name in anchors:
+            anchor=anchors[name]
+            return text.replace(anchor,anchor+"\n- Manual change fixture.\n",1)
+        return text
+    try:
+        expected_files(meta,"123","2026-12-09",read=dirty_read)
+    except ValueError as exc:
+        assert str(exc)=="Unreleased entries require manual release"
+    else:
+        raise AssertionError("manual changes must block automatic release")
+    auto=expected_files(meta,"123","2026-12-09",read=clean_read)
     assert set(auto)==set(files)|set(EXTRA_FILES)
     assert auto["VERSION"]==next_version((__import__("pathlib").Path(__file__).resolve().parents[1]/"VERSION").read_text().strip())+"\n"
     assert expected_commit(meta,"123",True).endswith("[auto-patch]")
