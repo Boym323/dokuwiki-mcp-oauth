@@ -426,6 +426,7 @@ jobs:
           python3 tests/test_upstream_proposal.py
           python3 tests/test_auto_compat_release.py
           python3 tests/test_publish_approved_release.py
+          python3 tests/test_signed_provenance.py
           python3 tests/test_prepare_stable_draft.py
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
