@@ -421,13 +421,13 @@ final class MediaMutation {
         // denied pages, without returning their names or contents to the caller.
         $root=realpath($conf['datadir']);
         if(!$root) self::referenceBlocked('data_root_unavailable');
-        $count=0;$total=0;$deadline=microtime(true)+10;
+        $count=0;$total=0;$deadline=hrtime(true)+10000000000;
         $basename=strtolower(substr($id,strrpos($id,':')+1));
         $keep=$ID;$wrapVerified=null;
         try {
             $it=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
             foreach($it as $entry) {
-                if(microtime(true)>$deadline) self::referenceBlocked('deadline');
+                if(hrtime(true)>$deadline) self::referenceBlocked('deadline');
                 if($entry->isLink()) self::referenceBlocked('symlink');
                 if($entry->isDir()) continue;
                 if(!$entry->isFile()) self::referenceBlocked('non_regular_entry');
@@ -448,7 +448,7 @@ final class MediaMutation {
                 $instructions=p_get_instructions($raw);
                 if(!is_array($instructions)) self::referenceBlocked('parser_result_invalid');
                 self::inspectInstructions($instructions,$page,$id,$wrapVerified);
-                if(microtime(true)>$deadline) self::referenceBlocked('deadline');
+                if(hrtime(true)>$deadline) self::referenceBlocked('deadline');
             }
         } catch(MediaMutationException $e) {throw $e;}
         catch(\Throwable) {self::referenceBlocked('scan_exception');}

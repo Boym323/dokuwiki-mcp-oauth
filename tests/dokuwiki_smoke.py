@@ -1193,6 +1193,40 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert checked["ready"] and checked["source_revision"]==ms["revision"] and checked["source_sha256"]==ms["sha256"]
                 assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
                 assert not (wiki/"data/media/mediawrite/move-target.png").exists()
+                # Read-only scalability fixture: never use production content.
+                scan_dir=wiki/"data/pages/secret/mcpoauth_scan_fixture"
+                scan_dir.mkdir()
+                scan_samples=[]
+                try:
+                    for count in (100,500):
+                        for i in range(len(list(scan_dir.glob("*.txt"))),count):
+                            (scan_dir/("page_"+str(i)+".txt")).write_text("====== Synthetic fixture ======\nPlain reference-free syntax.\n")
+                        started=time.monotonic()
+                        checked=result(tool("core_preflightMediaMove",move_check,mt))
+                        assert checked["ready"]
+                        scan_samples.append({"additional_pages":count,"elapsed_ms":round((time.monotonic()-started)*1000,3)})
+                    # A hidden oversized page must fail closed even if it has no
+                    # literal reference, and must not reveal any path or syntax.
+                    oversize=scan_dir/"oversize.txt"
+                    oversize.write_bytes(b"x"*(1048576+1))
+                    blocked=tool("core_preflightMediaMove",move_check,mt)
+                    rejected(blocked,"oversized hidden page prevents destructive preflight")
+                    assert "media_reference_check_incomplete" in json.dumps(blocked)
+                    assert "oversize.txt" not in json.dumps(blocked)
+                    oversize.unlink()
+                    for i in range(500,5001):
+                        (scan_dir/("page_"+str(i)+".txt")).write_text("fixture\n")
+                    started=time.monotonic()
+                    blocked=tool("core_preflightMediaMove",move_check,mt)
+                    rejected(blocked,"reference scan budget exhausted safely")
+                    assert "media_reference_check_incomplete" in json.dumps(blocked)
+                    assert "mcpoauth_scan_fixture" not in json.dumps(blocked)
+                    scan_samples.append({"additional_pages":5001,"elapsed_ms":round((time.monotonic()-started)*1000,3),"blocked":True})
+                    assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
+                    assert not (wiki/"data/media/mediawrite/move-target.png").exists()
+                finally:shutil.rmtree(scan_dir)
+                assert result(tool("core_preflightMediaMove",move_check,mt))["ready"]
+                print("PASS reference scan scale and fail-closed recovery "+json.dumps(scan_samples),flush=True)
                 # Alter one byte of an already-installed source file, keeping
                 # size and plugin.info date. Hash validation must fail closed.
                 wrap_helper=wrap/"helper.php";original_wrap_helper=wrap_helper.read_bytes()
