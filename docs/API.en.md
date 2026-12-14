@@ -20,6 +20,7 @@ The 43-name baseline is tested across all 32 combinations of five scopes (tests/
 
 - JSON-RPC 2.0 lifecycle: initialize, ping, notifications/initialized, notifications/cancelled, tools/list, tools/call; resources/list and resources/read only for the static picker `ui://mcpoauth/media-picker.html`. Private native intents are not public API.
 - Unauthenticated calls require OAuth; missing scopes never authorize operations. ACL denial, JSON-RPC error and tool isError differ from HTTP success. See [troubleshooting](TROUBLESHOOTING.md).
+- Save/append confirmation requires matching normalized content and native MD5, with a current revision check after read-back. Native MD5 hashes trimmed text, so full text is checked as well. If a plugin or dynamic template changes the content, the result may be unconfirmed even after a write. Re-read state after such a response; never automatically repeat append. This is not an atomic transaction with external editors.
 - Read current content, revision and MD5 before page changes; creation, edit and explicit deletion have different preconditions. Deletion requires confirm; wildcard is policy, not a request ID.
 - Check destination policy, format, revision and SHA-256 before media mutations. Move requires confirmation; batches are not atomic. After timeout or media_guard_busy re-read state before retrying. See [media](MEDIA.md).
 - Tool, scope and argument changes require contract/schema review, bilingual docs and negative tests; actual client acceptance remains separate.

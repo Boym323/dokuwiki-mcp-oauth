@@ -46,6 +46,20 @@ final class Upstream {
         if(json_last_error()===JSON_ERROR_NONE&&is_array($decoded)&&($decoded['ok']??null)===false&&($decoded['error']??null)==='media_guard_busy'&&class_exists(Monitoring::class,false)) Monitoring::guardBusy();
         return json_last_error()===JSON_ERROR_NONE?$decoded:$text;
     }
+    /** Page syntax is opaque text, even when it happens to contain valid JSON. */
+    private function rawPage(string $page,int $revision=0): string {
+        $r=$this->rpc(['jsonrpc'=>'2.0','id'=>1,'method'=>'tools/call',
+            'params'=>['name'=>'core_getPage','arguments'=>['page'=>$page,'rev'=>$revision]]]);
+        $result=$r['result']??null;
+        $text=$result->content[0]->text??null;
+        if(($result->isError??true)!==false||!is_string($text))
+            throw new WikiToolException('page_readback_failed');
+        return $text;
+    }
+    private static function matchesPageInfo(mixed $info,string $page,string $hash): bool {
+        return is_array($info)&&($info['id']??null)===$page&&is_int($info['revision']??null)&&
+            $info['revision']>0&&is_string($info['hash']??null)&&hash_equals($hash,$info['hash']);
+    }
     // Limit inline content rather than treating the RPC response cap as a file limit.
     public const MEDIA_INLINE_LIMIT=65536;
     public const MEDIA_EXPORT_LIMIT=1048576;
@@ -171,10 +185,39 @@ final class Upstream {
                 error_log('mcpoauth: delete confirmed page='.$page.' archived_revision='.$revision);
                 return;
             }
+            // Native savePage normalizes line endings/UTF-8; appendPage prepends
+            // the current getPage syntax (including any creation template).
+            // Use raw text rather than call(), which decodes JSON-looking text.
+            $base='';
+            if($name==='core_appendPage') {
+                $base=$this->rawPage($page);
+                if($revision!==0&&!hash_equals($hash,md5(trim(cleanText($base)))))
+                    throw new WikiToolException('revision_conflict');
+                if($revision!==0) {
+                    $check=$this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);
+                    if(!self::matchesPageInfo($check,$page,$hash)||$check['revision']!==$revision)
+                        throw new WikiToolException('revision_conflict');
+                }
+            }
+            $expected=cleanText($base.$args['text']);
+            if(trim($expected)==='') throw new WikiToolException('write_page_denied');
+            $expectedHash=md5(trim($expected)); // DokuWiki Page::calculateHash
             $args['summary']='MCP: '.substr($args['summary']??'documentation update',0,200);
             if($this->call($name,$args)!==1) throw new WikiToolException('write_not_confirmed');
-            $after=$this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);
-            if(!is_array($after)||($after['revision']??0)===0) throw new WikiToolException('write_confirmation_failed');
+            try {
+                $after=$this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);
+                if(!self::matchesPageInfo($after,$page,$expectedHash)||
+                    $this->rawPage($page,$after['revision'])!==$expected)
+                    throw new WikiToolException('write_confirmation_failed');
+                // A native save may release its own wiki lock. Re-check the
+                // current revision after reading the pinned revision, including no-op.
+                $current=$this->call('core_getPageInfo',['page'=>$page,'hash'=>true]);
+                if(!self::matchesPageInfo($current,$page,$expectedHash)||$current['revision']!==$after['revision'])
+                    throw new WikiToolException('write_confirmation_failed');
+            } catch(\Throwable) {
+                // A mutation may already have taken place: do not retry it.
+                throw new WikiToolException('write_confirmation_failed');
+            }
             // No text, credentials, or request body in audit logs.
             error_log('mcpoauth: write confirmed page='.$page.' revision='.(int)$after['revision']);
         } finally {

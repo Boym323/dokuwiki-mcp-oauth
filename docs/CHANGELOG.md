@@ -8,6 +8,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- #72: Potvrzení zápisu stránky nově vyžaduje shodu očekávaného normalizovaného textu a nativního MD5 i kontrolu revize po read-back. Nejistá mutace se automaticky neopakuje; přidány pozitivní i negativní integrační testy. CI dosud neověřeno.
+
 ## v1.0.1 – 2026-12-09
 
 - Druhá praktická zkouška PR #68 dosáhla stažení důkazního PR artefaktu; GitHub odmítl octet-stream na Actions ZIP endpointu (HTTP 415). Odděleny typy Accept pro Actions ZIP a release assety, přidán limit stažení a přímá read-only zkouška stejného publikačního verifikátoru v povinné artifact_roundtrip CI včetně shody zdrojových bajtů a obou transportů. Bez oslabení autorizace či kontrol integrity; nová zkouška zatím čeká.

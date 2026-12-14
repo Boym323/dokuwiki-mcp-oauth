@@ -1295,6 +1295,36 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 result(tool("core_appendPage",change,token));print("PASS update with revision",flush=True)
                 assert "Second version" in result(tool("core_getPage",{"page":page},token))
                 rejected(tool("core_appendPage",change,token),"stale revision rejected")
+                # Exact normalized read-back, including JSON-looking syntax and no-op.
+                raw='{"fixture":true}'
+                def save_fixture(text):
+                    current=result(tool("core_getPageInfo",{"page":page},token))
+                    return tool("core_savePage",{"page":page,"text":text,"expected_revision":current["revision"],"expected_hash":current["hash"]},token)
+                result(save_fixture(raw))
+                assert tool("core_getPage",{"page":page},token)["result"]["content"][0]["text"]==raw
+                result(save_fixture(raw))
+                current=result(tool("core_getPageInfo",{"page":page},token))
+                result(tool("core_appendPage",{"page":page,"text":"\r\nNormalized tail\r","expected_revision":current["revision"],"expected_hash":current["hash"]},token))
+                assert tool("core_getPage",{"page":page},token)["result"]["content"][0]["text"]==raw+"\nNormalized tail\n"
+                # Fault injection in the isolated fixture: native save returns
+                # success, but the persisted content changes before confirmation.
+                native_saved=[]
+                def corrupt_readback(called):
+                    if called=="core_savePage":
+                        native_saved.append(True)
+                    elif called=="core_getPageInfo" and native_saved==[True]:
+                        (wiki/"data/pages/playground/mcpoauth_fixture.txt").write_text("Different persisted fixture")
+                        native_saved.append(False)
+                Proxy.native_read_hook=corrupt_readback
+                try:
+                    denied=save_fixture("Expected fixture")
+                    rejected(denied,"write readback mismatch rejected")
+                    assert "write_confirmation_failed" in denied["result"]["content"][0]["text"]
+                    assert native_saved==[True,False]
+                finally:
+                    Proxy.native_read_hook=None
+                result(save_fixture("====== Test ======\nFirst version\nSecond version"))
+                print("PASS exact normalized page confirmation, no-op, JSON syntax and readback mismatch",flush=True)
                 linkinfo=result(tool("core_getPageInfo",{"page":page},token))
                 linkargs={"page":page,"media_ids":["mediaopen:sample.txt","mediaopen:large.txt"],"expected_revision":linkinfo["revision"],"expected_hash":linkinfo["hash"]}
                 rejected(tool("core_appendMediaLinks",linkargs,mt),"link append requires page scope")
