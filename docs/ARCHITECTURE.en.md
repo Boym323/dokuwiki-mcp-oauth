@@ -13,6 +13,10 @@ ChatGPT uses HTTPS OAuth PKCE via oauth.php, then bearer-authenticated JSON-RPC 
 | admin.php, Storage, Updater | Wizard, private configuration, diagnostics and verified updates |
 | Monitoring | Best-effort metadata/lock audit |
 
+## Revocation boundary (#78)
+
+MCP OAuth authorization is checked on admission. Revocation and rotation serialize with token exchanges; after successful revocation an old grant cannot be admitted for new requests or refresh. This is not cancellation of an admitted request or atomic rollback: a mutation may still complete. Native ACL and guard still decide at the native operation, and a media policy change invalidates corresponding pending intents. Re-read state after ambiguity, never blindly repeat a mutation. For a strict incident boundary first block new edge traffic, drain/stop workers and revoke the native token if appropriate; verify state before reopening traffic. This is not guaranteed instantaneous cancellation of ongoing I/O. Isolated concurrent tests document the contract.
+
 ## Durable decisions
 
 - Default read-only; broader grants are explicit opt-in and retain native ACL.

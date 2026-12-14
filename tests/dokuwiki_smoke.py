@@ -1591,7 +1591,26 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
                     da=status(req(au),200,"ACL-only disable form")
                     dcsrf=re.search(rb'name="sectok" value="([^"]+)"',da[2]).group(1).decode()
-                    status(req(au,{**save,"media_write_ids":"","media_file_mode":"exact","media_stream_mib":"0","sectok":dcsrf}),200,"administrator disables ACL-only mode")
+                    # Pause a disposable native intent before execution. Changing
+                    # the media policy must invalidate it, even after OAuth admission.
+                    reached=threading.Event();resume=threading.Event()
+                    def pause_intent(_):
+                        reached.set()
+                        if not resume.wait(20):raise RuntimeError("fixture intent barrier timed out")
+                    concurrent_id="mediawrite:revocation-pending.png"
+                    Proxy.native_intent_hook=pause_intent
+                    try:
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            pending=pool.submit(tool,"core_uploadMedia",upload_args(concurrent_id,first),at)
+                            try:
+                                assert reached.wait(15),"native intent did not reach barrier"
+                                status(req(au,{**save,"media_write_ids":"","media_file_mode":"exact","media_stream_mib":"0","sectok":dcsrf}),200,"administrator disables ACL-only mode")
+                            finally:resume.set()
+                            rejected(pending.result(timeout=40),"changed media policy denies pending native mutation")
+                    finally:
+                        resume.set();Proxy.native_intent_hook=None
+                    assert not (wiki/"data/media/mediawrite/revocation-pending.png").exists()
+                    assert not list(state.glob("media-intent-*.json"))
                     dcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
                     assert dcfg["media_write_acl_all"] is False and dcfg["media_write_ids"]==[] and not dcfg["media_file_public_https"]
                     status(rpc(MCP,"tools/list",token=at),401,"disabling ACL-only mode revokes old token")
@@ -1632,7 +1651,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
-                def page_delete_token(scope):
+                def page_delete_token(scope,include_refresh=False):
                     v=secrets.token_urlsafe(64)
                     dq={**q,"scope":scope,"state":secrets.token_hex(24),
                         "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).decode().rstrip("=")}
@@ -1642,8 +1661,9 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
                     grant=status(req(url(dq),{"csrf":csrf,"approve":"yes"}),302,"page policy OAuth grant")
                     code=urllib.parse.parse_qs(urllib.parse.urlparse(grant[1]["Location"]).query)["code"][0]
-                    return js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
-                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))["access_token"]
+                    issued=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))
+                    return issued if include_refresh else issued["access_token"]
                 wt=page_delete_token("wiki:read wiki:write")
                 ds=result(tool("core_getAccessStatus",token=wt))
                 assert ds["page_delete_configured"] and not ds["page_delete_authorized"] and not ds["page_delete_acl_all"]
@@ -1755,6 +1775,60 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                 print("PASS deletion opt-out and token revocation",flush=True)
+
+                # Revocation is an admission boundary, not a cancellation API.
+                # Pause after OAuth admission and before a native mutation.
+                inflight=page_delete_token("wiki:read wiki:write",include_refresh=True)
+                access=inflight["access_token"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                revform=status(req(du),200,"revocation form")
+                revcsrf=re.search(rb'name="sectok" value="([^"]+)"',revform[2]).group(1).decode()
+                reached=threading.Event();resume=threading.Event()
+                def pause_save(called):
+                    if called=="core_savePage":
+                        reached.set()
+                        if not resume.wait(20):raise RuntimeError("fixture save barrier timed out")
+                Proxy.native_read_hook=pause_save
+                try:
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pending=pool.submit(tool,"core_savePage",{"page":target,"text":"Admitted fixture",
+                            "expected_revision":0,"expected_hash":""},access)
+                        try:
+                            assert reached.wait(15),"native save did not reach barrier"
+                            status(req(du,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"revoke",
+                                "change_confirm":"yes","sectok":revcsrf}),200,"administrator revokes during admitted write")
+                            status(rpc(MCP,"tools/list",token=access),401,"new MCP request denied after revocation")
+                            status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":CLIENT,
+                                "client_secret":SECRET,"refresh_token":inflight["refresh_token"],"resource":MCP}),400,
+                                "refresh denied after explicit revocation")
+                        finally:resume.set()
+                        result(pending.result(timeout=40))
+                finally:
+                    resume.set();Proxy.native_read_hook=None
+                assert (wiki/"data/pages/playground/delete_fixture.txt").read_text()=="Admitted fixture"
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                fresh=page_delete_token("wiki:read wiki:write")
+                current=result(tool("core_getPageInfo",{"page":target},fresh))
+                reached=threading.Event();resume=threading.Event()
+                acl_path=wiki/"conf/acl.auth.php";original_acl=acl_path.read_bytes()
+                Proxy.native_read_hook=pause_save
+                try:
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pending=pool.submit(tool,"core_savePage",{"page":target,"text":"Must not persist",
+                            "expected_revision":current["revision"],"expected_hash":current["hash"]},fresh)
+                        try:
+                            assert reached.wait(15),"ACL fixture did not reach barrier"
+                            acl_path.write_bytes(original_acl+b"\n"+target.encode()+b" @mcp 0\n")
+                        finally:resume.set()
+                        rejected(pending.result(timeout=40),"native ACL change denies pending write")
+                finally:
+                    resume.set();Proxy.native_read_hook=None;acl_path.write_bytes(original_acl)
+                assert result(tool("core_getPage",{"page":target},fresh))=="Admitted fixture"
+                print("PASS OAuth admission boundary, refresh denial and native ACL recheck",flush=True)
 
                 # Admin wizard: exercise a clean install in the same disposable wiki.
                 (wiki/"conf/mcpoauth.path").unlink()

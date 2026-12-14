@@ -29,6 +29,10 @@ Dva PHP požadavky mohou běžet současně pro jednu MCP operaci. Proxy nesmí 
 | admin.php, Storage, Updater | Průvodce, chráněná konfigurace, diagnostika a ověřené aktualizace |
 | Monitoring | Best-effort audit metadat a nativních zámků |
 
+## Hranice revokace (#78)
+
+OAuth autorizace MCP se ověřuje při přijetí požadavku. Revokace a rotace jsou serializovány s výměnou tokenu; po úspěšné revokaci se starý grant nepřijme pro nové požadavky ani refresh. Nejde o zrušení již přijatého požadavku nebo atomický rollback mutace: ta může ještě proběhnout. Nativní ACL a guard nadále rozhodují při nativní operaci, změna mediální politiky zneplatňuje odpovídající čekající intent. Při nejasném výsledku znovu načíst stav, ne opakovat mutaci. Pro přísnou hranici incidentu nejprve blokovat nové požadavky na edge, ukončit/drainovat workery a případně revokovat i nativní token; ověřit stav a až pak obnovit provoz. Nejde o garantované okamžité zastavení již prováděného I/O. Izolované souběžné testy dokumentují tento kontrakt.
+
 ## Trvalá rozhodnutí
 
 - Výchozí režim pouze čtení; širší oprávnění jsou explicitní opt-in a nadále podléhají nativní ACL.
