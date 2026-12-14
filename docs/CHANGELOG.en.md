@@ -8,6 +8,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- #76: Separate best-effort counters for rejected Host/Origin, MCP tokens, OAuth token exchanges and consent sessions/forms. Fixed categories without sensitive data; independent daily cap, shared retention and admin display. Regression tests added; CI not yet verified.
+
 ## v1.0.1 – 2026-12-09
 
 - Second live promotion attempt in PR #68 reached PR evidence artifact download; GitHub rejected octet-stream on the Actions ZIP endpoint (HTTP 415). Separate Accept media types for Actions ZIP and release assets, add a download timeout and rehearse the same publisher verifier in mandatory read-only artifact_roundtrip CI, including source bytes and equality of both download transports. No authorization or integrity check weakened; new rehearsal pending.

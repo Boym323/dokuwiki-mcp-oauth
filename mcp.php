@@ -28,7 +28,10 @@ try {
         $request=(new ResourceServer($store,$c['state_dir'].'/public.pem'))->validateAuthenticatedRequest(ServerRequest::fromGlobals());
         if($request->getAttribute('oauth_client_id')!==$c['client_id']||
            $request->getAttribute('oauth_user_id')!==$c['user']) throw new RuntimeException('Token identity mismatch');
-    } catch(Throwable) {json(['error'=>'invalid_token'],401,challenge($c));}
+    } catch(Throwable) {
+        \DokuWikiMcpOAuth\Monitoring::security($c,'security_token_denied',401);
+        json(['error'=>'invalid_token'],401,challenge($c));
+    }
     \DokuWikiMcpOAuth\Monitoring::begin($c,$monitorStarted);
     $scopes=$request->getAttribute('oauth_scopes',[]);
     $configuredScopes=supportedScopes($c);

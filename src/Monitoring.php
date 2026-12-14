@@ -5,6 +5,9 @@ namespace DokuWikiMcpOAuth;
 /** Best-effort, metadata-only MCP telemetry. Never participates in authorization. */
 final class Monitoring {
     public const MAX_DAY_BYTES=2097152;
+    public const MAX_SECURITY_DAY_BYTES=65536;
+    private const SECURITY_METHODS=['security_host_denied','security_origin_denied','security_token_denied',
+        'security_oauth_exchange_denied','security_consent_denied'];
     public const DEFAULT_DAYS=30;
     public const WRITE_LOCK_WAIT_US=20000;
     private const LOCK_RETRY_US=250;
@@ -49,6 +52,14 @@ final class Monitoring {
     }
     public static function guardBusy(): void {
         if(self::$context!==null) self::$context['guard_hits']++;
+    }
+    /** Fixed rejection categories only; separate daily budget and no lock retry. */
+    public static function security(array $c,string $method,int $status): void {
+        if(!in_array($method,self::SECURITY_METHODS,true)) return;
+        try {
+            self::record($c,['ts'=>time(),'method'=>$method,'tool'=>'','outcome'=>'http_error',
+                'http'=>$status,'in'=>0,'out'=>0,'ms'=>0,'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'hold_ms'=>0]);
+        } catch(\Throwable) {}
     }
     public static function nativeGuard(array $c,bool $acquired,int $wait,int $held=0): void {
         try {
@@ -113,7 +124,9 @@ final class Monitoring {
             throw new \RuntimeException('Monitoring storage unavailable');
         return $d;
     }
-    private static function path(string $dir,string $day): string {return $dir.'/monitor-'.$day.'.txt';}
+    private static function path(string $dir,string $day,bool $security=false): string {
+        return $dir.'/monitor-'.($security?'security-':'').$day.'.txt';
+    }
     /** Retry only a contended telemetry lock; never use a blocking flock. */
     private static function locked(string $dir,int $waitUs=0) {
         $f=self::open($dir.'/monitor.lock',true);
@@ -153,13 +166,17 @@ final class Monitoring {
     }
     private static function prune(string $dir,int $days,int $now): void {
         $cutoff=gmdate('Y-m-d',$now-($days-1)*86400);
-        foreach(glob($dir.'/monitor-????-??-??.txt')?:[] as $p) {
-            if(preg_match('/^monitor-(\d{4}-\d{2}-\d{2})\.txt$/D',basename($p),$m)&&$m[1]<$cutoff&&self::safe($p)) @unlink($p);
+        foreach(array_merge(glob($dir.'/monitor-????-??-??.txt')?:[],glob($dir.'/monitor-security-????-??-??.txt')?:[]) as $p) {
+            if(preg_match('/^monitor-(?:security-)?(\d{4}-\d{2}-\d{2})\.txt$/D',basename($p),$m)&&$m[1]<$cutoff&&self::safe($p)) @unlink($p);
         }
     }
     private static function valid(array $r): bool {
         if(array_keys($r)!==['ts','method','tool','outcome','http','in','out','ms','media_in','media_out','guard_hits','hold_ms']) return false;
         foreach(['ts','http','in','out','ms','media_in','media_out','guard_hits','hold_ms'] as $k) if(!is_int($r[$k])||$r[$k]<0) return false;
+        if(in_array($r['method'],self::SECURITY_METHODS,true)) {
+            return $r['tool']===''&&$r['outcome']==='http_error'&&in_array($r['http'],[400,401,403],true)&&
+                $r['in']===0&&$r['out']===0&&$r['ms']===0&&$r['media_in']===0&&$r['media_out']===0&&$r['guard_hits']===0&&$r['hold_ms']===0;
+        }
         return in_array($r['method'],['native_guard','unknown','initialize','ping','notifications/initialized','notifications/cancelled','tools/list','tools/call','resources/list','resources/read'],true)&&
             is_string($r['tool'])&&($r['tool']===''||in_array($r['tool'],ToolPolicy::allowedTools(['wiki:read','wiki:write','wiki:delete','wiki:media:read','wiki:media:write']),true))&&
             in_array($r['outcome'],['ok','guard_busy','tool_error','http_error','rpc_error'],true)&&$r['http']<=599;
@@ -172,13 +189,15 @@ final class Monitoring {
             $now=time();
             if(abs($now-$r['ts'])>60) return false;
             $dir=self::dir($c);
-            $lock=self::locked($dir,self::WRITE_LOCK_WAIT_US);
+            $security=in_array($r['method'],self::SECURITY_METHODS,true);
+            $cap=$security?self::MAX_SECURITY_DAY_BYTES:self::MAX_DAY_BYTES;
+            $lock=self::locked($dir,$security?0:self::WRITE_LOCK_WAIT_US);
             if(!$lock) return false;
             try {
                 $days=self::retention($c);
                 if(!$days) return false;
                 self::prune($dir,$days,$now);
-                $f=self::open(self::path($dir,gmdate('Y-m-d',$now)),true);
+                $f=self::open(self::path($dir,gmdate('Y-m-d',$now),$security),true);
                 if(!$f) return false;
                 try {
                     $line=json_encode($r,JSON_THROW_ON_ERROR)."\n";
@@ -192,7 +211,7 @@ final class Monitoring {
                         if(!is_string($last)||strlen($last)!==1) return false;
                         if($last!=="\n") $line="\n".$line;
                     }
-                    if($size+strlen($line)>self::MAX_DAY_BYTES||@fseek($f,0,SEEK_END)!==0) return false;
+                    if($size+strlen($line)>$cap||@fseek($f,0,SEEK_END)!==0) return false;
                     if(@fwrite($f,$line)!==strlen($line)||!@fflush($f)) {@ftruncate($f,$size);return false;}
                     return true;
                 } finally {fclose($f);}
@@ -202,7 +221,7 @@ final class Monitoring {
     /** Bounded 7-day summary. No raw log data or arbitrary labels are returned. */
     public static function summary(array $c): array {
         $days=self::retention($c);
-        $result=['days'=>min(7,$days),'retention'=>$days,'count'=>0,'errors'=>0,'guard_busy'=>0,'in'=>0,'out'=>0,'ms'=>0,'max_ms'=>0,'tools'=>[],'full_days'=>0,'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'native_count'=>0,'native_busy'=>0,'native_wait'=>0,'native_max_wait'=>0,'native_hold'=>0];
+        $result=['days'=>min(7,$days),'retention'=>$days,'count'=>0,'errors'=>0,'guard_busy'=>0,'in'=>0,'out'=>0,'ms'=>0,'max_ms'=>0,'tools'=>[],'full_days'=>0,'media_in'=>0,'media_out'=>0,'guard_hits'=>0,'native_count'=>0,'native_busy'=>0,'native_wait'=>0,'native_max_wait'=>0,'native_hold'=>0,'security'=>array_fill_keys(self::SECURITY_METHODS,0),'security_full_days'=>0];
         if(!$days) return $result;
         $dir=self::dir($c);$lock=self::locked($dir);
         if(!$lock) throw new \RuntimeException('Monitoring busy');
@@ -214,13 +233,16 @@ final class Monitoring {
             self::prune($dir,$days,time());
             $now=time();
             for($i=$result['days']-1;$i>=0;$i--) {
-                $p=self::path($dir,gmdate('Y-m-d',$now-$i*86400));
-                if(!file_exists($p)&&!is_link($p)) continue;
-                $f=self::open($p,false);
-                if(!$f) throw new \RuntimeException('Monitoring unavailable');
-                $size=fstat($f)['size'];
-                if($size>self::MAX_DAY_BYTES) {fclose($f);throw new \RuntimeException('Monitoring unavailable');}
-                $snapshots[]=[$f,$size];
+                foreach([false,true] as $security) {
+                    $p=self::path($dir,gmdate('Y-m-d',$now-$i*86400),$security);
+                    if(!file_exists($p)&&!is_link($p)) continue;
+                    $f=self::open($p,false);
+                    if(!$f) throw new \RuntimeException('Monitoring unavailable');
+                    $size=fstat($f)['size'];
+                    $cap=$security?self::MAX_SECURITY_DAY_BYTES:self::MAX_DAY_BYTES;
+                    if($size>$cap) {fclose($f);throw new \RuntimeException('Monitoring unavailable');}
+                    $snapshots[]=[$f,$size,$security];
+                }
             }
         } catch(\Throwable $e) {
             foreach($snapshots as [$f]) fclose($f);
@@ -229,14 +251,16 @@ final class Monitoring {
         // Snapshot descriptors and lengths under lock; process outside it.
         // Appends after the captured length cannot enter the summary.
         try {
-            foreach($snapshots as [$f,$size]) {
-                if($size>=self::MAX_DAY_BYTES-1024) $result['full_days']++;
+            foreach($snapshots as [$f,$size,$security]) {
+                $cap=$security?self::MAX_SECURITY_DAY_BYTES:self::MAX_DAY_BYTES;
+                if($size>=$cap-1024) $result[$security?'security_full_days':'full_days']++;
                 $remaining=$size;
                 while($remaining>0&&($line=@fgets($f,min(1024,$remaining+1)))!==false) {
                         $remaining-=strlen($line);
                         if(!str_ends_with($line,"\n")) continue;
                         $r=json_decode($line,true);
-                        if(!is_array($r)||!self::valid($r)) continue;
+                        if(!is_array($r)||!self::valid($r)||in_array($r['method'],self::SECURITY_METHODS,true)!==$security) continue;
+                        if($security) {$result['security'][$r['method']]++;continue;}
                         if($r['method']==='native_guard') {
                             $result['native_count']++;
                             if($r['outcome']==='guard_busy') $result['native_busy']++;
