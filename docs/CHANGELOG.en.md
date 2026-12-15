@@ -8,6 +8,12 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- #77: Signature proof on the actual original CI artifact and its exact identity, using an ephemeral key and negative tests; no production signing, publication or trust-policy change.
+
+- #79: Second small refactoring step: extract page mutation responses from the dispatcher, preserving ACL, scope, preconditions, message text and no replay. Contract tests and relative no-I/O microbenchmark.
+
+- #75: Extend documented Nginx rate-profile testing to real DokuWiki/PHP-FPM (consent, refresh, attachment, 401/429, recovery); no production configuration change.
+
 - #73: Successful OAuth exchanges remove up to 256 expired records in the same transaction, creating an expiry index on existing SQLite databases. Unexpired revoked tokens remain available for replay detection. Added migration, bounded cleanup and rollback regression tests; CI not yet verified.
 
 - #76: Separate best-effort counters for rejected Host/Origin, MCP tokens, OAuth token exchanges and consent sessions/forms. Fixed categories without sensitive data; independent daily cap, shared retention and admin display. Regression tests added; CI not yet verified.
