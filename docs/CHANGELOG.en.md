@@ -8,17 +8,21 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+## v1.0.2 – 2026-12-15
+
+- Stabilization candidate: individual PRs #82–#95 passed CI; integrated PR #92 and matching main 85ad57f0 passed all nine required checks. Follow-up integration #96 and the exact 1.0.2 candidate require their own CI. G1 independent audit, effective GitHub protection, live acceptance and distribution decisions remain open. No claim of publication or deployment.
+
 - #77: Signature proof on the actual original CI artifact and its exact identity, using an ephemeral key and negative tests; no production signing, publication or trust-policy change.
 
 - #79: Second small refactoring step: extract page mutation responses from the dispatcher, preserving ACL, scope, preconditions, message text and no replay. Contract tests and relative no-I/O microbenchmark.
 
 - #75: Extend documented Nginx rate-profile testing to real DokuWiki/PHP-FPM (consent, refresh, attachment, 401/429, recovery); no production configuration change.
 
-- #73: Successful OAuth exchanges remove up to 256 expired records in the same transaction, creating an expiry index on existing SQLite databases. Unexpired revoked tokens remain available for replay detection. Added migration, bounded cleanup and rollback regression tests; CI not yet verified.
+- #73: Successful OAuth exchanges remove up to 256 expired records in the same transaction, creating an expiry index on existing SQLite databases. Unexpired revoked tokens remain available for replay detection. Added migration, bounded cleanup and rollback regression tests; individual and integrated CI #92 PASS.
 
-- #76: Separate best-effort counters for rejected Host/Origin, MCP tokens, OAuth token exchanges and consent sessions/forms. Fixed categories without sensitive data; independent daily cap, shared retention and admin display. Regression tests added; CI not yet verified.
+- #76: Separate best-effort counters for rejected Host/Origin, MCP tokens, OAuth token exchanges and consent sessions/forms. Fixed categories without sensitive data; independent daily cap, shared retention and admin display. Regression tests added; individual and integrated CI #92 PASS.
 
-- #72: Page write confirmation now requires exact expected normalized text and native MD5, with a revision recheck after read-back. Ambiguous mutations are never retried automatically; positive and negative integration tests added. CI not yet verified.
+- #72: Page write confirmation now requires exact expected normalized text and native MD5, with a revision recheck after read-back. Ambiguous mutations are never retried automatically; positive and negative integration tests added. Individual and integrated CI #92 PASS.
 
 - #75: Optional Nginx profile with separate and aggregate OAuth/MCP limits, 429 and Retry-After; isolated test uses documented configuration. Production capacity and actual proxy profile require verification.
 
