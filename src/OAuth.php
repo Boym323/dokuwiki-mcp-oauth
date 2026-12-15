@@ -51,6 +51,17 @@ final class Store implements R\ClientRepositoryInterface, R\ScopeRepositoryInter
             binding TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(kind,id))');
     }
+    /** Called only after a successful exchange, inside its existing transaction.
+     * Expired records no longer participate in authentication or replay detection.
+     * Limit each cleanup to avoid an unbounded DELETE on older installations. */
+    public function pruneExpired(): int {
+        if (!$this->db->inTransaction()) throw new \LogicException('Token retention requires an exchange transaction.');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS tokens_expires_idx ON tokens(expires)');
+        $s=$this->db->prepare('DELETE FROM tokens WHERE rowid IN (
+            SELECT rowid FROM tokens WHERE expires<=? ORDER BY expires,rowid LIMIT 256)');
+        $s->execute([time()]);
+        return $s->rowCount();
+    }
     private function binding(): string {
         $binding=[$this->cfg['client_id'], $this->cfg['user'],
             $this->cfg['resource'], $this->cfg['client_secret_hash'], $this->cfg['redirect_uri'],

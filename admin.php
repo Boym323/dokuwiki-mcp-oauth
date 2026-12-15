@@ -292,7 +292,9 @@ class admin_plugin_mcpoauth extends AdminPlugin
         echo '<dt>'.$this->e('monitor_native_avg').'</dt><dd>'.self::esc($s['native_count']?number_format($s['native_wait']/$s['native_count'],1):'0').'</dd></dl>';
         echo '<table class="inline"><thead><tr><th>'.$this->e('monitor_operation').'</th><th>'.$this->e('monitor_count').'</th></tr></thead><tbody>';
         foreach($s['tools'] as $name=>$count) echo '<tr><td>'.self::esc($name).'</td><td>'.self::esc((string)$count).'</td></tr>';
-        echo '</tbody></table>';
+        echo '</tbody></table><h4>'.$this->e('monitor_security_title').'</h4><dl>';
+        foreach($s['security'] as $name=>$count) echo '<dt>'.$this->e('monitor_'.$name).'</dt><dd>'.self::esc((string)$count).'</dd>';
+        echo '<dt>'.$this->e('monitor_security_full_days').'</dt><dd>'.self::esc((string)$s['security_full_days']).'</dd></dl>';
     }
     private function mimePanel(): void {
         echo '<h2 id="mcpoauth-mime">'.$this->e('mime_title').'</h2><p>'.$this->e('mime_scope_warning').'</p>';

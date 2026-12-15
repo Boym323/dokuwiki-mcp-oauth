@@ -103,7 +103,10 @@ function config(): array {
 function checkRequestOrigin(array $c,bool $browserConsent=false): void {
     $parts=parse_url($c['resource']);
     $host=$parts['host'].(isset($parts['port'])?':'.$parts['port']:'');
-    if(strcasecmp($_SERVER['HTTP_HOST']??'',$host)!==0) json(['error'=>'invalid_host'],403);
+    if(strcasecmp($_SERVER['HTTP_HOST']??'',$host)!==0) {
+        Monitoring::security($c,'security_host_denied',403);
+        json(['error'=>'invalid_host'],403);
+    }
     $origin=$_SERVER['HTTP_ORIGIN']??null;
     if($browserConsent) {
         $method=$_SERVER['REQUEST_METHOD']??'';
@@ -113,7 +116,10 @@ function checkRequestOrigin(array $c,bool $browserConsent=false): void {
         // wiki session, request-bound one-time CSRF token and valid PKCE.
         if($method==='GET'||($method==='POST'&&$origin==='null')) return;
     }
-    if($origin!==null && $origin!=='https://'.$host) json(['error'=>'invalid_origin'],403);
+    if($origin!==null && $origin!=='https://'.$host) {
+        Monitoring::security($c,'security_origin_denied',403);
+        json(['error'=>'invalid_origin'],403);
+    }
 }
 function supportedScopes(array $c): array {
     $scopes=['wiki:read'];

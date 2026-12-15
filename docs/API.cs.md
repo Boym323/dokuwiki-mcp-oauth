@@ -20,6 +20,7 @@ Výchozí kontrakt 43 názvů ověřený ve všech 32 kombinacích pěti scopes 
 
 - JSON-RPC 2.0: initialize, ping, notifications/initialized, notifications/cancelled, tools/list, tools/call; resources/list a resources/read pouze pro statický picker `ui://mcpoauth/media-picker.html`. Soukromé nativní intenty nejsou veřejné API.
 - Neautorizovaný požadavek vyžaduje OAuth; chybějící scope nepovoluje operaci. ACL odmítnutí, JSON-RPC chyba a tool isError jsou odlišné od úspěchu HTTP. Konkrétní chybové kategorie a postupy viz [diagnostika](DIAGNOSTIKA.cs.md).
+- Potvrzení save/append vyžaduje shodu normalizovaného obsahu a nativního MD5 a kontrolu aktuální revize po read-back. Nativní MD5 je z oříznutého textu, proto se kontroluje i celý text. Pokud plugin nebo dynamická šablona změní obsah, výsledek může být nepotvrzený, i když zápis proběhl. Po takové odpovědi znovu načíst stav, nikdy automaticky neopakovat append. Není to atomická transakce s externími editory.
 - Před změnou stránky načíst obsah a aktuální revizi/MD5; vytvoření, editace a explicitní mazání mají rozdílné preconditions. Mazání stránky vyžaduje confirm; wildcard je nastavení, nikoli ID požadavku.
 - Před změnou média zkontrolovat cílovou politiku, formát, revizi a SHA-256 podle operace; přesun vyžaduje potvrzení, dávka není atomická. Po timeoutu či media_guard_busy ověřit stav před opakováním. Viz [média](MEDIA.cs.md).
 - Nepřidávat nástroje, scope ani argumenty bez aktualizace kontraktu, schématu, CZ/EN dokumentace a negativních testů. Kompatibilita skutečného klienta se ověřuje odděleně.

@@ -120,13 +120,33 @@ def check_workflow(workflow,required,head,branch,number):
     return job_result(pages("actions/runs/"+str(latest["id"])+"/jobs?filter=latest&per_page=100","jobs"),
                       required,("eligibility","propose") if workflow=="upstream-compatibility.yml" else ())
 
+def effective_main_rules_ok(rules):
+    """Conservative policy: one active strict rule covers every required job.
+    Effective branch rules cannot prove tag protection or bypass configuration;
+    those remain separately reviewed operator settings.
+    """
+    if not isinstance(rules,list) or not all(isinstance(r,dict) for r in rules):
+        return False
+    if not {"pull_request","non_fast_forward","deletion"}<={r.get("type") for r in rules if isinstance(r.get("type"),str)}:
+        return False
+    required=WORKFLOWS["ci.yml"]|WORKFLOWS["compatibility.yml"]
+    for rule in rules:
+        params=rule.get("parameters")
+        if rule.get("type")!="required_status_checks" or not isinstance(params,dict) or params.get("strict_required_status_checks_policy") is not True:
+            continue
+        checks=params.get("required_status_checks")
+        if not isinstance(checks,list) or not all(isinstance(c,dict) and isinstance(c.get("context"),str) for c in checks):
+            continue
+        names={c["context"] for c in checks}
+        if required<=names:
+            return True
+    return False
+
 def strict_rules():
     # The merge REST endpoint has an expected head, not an expected base.
-    # Require GitHub to enforce up-to-date status checks at merge time.
-    rules=api("rules/branches/main")
-    return any(r.get("type")=="required_status_checks"
-               and r.get("parameters",{}).get("strict_required_status_checks_policy") is True
-               and r.get("parameters",{}).get("required_status_checks") for r in rules)
+    # Refuse the automatic path unless effective rules protect main and
+    # enforce all current required CI contexts on an up-to-date branch.
+    return effective_main_rules_ok(api("rules/branches/main"))
 
 def verify_pr(pr,meta,base,branch):
     require(pr["state"]=="open" and not pr["merged"] and pr["user"]["login"]=="github-actions[bot]"

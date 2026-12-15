@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/../src/ToolPolicy.php';
+require __DIR__.'/../src/ResourceRegistry.php';
 use DokuWikiMcpOAuth\ToolPolicy;
 
 function ensure(bool $ok,string $label): void {
@@ -47,4 +48,15 @@ foreach(ToolPolicy::MEDIA_ARCHIVE_SHA256 as $version=>$digest) {
 }
 foreach(['Release 2026-07-14 "Mort"','Release 2026-07-14b "Mort"','Release 9999-12-31z "Unreviewed"','Release 2026-07-14d "Mort" ','Git 2026-07-14d "Mort"',true,[], 'unreviewed',null] as $v)
     ensure(!ToolPolicy::supportsMediaRead($v),'unreviewed media version allowed');
-echo "PASS v0.8.0 API scope/discovery contract for all 32 scope combinations\n";
+$resource=['uri'=>'ui://mcpoauth/media-picker.html','name'=>'DokuWiki attachment picker','mimeType'=>'text/html;profile=mcp-app'];
+$registry=\DokuWikiMcpOAuth\ResourceRegistry::class;
+ensure($registry::response('resources/list',7,false)===['jsonrpc'=>'2.0','id'=>7,'result'=>['resources'=>[]]],'unavailable list shape changed');
+ensure($registry::response('resources/read','req',false)===['jsonrpc'=>'2.0','id'=>'req','error'=>['code'=>-32602,'message'=>'Resource unavailable']],'unavailable read error changed');
+ensure($registry::response('resources/list',7,true)===['jsonrpc'=>'2.0','id'=>7,'result'=>['resources'=>[$resource]]],'resource list shape changed');
+$resource['text']=file_get_contents(__DIR__.'/../src/media-picker.html');
+$resource['_meta']=['ui'=>['prefersBorder'=>true,'csp'=>['connectDomains'=>[],'resourceDomains'=>[]]],
+    'openai/widgetCSP'=>['connect_domains'=>[],'resource_domains'=>[]]];
+ensure($registry::response('resources/read','req',true)===['jsonrpc'=>'2.0','id'=>'req','result'=>['contents'=>[$resource]]],'resource read shape or CSP changed');
+try {$registry::response('tools/call',7,true);throw new RuntimeException('unexpected method allowed');}
+catch(DomainException) {}
+echo "PASS v0.8.0 API scope/discovery contract for all 32 scope combinations and resource response contract\n";

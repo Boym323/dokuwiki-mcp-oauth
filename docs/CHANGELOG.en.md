@@ -8,6 +8,26 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## Unreleased
 
+- #73: Successful OAuth exchanges remove up to 256 expired records in the same transaction, creating an expiry index on existing SQLite databases. Unexpired revoked tokens remain available for replay detection. Added migration, bounded cleanup and rollback regression tests; CI not yet verified.
+
+- #76: Separate best-effort counters for rejected Host/Origin, MCP tokens, OAuth token exchanges and consent sessions/forms. Fixed categories without sensitive data; independent daily cap, shared retention and admin display. Regression tests added; CI not yet verified.
+
+- #72: Page write confirmation now requires exact expected normalized text and native MD5, with a revision recheck after read-back. Ambiguous mutations are never retried automatically; positive and negative integration tests added. CI not yet verified.
+
+- #75: Optional Nginx profile with separate and aggregate OAuth/MCP limits, 429 and Retry-After; isolated test uses documented configuration. Production capacity and actual proxy profile require verification.
+
+- #74: Extended isolated four-worker FPM test with controlled native RPC delay, 503 outage, recovery, latency and available RSS sampling. Documented capacity limitations; production acceptance remains open.
+
+- #77: Proposed independent manifest signature and offline proof with temporary keys, identity, integrity and explicit rollback checks. No production updater or distribution-policy change; approval and integration remain open.
+
+- #78: Explicit request-admission revocation boundary, administrator warning and isolated concurrency tests for revocation, refresh, native ACL and media-policy changes. No authorization expansion or claim of atomic cancellation of admitted operations.
+
+- #79: First incremental extraction of the MCP resource registry from the dispatcher, preserving authorization, URI, CSP and exact responses; added contract tests. No public API change.
+
+- #80: Monotonic reference-scan deadline and isolated benchmark with 100/500/5001 additional hidden pages, oversized-content rejection and recovery. Existing limits and full scan retained; index optimization not approved.
+
+- #71: Automatic compatibility exception requires effective main protection (PR, no force push/deletion) and strict current checks for all nine CI jobs; corrected recommended check names and added negative tests. Actual GitHub settings remain unchanged.
+
 ## v1.0.1 – 2026-12-09
 
 - Second live promotion attempt in PR #68 reached PR evidence artifact download; GitHub rejected octet-stream on the Actions ZIP endpoint (HTTP 415). Separate Accept media types for Actions ZIP and release assets, add a download timeout and rehearse the same publisher verifier in mandatory read-only artifact_roundtrip CI, including source bytes and equality of both download transports. No authorization or integrity check weakened; new rehearsal pending.

@@ -82,6 +82,9 @@ jobs:
           echo "PASS matching PHP-FPM binary $fpm ($cli_version)"
           echo "MCP_FIXTURE_FPM=$fpm" >> "$GITHUB_ENV"
           echo "MCP_FIXTURE_NGINX=$nginx" >> "$GITHUB_ENV"
+      - name: Verify documented Nginx edge rate policy
+        if: matrix.backend != 'cli'
+        run: python3 tests/test_nginx_rate_policy.py
       - name: Install Apache for the isolated native TLS and UID probe
         if: matrix.backend == 'nginx-fpm-opcache-apache'
         run: |
@@ -426,6 +429,7 @@ jobs:
           python3 tests/test_upstream_proposal.py
           python3 tests/test_auto_compat_release.py
           python3 tests/test_publish_approved_release.py
+          python3 tests/test_signed_provenance.py
           python3 tests/test_prepare_stable_draft.py
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l

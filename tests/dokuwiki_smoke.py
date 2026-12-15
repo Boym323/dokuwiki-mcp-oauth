@@ -54,6 +54,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
     deny_data = False
     native_intent_hook = None
     native_read_hook = None
+    native_unavailable = False
     def log_message(self, *_):
         pass
     def do_GET(self):
@@ -86,6 +87,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             payload=json.loads(body)
             if payload.get("params",{}).get("name")=="plugin_mcpoauth_executeMediaIntent":
                 hook(payload["params"]["arguments"]["nonce"])
+        if type(self).native_unavailable and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
+            self.send_response(503);self.send_header("Content-Length","0");self.end_headers();return
         read_hook=type(self).native_read_hook
         if read_hook is not None and body and urllib.parse.urlsplit(path).path=="/lib/plugins/mcp/mcp.php":
             payload=json.loads(body)
@@ -547,6 +550,15 @@ $conf['mediarevisions']=1;
                 status(req(meta["token_endpoint"],body),400,"authorization code reuse denied")
                 status(rpc(MCP,"tools/list",token=native),401,"native token not an OAuth token")
                 assert token!=native
+                security_paths=list(state.glob("monitor-security-????-??-??.txt"))
+                assert security_paths
+                security_rows=[]
+                for p in security_paths:
+                    assert p.stat().st_mode&0o777==0o600 and p.stat().st_size<=65536
+                    security_rows.extend(json.loads(row) for row in p.read_text().splitlines() if row)
+                assert {"security_token_denied","security_origin_denied","security_oauth_exchange_denied","security_consent_denied"} <= {r["method"] for r in security_rows}
+                assert all(r["tool"]=="" and r["outcome"]=="http_error" and all(r[k]==0 for k in ("in","out","ms","media_in","media_out","guard_hits","hold_ms")) for r in security_rows)
+                print("PASS isolated security telemetry from real HTTP rejections",flush=True)
                 if apache_probe:
                     from apache_tls_fixture import check_apache
                     check_apache(wiki,state,cert,certkey,token,native,USER,ISSUER,MCP)
@@ -1193,6 +1205,40 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 assert checked["ready"] and checked["source_revision"]==ms["revision"] and checked["source_sha256"]==ms["sha256"]
                 assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
                 assert not (wiki/"data/media/mediawrite/move-target.png").exists()
+                # Read-only scalability fixture: never use production content.
+                scan_dir=wiki/"data/pages/secret/mcpoauth_scan_fixture"
+                scan_dir.mkdir()
+                scan_samples=[]
+                try:
+                    for count in (100,500):
+                        for i in range(len(list(scan_dir.glob("*.txt"))),count):
+                            (scan_dir/("page_"+str(i)+".txt")).write_text("====== Synthetic fixture ======\nPlain reference-free syntax.\n")
+                        started=time.monotonic()
+                        checked=result(tool("core_preflightMediaMove",move_check,mt))
+                        assert checked["ready"]
+                        scan_samples.append({"additional_pages":count,"elapsed_ms":round((time.monotonic()-started)*1000,3)})
+                    # A hidden oversized page must fail closed even if it has no
+                    # literal reference, and must not reveal any path or syntax.
+                    oversize=scan_dir/"oversize.txt"
+                    oversize.write_bytes(b"x"*(1048576+1))
+                    blocked=tool("core_preflightMediaMove",move_check,mt)
+                    rejected(blocked,"oversized hidden page prevents destructive preflight")
+                    assert "media_reference_check_incomplete" in json.dumps(blocked)
+                    assert "oversize.txt" not in json.dumps(blocked)
+                    oversize.unlink()
+                    for i in range(500,5001):
+                        (scan_dir/("page_"+str(i)+".txt")).write_text("fixture\n")
+                    started=time.monotonic()
+                    blocked=tool("core_preflightMediaMove",move_check,mt)
+                    rejected(blocked,"reference scan budget exhausted safely")
+                    assert "media_reference_check_incomplete" in json.dumps(blocked)
+                    assert "mcpoauth_scan_fixture" not in json.dumps(blocked)
+                    scan_samples.append({"additional_pages":5001,"elapsed_ms":round((time.monotonic()-started)*1000,3),"blocked":True})
+                    assert (wiki/"data/media/mediawrite/move-source.png").read_bytes()==first
+                    assert not (wiki/"data/media/mediawrite/move-target.png").exists()
+                finally:shutil.rmtree(scan_dir)
+                assert result(tool("core_preflightMediaMove",move_check,mt))["ready"]
+                print("PASS reference scan scale and fail-closed recovery "+json.dumps(scan_samples),flush=True)
                 # Alter one byte of an already-installed source file, keeping
                 # size and plugin.info date. Hash validation must fail closed.
                 wrap_helper=wrap/"helper.php";original_wrap_helper=wrap_helper.read_bytes()
@@ -1295,6 +1341,36 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 result(tool("core_appendPage",change,token));print("PASS update with revision",flush=True)
                 assert "Second version" in result(tool("core_getPage",{"page":page},token))
                 rejected(tool("core_appendPage",change,token),"stale revision rejected")
+                # Exact normalized read-back, including JSON-looking syntax and no-op.
+                raw='{"fixture":true}'
+                def save_fixture(text):
+                    current=result(tool("core_getPageInfo",{"page":page},token))
+                    return tool("core_savePage",{"page":page,"text":text,"expected_revision":current["revision"],"expected_hash":current["hash"]},token)
+                result(save_fixture(raw))
+                assert tool("core_getPage",{"page":page},token)["result"]["content"][0]["text"]==raw
+                result(save_fixture(raw))
+                current=result(tool("core_getPageInfo",{"page":page},token))
+                result(tool("core_appendPage",{"page":page,"text":"\r\nNormalized tail\r","expected_revision":current["revision"],"expected_hash":current["hash"]},token))
+                assert tool("core_getPage",{"page":page},token)["result"]["content"][0]["text"]==raw+"\nNormalized tail\n"
+                # Fault injection in the isolated fixture: native save returns
+                # success, but the persisted content changes before confirmation.
+                native_saved=[]
+                def corrupt_readback(called):
+                    if called=="core_savePage":
+                        native_saved.append(True)
+                    elif called=="core_getPageInfo" and native_saved==[True]:
+                        (wiki/"data/pages/playground/mcpoauth_fixture.txt").write_text("Different persisted fixture")
+                        native_saved.append(False)
+                Proxy.native_read_hook=corrupt_readback
+                try:
+                    denied=save_fixture("Expected fixture")
+                    rejected(denied,"write readback mismatch rejected")
+                    assert "write_confirmation_failed" in denied["result"]["content"][0]["text"]
+                    assert native_saved==[True,False]
+                finally:
+                    Proxy.native_read_hook=None
+                result(save_fixture("====== Test ======\nFirst version\nSecond version"))
+                print("PASS exact normalized page confirmation, no-op, JSON syntax and readback mismatch",flush=True)
                 linkinfo=result(tool("core_getPageInfo",{"page":page},token))
                 linkargs={"page":page,"media_ids":["mediaopen:sample.txt","mediaopen:large.txt"],"expected_revision":linkinfo["revision"],"expected_hash":linkinfo["hash"]}
                 rejected(tool("core_appendMediaLinks",linkargs,mt),"link append requires page scope")
@@ -1591,7 +1667,26 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
                     da=status(req(au),200,"ACL-only disable form")
                     dcsrf=re.search(rb'name="sectok" value="([^"]+)"',da[2]).group(1).decode()
-                    status(req(au,{**save,"media_write_ids":"","media_file_mode":"exact","media_stream_mib":"0","sectok":dcsrf}),200,"administrator disables ACL-only mode")
+                    # Pause a disposable native intent before execution. Changing
+                    # the media policy must invalidate it, even after OAuth admission.
+                    reached=threading.Event();resume=threading.Event()
+                    def pause_intent(_):
+                        reached.set()
+                        if not resume.wait(20):raise RuntimeError("fixture intent barrier timed out")
+                    concurrent_id="mediawrite:revocation-pending.png"
+                    Proxy.native_intent_hook=pause_intent
+                    try:
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            pending=pool.submit(tool,"core_uploadMedia",upload_args(concurrent_id,first),at)
+                            try:
+                                assert reached.wait(15),"native intent did not reach barrier"
+                                status(req(au,{**save,"media_write_ids":"","media_file_mode":"exact","media_stream_mib":"0","sectok":dcsrf}),200,"administrator disables ACL-only mode")
+                            finally:resume.set()
+                            rejected(pending.result(timeout=40),"changed media policy denies pending native mutation")
+                    finally:
+                        resume.set();Proxy.native_intent_hook=None
+                    assert not (wiki/"data/media/mediawrite/revocation-pending.png").exists()
+                    assert not list(state.glob("media-intent-*.json"))
                     dcfg=json.loads(command("php","-r",'echo json_encode(require $argv[1]);',str(conf)))
                     assert dcfg["media_write_acl_all"] is False and dcfg["media_write_ids"]==[] and not dcfg["media_file_public_https"]
                     status(rpc(MCP,"tools/list",token=at),401,"disabling ACL-only mode revokes old token")
@@ -1632,7 +1727,7 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                 opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
-                def page_delete_token(scope):
+                def page_delete_token(scope,include_refresh=False):
                     v=secrets.token_urlsafe(64)
                     dq={**q,"scope":scope,"state":secrets.token_hex(24),
                         "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).decode().rstrip("=")}
@@ -1642,8 +1737,9 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     csrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',consent[2]).group(1).decode()
                     grant=status(req(url(dq),{"csrf":csrf,"approve":"yes"}),302,"page policy OAuth grant")
                     code=urllib.parse.parse_qs(urllib.parse.urlparse(grant[1]["Location"]).query)["code"][0]
-                    return js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
-                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))["access_token"]
+                    issued=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":code,"code_verifier":v,"resource":MCP}),200,"page policy token"))
+                    return issued if include_refresh else issued["access_token"]
                 wt=page_delete_token("wiki:read wiki:write")
                 ds=result(tool("core_getAccessStatus",token=wt))
                 assert ds["page_delete_configured"] and not ds["page_delete_authorized"] and not ds["page_delete_acl_all"]
@@ -1755,6 +1851,60 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                                                    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
                 print("PASS deletion opt-out and token revocation",flush=True)
+
+                # Revocation is an admission boundary, not a cancellation API.
+                # Pause after OAuth admission and before a native mutation.
+                inflight=page_delete_token("wiki:read wiki:write",include_refresh=True)
+                access=inflight["access_token"]
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":"fixture_admin","p":admin_password})
+                revform=status(req(du),200,"revocation form")
+                revcsrf=re.search(rb'name="sectok" value="([^"]+)"',revform[2]).group(1).decode()
+                reached=threading.Event();resume=threading.Event()
+                def pause_save(called):
+                    if called=="core_savePage":
+                        reached.set()
+                        if not resume.wait(20):raise RuntimeError("fixture save barrier timed out")
+                Proxy.native_read_hook=pause_save
+                try:
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pending=pool.submit(tool,"core_savePage",{"page":target,"text":"Admitted fixture",
+                            "expected_revision":0,"expected_hash":""},access)
+                        try:
+                            assert reached.wait(15),"native save did not reach barrier"
+                            status(req(du,{"id":"start","do":"admin","page":"mcpoauth","mcpoauth_action":"revoke",
+                                "change_confirm":"yes","sectok":revcsrf}),200,"administrator revokes during admitted write")
+                            status(rpc(MCP,"tools/list",token=access),401,"new MCP request denied after revocation")
+                            status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":CLIENT,
+                                "client_secret":SECRET,"refresh_token":inflight["refresh_token"],"resource":MCP}),400,
+                                "refresh denied after explicit revocation")
+                        finally:resume.set()
+                        result(pending.result(timeout=40))
+                finally:
+                    resume.set();Proxy.native_read_hook=None
+                assert (wiki/"data/pages/playground/delete_fixture.txt").read_text()=="Admitted fixture"
+                opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
+                                                   urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                fresh=page_delete_token("wiki:read wiki:write")
+                current=result(tool("core_getPageInfo",{"page":target},fresh))
+                reached=threading.Event();resume=threading.Event()
+                acl_path=wiki/"conf/acl.auth.php";original_acl=acl_path.read_bytes()
+                Proxy.native_read_hook=pause_save
+                try:
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pending=pool.submit(tool,"core_savePage",{"page":target,"text":"Must not persist",
+                            "expected_revision":current["revision"],"expected_hash":current["hash"]},fresh)
+                        try:
+                            assert reached.wait(15),"ACL fixture did not reach barrier"
+                            acl_path.write_bytes(original_acl+b"\n"+target.encode()+b" @mcp 0\n")
+                        finally:resume.set()
+                        rejected(pending.result(timeout=40),"native ACL change denies pending write")
+                finally:
+                    resume.set();Proxy.native_read_hook=None;acl_path.write_bytes(original_acl)
+                assert result(tool("core_getPage",{"page":target},fresh))=="Admitted fixture"
+                print("PASS OAuth admission boundary, refresh denial and native ACL recheck",flush=True)
 
                 # Admin wizard: exercise a clean install in the same disposable wiki.
                 (wiki/"conf/mcpoauth.path").unlink()
@@ -1970,6 +2120,65 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                         assert read.result(timeout=90)=="Before migration"
                     assert result(tool("core_getPage",{"page":"playground:mcpoauth_small_pool"},token))=="Isolated portable FPM fixture"
                     print("PASS portable storage with four FPM workers, concurrent page read/write and static data deny",flush=True)
+                    # Controlled upstream delay and two admitted public requests.
+                    # Never create a saturated deadlock in the production service.
+                    def delayed_native(called):
+                        if called in ("core_whoAmI","core_getPage","core_savePage"):
+                            time.sleep(.10)
+                    latencies=[]
+                    def timed(fn):
+                        started=time.monotonic()
+                        value=fn()
+                        return value,round((time.monotonic()-started)*1000,3)
+                    Proxy.native_read_hook=delayed_native
+                    try:
+                        for index in range(4):
+                            target="playground:mcpoauth_capacity_"+str(index)
+                            sync=threading.Barrier(2)
+                            def write_one():
+                                sync.wait(timeout=10)
+                                return result(tool("core_savePage",{"page":target,"text":"Capacity fixture "+str(index),
+                                    "expected_revision":0,"expected_hash":""},token))
+                            def read_one():
+                                sync.wait(timeout=10)
+                                return result(tool("core_getPage",{"page":ppage},token))
+                            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                                a=pool.submit(timed,write_one);b=pool.submit(timed,read_one)
+                                _,write_ms=a.result(timeout=90)
+                                read_value,read_ms=b.result(timeout=90)
+                            assert read_value=="Before migration"
+                            assert result(tool("core_getPage",{"page":target},token))=="Capacity fixture "+str(index)
+                            latencies.extend([write_ms,read_ms])
+                    finally:Proxy.native_read_hook=None
+                    # Synthetic upstream unavailability must fail closed, not mutate.
+                    unavailable_page="playground:mcpoauth_capacity_unavailable"
+                    Proxy.native_unavailable=True
+                    try:
+                        status(rpc(MCP,"tools/call",{"name":"core_getPage","arguments":{"page":ppage}},token),500,"small pool native outage read")
+                        status(rpc(MCP,"tools/call",{"name":"core_savePage","arguments":{"page":unavailable_page,
+                            "text":"Never written","expected_revision":0,"expected_hash":""}},token),500,"small pool native outage write")
+                        assert not (wiki/"data/pages/playground/mcpoauth_capacity_unavailable.txt").exists()
+                    finally:Proxy.native_unavailable=False
+                    assert result(tool("core_getPage",{"page":ppage},token))=="Before migration"
+                    # Linux runner only: sum resident memory of the four FPM pool workers,
+                    # not a PSS measurement and not a production memory limit.
+                    def descendants(pid):
+                        try: children=[int(p) for p in (Path("/proc")/str(pid)/"task"/str(pid)/"children").read_text().split()]
+                        except OSError:return []
+                        return children+[child for p in children for child in descendants(p)]
+                    worker_rss=[]
+                    for pid in descendants(proc.pid):
+                        try:
+                            info=(Path("/proc")/str(pid)/"cmdline").read_bytes()
+                            if b"php-fpm: pool fixture" not in info:continue
+                            status_text=(Path("/proc")/str(pid)/"status").read_text()
+                            rss=re.search(r"(?m)^VmRSS:\s+(\d+) kB$",status_text)
+                            if rss:worker_rss.append(int(rss.group(1)))
+                        except OSError:pass
+                    ordered=sorted(latencies)
+                    print("PASS small pool capacity "+json.dumps({"workers":4,"concurrent_public":2,"controlled_delay_ms":100,
+                        "samples":len(ordered),"p95_ms":ordered[(95*len(ordered)+99)//100-1],"max_ms":max(ordered),
+                        "worker_rss_kib":worker_rss,"rss_complete":len(worker_rss)==4,"native_failure_recovery":True}),flush=True)
                     os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10)
                     proc=start_backend(wiki,20,logf)
                     for _ in range(40):

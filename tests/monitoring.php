@@ -41,7 +41,32 @@ try {
     $s=Monitoring::summary($c);
     check($s['count']===3&&$s['media_in']===2048&&$s['media_out']===30&&$s['guard_hits']===1,'media counters');
     check($s['native_count']===2&&$s['native_busy']===1&&$s['native_wait']===1514&&$s['native_hold']===50,'native counters separate');
+    $securityPath=$dir.'/monitor-security-'.gmdate('Y-m-d').'.txt';
+    $securityOld=$dir.'/monitor-security-'.gmdate('Y-m-d',time()-3*86400).'.txt';
+    file_put_contents($securityOld,'old');chmod($securityOld,0600);
+    Monitoring::security($c,'security_token_denied',401);
+    Monitoring::security($c,'security_origin_denied',403);
+    Monitoring::security($c,'arbitrary-secret',403);
+    Monitoring::security($c,'security_consent_denied',200);
+    check(!file_exists($securityOld),'security retention');
+    $s=Monitoring::summary($c);
+    check($s['security']['security_token_denied']===1&&$s['security']['security_origin_denied']===1&&
+        array_sum($s['security'])===2&&$s['count']===3,'fixed security categories separate');
+    check(!str_contains(file_get_contents($securityPath),'arbitrary-secret')&&
+        (fileperms($securityPath)&0777)===0600,'no arbitrary label and private security file');
+    $lock=fopen($dir.'/monitor.lock','r+b');flock($lock,LOCK_EX);
+    try {Monitoring::security($c,'security_token_denied',401);}
+    finally {fclose($lock);}
+    check(Monitoring::summary($c)['security']['security_token_denied']===1,'security record drops under lock contention');
+    file_put_contents($securityPath,str_repeat('x',Monitoring::MAX_SECURITY_DAY_BYTES));
+    Monitoring::security($c,'security_token_denied',401);
+    clearstatcache(true,$securityPath);
+    check(filesize($securityPath)===Monitoring::MAX_SECURITY_DAY_BYTES&&Monitoring::record($c,$r),
+        'security cap independent of operation log');
     Monitoring::setRetention($c,0);
+    Monitoring::security($c,'security_token_denied',401);
+    check(array_sum(Monitoring::summary($c)['security'])===0,'security summary disabled');
+    unlink($securityPath);
     check(Monitoring::retention($c)===0&&!Monitoring::record($c,$r),'admin disable without deleting');
     Monitoring::setRetention($c,1);
     check(Monitoring::retention($c)===1,'admin setting overrides config');
