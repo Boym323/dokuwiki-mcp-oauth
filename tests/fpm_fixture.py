@@ -60,6 +60,12 @@ php_admin_value[opcache.file_update_protection] = 0
 php_admin_flag[opcache.enable_cli] = off
 php_admin_value[cgi.fix_pathinfo] = 0
 """)
+        # Opt-in only for the dedicated real OAuth/media integration phase.
+        # Ordinary regression traffic remains unthrottled.
+        examples=Path(__file__).resolve().parents[1]/"docs/examples"
+        rate_enabled=(marker.parent/"nginx-rate-policy").is_file()
+        rate_http=f"include {examples}/nginx-rate-http.conf;" if rate_enabled else ""
+        rate_server=f"include {examples}/nginx-rate-server.conf;" if rate_enabled else ""
         nginx_conf=tmp/"nginx.conf"
         nginx_conf.write_text(f"""worker_processes 1;
 pid {tmp}/nginx.pid;
@@ -75,7 +81,9 @@ http {{
     proxy_temp_path {tmp}/proxy;
     uwsgi_temp_path {tmp}/uwsgi;
     scgi_temp_path {tmp}/scgi;
+    {rate_http}
     server {{
+        {rate_server}
         listen 127.0.0.1:18080;
         server_name localhost;
         root {root};
