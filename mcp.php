@@ -14,6 +14,7 @@ require_once __DIR__.'/vendor/autoload.php';
 require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';
 require_once __DIR__.'/src/ToolPolicy.php';
+require_once __DIR__.'/src/ResourceRegistry.php';
 require_once __DIR__.'/src/MediaInventory.php';
 require_once __DIR__.'/src/MediaAudit.php';
 require_once __DIR__.'/src/FileShape.php';
@@ -28,7 +29,10 @@ try {
         $request=(new ResourceServer($store,$c['state_dir'].'/public.pem'))->validateAuthenticatedRequest(ServerRequest::fromGlobals());
         if($request->getAttribute('oauth_client_id')!==$c['client_id']||
            $request->getAttribute('oauth_user_id')!==$c['user']) throw new RuntimeException('Token identity mismatch');
-    } catch(Throwable) {json(['error'=>'invalid_token'],401,challenge($c));}
+    } catch(Throwable) {
+        \DokuWikiMcpOAuth\Monitoring::security($c,'security_token_denied',401);
+        json(['error'=>'invalid_token'],401,challenge($c));
+    }
     \DokuWikiMcpOAuth\Monitoring::begin($c,$monitorStarted);
     $scopes=$request->getAttribute('oauth_scopes',[]);
     $configuredScopes=supportedScopes($c);
@@ -88,20 +92,8 @@ try {
     $binarySupported=$mediaSupported&&! \dokuwiki\Logger::getInstance(\dokuwiki\Logger::LOG_DEBUG)->isLogging();
     $mutationConfigured=$binarySupported&&MediaMutation::enabled($c);
     $mutationSupported=$mutationConfigured&&in_array('wiki:media:write',$scopes,true);
-    if(in_array($method,['resources/list','resources/read'],true)) {
-        if(!$binarySupported) {
-            if($method==='resources/list') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>[]]]);
-            json(['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Resource unavailable']]);
-        }
-        $resource=['uri'=>ToolPolicy::PICKER_URI,'name'=>'DokuWiki attachment picker','mimeType'=>'text/html;profile=mcp-app'];
-        if($method==='resources/list') json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>[$resource]]]);
-        $html=file_get_contents(__DIR__.'/src/media-picker.html');
-        if(!is_string($html)) throw new RuntimeException('Picker resource unavailable');
-        $resource['text']=$html;
-        $resource['_meta']=['ui'=>['prefersBorder'=>true,'csp'=>['connectDomains'=>[],'resourceDomains'=>[]]],
-            'openai/widgetCSP'=>['connect_domains'=>[],'resource_domains'=>[]]];
-        json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['contents'=>[$resource]]]);
-    }
+    if(in_array($method,['resources/list','resources/read'],true))
+        json(\DokuWikiMcpOAuth\ResourceRegistry::response($method,$id,$binarySupported));
     $forward=['jsonrpc'=>'2.0','id'=>$id,'method'=>$method];
     if($method==='tools/call') {
         $name=$rpc->params->name;

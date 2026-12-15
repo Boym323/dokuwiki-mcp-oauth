@@ -44,7 +44,8 @@ function mcpoauthConsentHtml(bool $cs,string $title,string $body,int $status=200
         htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</h1>'.$body.'</main></body></html>';
     exit;
 }
-function mcpoauthConsentFailure(bool $cs,string $reason): never {
+function mcpoauthConsentFailure(array $c,bool $cs,string $reason): never {
+    \DokuWikiMcpOAuth\Monitoring::security($c,'security_consent_denied',403);
     error_log('mcpoauth: consent rejected reason='.$reason);
     $messages=[
         'session_inactive'=>['Relace DokuWiki není aktivní.','The DokuWiki session is not active.'],
@@ -100,6 +101,7 @@ try {
         try {
             $store->db->beginTransaction();
             $response=$server->respondToAccessTokenRequest($request,new Response());
+            $store->pruneExpired();
             $store->db->commit();
         } catch(Throwable $e) {
             if($store->db->inTransaction()) $store->db->rollBack();
@@ -125,10 +127,10 @@ try {
     $cs=mcpoauthConsentCs($q);
     $sessionUser=$_SESSION[DOKU_COOKIE]['auth']['user']??null;
     $sessionToken=$_SESSION[DOKU_COOKIE]['auth']['token']??null;
-    if(session_status()!==PHP_SESSION_ACTIVE) mcpoauthConsentFailure($cs,'session_inactive');
-    if($sessionUser===null||empty($_SERVER['REMOTE_USER'])) mcpoauthConsentFailure($cs,'login_required');
+    if(session_status()!==PHP_SESSION_ACTIVE) mcpoauthConsentFailure($c,$cs,'session_inactive');
+    if($sessionUser===null||empty($_SERVER['REMOTE_USER'])) mcpoauthConsentFailure($c,$cs,'login_required');
     if(($_SERVER['REMOTE_USER']??null)!==$c['user']||$sessionUser!==$c['user']||
-      $sessionToken!==null||auth_isadmin()||auth_ismanager()) mcpoauthConsentFailure($cs,'wrong_account');
+      $sessionToken!==null||auth_isadmin()||auth_ismanager()) mcpoauthConsentFailure($c,$cs,'wrong_account');
 
     // Query order and percent-encoding are not meaningful. Bind the decoded
     // scalar parameters and the current authorization policy, not their order.
@@ -148,7 +150,7 @@ try {
         $pending[hash('sha256',$csrf)]=['request'=>$key,'expires'=>$now+600];
         $_SESSION['mcpoauth_consents_v027']=$pending;
         unset($_SESSION['mcpoauth_consent']); // discard pre-upgrade forms
-        if(!session_write_close()) mcpoauthConsentFailure($cs,'session_save_failed');
+        if(!session_write_close()) mcpoauthConsentFailure($c,$cs,'session_save_failed');
         // Chromium/WebKit may apply form-action to the redirect after POST.
         // Permit only the configured HTTPS callback origin; exact callback URI
         // is independently enforced above and by the OAuth library. Never
@@ -194,17 +196,17 @@ try {
             '<p>'.($cs?'Platnost tohoto souhlasu je 10 minut.':'This consent is valid for 10 minutes.').'</p>');
     }
     $csrf=$_POST['csrf']??null;
-    if(!is_string($csrf)||preg_match('/^[a-f0-9]{64}$/D',$csrf)!==1) mcpoauthConsentFailure($cs,'csrf_missing');
+    if(!is_string($csrf)||preg_match('/^[a-f0-9]{64}$/D',$csrf)!==1) mcpoauthConsentFailure($c,$cs,'csrf_missing');
     $id=hash('sha256',$csrf);
     $consent=$pending[$id]??null;
-    if(!is_array($consent)) mcpoauthConsentFailure($cs,'consent_not_found');
+    if(!is_array($consent)) mcpoauthConsentFailure($c,$cs,'consent_not_found');
     // Consume this exact form before approving, including on validation failure.
     unset($pending[$id]);
     $_SESSION['mcpoauth_consents_v027']=$pending;
-    if(!session_write_close()) mcpoauthConsentFailure($cs,'session_save_failed');
-    if(($consent['expires']??0)<time()) mcpoauthConsentFailure($cs,'consent_expired');
-    if(!is_string($consent['request']??null)||!hash_equals($consent['request'],$key)) mcpoauthConsentFailure($cs,'request_changed');
-    if(!in_array($_POST['approve']??null,['yes','no'],true)) mcpoauthConsentFailure($cs,'decision_missing');
+    if(!session_write_close()) mcpoauthConsentFailure($c,$cs,'session_save_failed');
+    if(($consent['expires']??0)<time()) mcpoauthConsentFailure($c,$cs,'consent_expired');
+    if(!is_string($consent['request']??null)||!hash_equals($consent['request'],$key)) mcpoauthConsentFailure($c,$cs,'request_changed');
+    if(!in_array($_POST['approve']??null,['yes','no'],true)) mcpoauthConsentFailure($c,$cs,'decision_missing');
     if($_POST['approve']==='no') {
         $join=str_contains($c['redirect_uri'],'?')?'&':'?';
         emit(new Response(302,['Location'=>$c['redirect_uri'].$join.http_build_query(['error'=>'access_denied','state'=>$q['state']], '', '&', PHP_QUERY_RFC3986)]));
@@ -214,7 +216,11 @@ try {
     emit($server->completeAuthorizationRequest($authorization,new Response()));
 } catch(OAuthServerException $e) {
     // All callbacks validated above; return library response only for a valid token exchange.
-    if(($action??'')==='token') emit($e->generateHttpResponse(new Response()));
+    if(($action??'')==='token') {
+        $response=$e->generateHttpResponse(new Response());
+        \DokuWikiMcpOAuth\Monitoring::security($c,'security_oauth_exchange_denied',$response->getStatusCode());
+        emit($response);
+    }
     json(['error'=>'invalid_request'],400);
 } catch(Throwable $e) {
     error_log('mcpoauth: authorization request failed');

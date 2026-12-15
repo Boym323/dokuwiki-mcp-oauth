@@ -8,6 +8,26 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- #73: Po úspěšné výměně OAuth tokenu se ve stejné transakci odstraní nejvýše 256 expirovaných záznamů; index expirace se vytvoří i ve starší SQLite databázi. Neexpirované revokované tokeny zůstávají pro detekci replay. Doplněny regresní testy migrace, dávky a rollbacku; CI dosud neověřeno.
+
+- #76: Oddělené best-effort metriky odmítnutého Host/Origin, MCP tokenu, výměny OAuth tokenu a relace/formuláře souhlasu. Pevné kategorie bez citlivých údajů; samostatný denní limit a společná retence, zobrazení v administraci. Doplněny regresní testy; CI dosud neověřeno.
+
+- #72: Potvrzení zápisu stránky nově vyžaduje shodu očekávaného normalizovaného textu a nativního MD5 i kontrolu revize po read-back. Nejistá mutace se automaticky neopakuje; přidány pozitivní i negativní integrační testy. CI dosud neověřeno.
+
+- #75: Volitelný profil Nginx s oddělenými a souhrnnými limity OAuth/MCP, odpovědí 429 a Retry-After; izolovaný test používá dokumentovanou konfiguraci. Produkční kapacita a skutečný proxy profil vyžadují ověření.
+
+- #74: Rozšířen izolovaný čtyřworkerový FPM test o řízené zpomalení nativního RPC, výpadek 503, zotavení, latenci a dostupný vzorek RSS. Dokumentována kapacitní omezení; produkční akceptace otevřena.
+
+- #77: Návrh nezávislého podpisu manifestu a offline zkouška s dočasnými klíči, ověřením identity, integrity a explicitního rollbacku. Bez změny produkčního updateru nebo distribuční politiky; schválení a integrace otevřeny.
+
+- #78: Výslovná hranice revokace při přijetí požadavku, upozornění správce a izolované souběžné testy revokace, refresh, ACL a změny mediální politiky. Bez změny oprávnění a bez tvrzení o atomickém zrušení již přijatých operací.
+
+- #79: První inkrementální oddělení registru MCP resources od dispatcheru, zachování autorizace, URI, CSP a přesných odpovědí; doplněny kontraktní testy. Bez změny veřejného API.
+
+- #80: Monotónní časový rozpočet kontroly referencí a izolovaný benchmark 100/500/5001 přidaných skrytých stránek včetně odmítnutí nadměrného obsahu a obnovy. Stávající limity a úplná kontrola zůstávají zachovány; indexová optimalizace zatím neschválena.
+
+- #71: Automatická kompatibilitní výjimka vyžaduje efektivní ochranu main (PR, zákaz force push/mazání) a přísné aktuální kontroly všech devíti CI jobů; opraven seznam doporučených názvů a přidány negativní testy. Skutečné GitHub nastavení se tím nemění.
+
 ## v1.0.1 – 2026-12-09
 
 - Druhá praktická zkouška PR #68 dosáhla stažení důkazního PR artefaktu; GitHub odmítl octet-stream na Actions ZIP endpointu (HTTP 415). Odděleny typy Accept pro Actions ZIP a release assety, přidán limit stažení a přímá read-only zkouška stejného publikačního verifikátoru v povinné artifact_roundtrip CI včetně shody zdrojových bajtů a obou transportů. Bez oslabení autorizace či kontrol integrity; nová zkouška zatím čeká.
