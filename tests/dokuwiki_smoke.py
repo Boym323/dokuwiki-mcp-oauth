@@ -1479,6 +1479,17 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ctx),
                                                        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                     req(BASE+"/doku.php",{"id":"start","do":"login","u":USER,"p":PASSWORD})
+                    rate_marker=tmp/"nginx-rate-policy"
+                    if fpm_backend:
+                        os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10)
+                        rate_marker.touch(mode=0o600)
+                        proc=start_backend(wiki,20,logf)
+                        for _ in range(40):
+                            try:
+                                if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                            except (OSError,urllib.error.URLError):pass
+                            time.sleep(.25)
+                        else:raise RuntimeError("Rate-limited FPM fixture startup failed")
                     av=secrets.token_urlsafe(64)
                     aq={**oq,"state":secrets.token_hex(24),
                         "code_challenge":base64.urlsafe_b64encode(hashlib.sha256(av.encode()).digest()).decode().rstrip("=")}
@@ -1487,8 +1498,44 @@ echo 'PASS real WRAP parser aliases and nested parsed reference protection';
                     acsrf=re.search(rb'name="csrf" value="([a-f0-9]+)"',ac[2]).group(1).decode()
                     ag=status(req(url(aq),{"csrf":acsrf,"approve":"yes"}),302,"ACL-only OAuth grant")
                     acode=urllib.parse.parse_qs(urllib.parse.urlparse(ag[1]["Location"]).query)["code"][0]
-                    at=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
-                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":acode,"code_verifier":av,"resource":MCP}),200,"ACL-only token"))["access_token"]
+                    issued=js(status(req(meta["token_endpoint"],{"grant_type":"authorization_code","client_id":CLIENT,
+                        "client_secret":SECRET,"redirect_uri":CALLBACK,"code":acode,"code_verifier":av,"resource":MCP}),200,"ACL-only token"))
+                    at=issued["access_token"]
+                    if fpm_backend:
+                        refreshed=js(status(req(meta["token_endpoint"],{"grant_type":"refresh_token","client_id":CLIENT,
+                            "client_secret":SECRET,"refresh_token":issued["refresh_token"],"resource":MCP}),200,"refresh through rate-limited Nginx"))
+                        at=refreshed["access_token"]
+                        target="mediawrite:rate-fixture.png"
+                        transferred=result(tool("core_uploadMediaFile",{"media":target,"file":batch_file("/large.png")},at))
+                        expected_digest=hashlib.sha256(attachment.first).hexdigest()
+                        assert transferred["sha256"]==expected_digest
+                        assert (wiki/"data/media/mediawrite/rate-fixture.png").read_bytes()==attachment.first
+                        assert result(tool("core_getMediaDigest",{"media":target},at))["sha256"]==expected_digest
+                        def anonymous_burst(_):
+                            connection=http.client.HTTPSConnection("localhost",18443,context=ctx,timeout=30)
+                            try:
+                                connection.request("POST","/lib/plugins/mcpoauth/mcp.php",body=b'{}',
+                                    headers={"Content-Type":"application/json"})
+                                response=connection.getresponse()
+                                return response.status,response.getheader("Retry-After"),response.read()
+                            finally:connection.close()
+                        with ThreadPoolExecutor(max_workers=8) as pool:
+                            responses=list(pool.map(anonymous_burst,range(40)))
+                        assert {401,429}=={r[0] for r in responses},responses
+                        assert all(r[1]=="1" and json.loads(r[2])=={"error":"temporarily_unavailable"}
+                            for r in responses if r[0]==429)
+                        time.sleep(2.1)
+                        assert result(tool("core_getMediaDigest",{"media":target},at))["sha256"]==expected_digest
+                        print("PASS real consent, refresh, attachment integrity and 429 recovery with documented Nginx rate policy",flush=True)
+                        os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10)
+                        rate_marker.unlink()
+                        proc=start_backend(wiki,20,logf)
+                        for _ in range(40):
+                            try:
+                                if req(ISSUER+"/oauth.php?action=metadata")[0]==200:break
+                            except (OSError,urllib.error.URLError):pass
+                            time.sleep(.25)
+                        else:raise RuntimeError("Unthrottled FPM fixture restart failed")
                     ast=result(tool("core_getAccessStatus",token=at))
                     assert ast["media_write_acl_all"] and ast["media_write_authorized"] and ast["file_upload_authorized"]
                     assert ast["stream_upload_max_bytes"]==128*1048576 and ast["stream_timeout_seconds"]==60

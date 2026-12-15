@@ -15,6 +15,7 @@ require_once __DIR__.'/src/bootstrap.php';
 require_once __DIR__.'/src/OAuth.php';
 require_once __DIR__.'/src/ToolPolicy.php';
 require_once __DIR__.'/src/ResourceRegistry.php';
+require_once __DIR__.'/src/PageWriteHandler.php';
 require_once __DIR__.'/src/MediaInventory.php';
 require_once __DIR__.'/src/MediaAudit.php';
 require_once __DIR__.'/src/FileShape.php';
@@ -379,15 +380,8 @@ try {
             }
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
         }
-        if(in_array($name,['core_savePage','core_appendPage','core_deletePage'],true)) {
-            try {
-                $upstream->write($name,$args);
-                $result=['content'=>[['type'=>'text','text'=>($name==='core_deletePage'?'Page deletion confirmed. Historical revision retained.':'Page write confirmed. Re-read the page and its revision.')]],'isError'=>false];
-            } catch(WikiToolException $e) {
-                $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous write failed.']],'isError'=>true];
-            }
-            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
-        }
+        if(in_array($name,['core_savePage','core_appendPage','core_deletePage'],true))
+            json(\DokuWikiMcpOAuth\PageWriteHandler::response($name,$args,$id,[$upstream,'write']));
         if($name==='core_getPageInfo') $args['hash']=true;
         $forward['params']=['name'=>$name,'arguments'=>(object)$args];
     } elseif($method==='initialize') {

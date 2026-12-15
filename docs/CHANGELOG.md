@@ -8,6 +8,12 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+- #77: Zkouška podpisového návrhu na skutečném originálním CI artefaktu a jeho přesné identitě, s dočasným klíčem a negativními testy; žádný produkční podpis, publikace ani změna důvěry.
+
+- #79: Druhý malý krok refaktoringu: oddělení odpovědí mutací stránek od dispatcheru, beze změny ACL, scope, preconditions, textu nebo replay. Kontraktní zkoušky a relativní mikrobenchmark bez I/O.
+
+- #75: Rozšíření zkoušky dokumentovaného Nginx rate profilu na skutečné DokuWiki/PHP-FPM (consent, refresh, příloha, 401/429, zotavení); bez změny produkčního nastavení.
+
 - #73: Po úspěšné výměně OAuth tokenu se ve stejné transakci odstraní nejvýše 256 expirovaných záznamů; index expirace se vytvoří i ve starší SQLite databázi. Neexpirované revokované tokeny zůstávají pro detekci replay. Doplněny regresní testy migrace, dávky a rollbacku; CI dosud neověřeno.
 
 - #76: Oddělené best-effort metriky odmítnutého Host/Origin, MCP tokenu, výměny OAuth tokenu a relace/formuláře souhlasu. Pevné kategorie bez citlivých údajů; samostatný denní limit a společná retence, zobrazení v administraci. Doplněny regresní testy; CI dosud neověřeno.

@@ -9,6 +9,7 @@ ChatGPT uses HTTPS OAuth PKCE via oauth.php, then bearer-authenticated JSON-RPC 
 | oauth.php, src/OAuth.php | Authorization, short-lived tokens and refresh rotation |
 | mcp.php, src/ToolPolicy.php, src/Upstream.php | Authentication gate, allowlist, validation, fixed upstream |
 | src/ResourceRegistry.php | Fixed resources/list and resources/read contract after dispatcher authorization; no new permissions |
+| src/PageWriteHandler.php | Page mutation response formatting after dispatcher scope and identity checks; Upstream retains native writes, ACL and preconditions |
 | action.php, remote.php, MediaGuard, MediaMutation | Native identity, guard, limited private operations, ACL/preconditions |
 | FileImport, StreamMedia, MediaFormats | Source, size, format, private disk staging and SHA-256 |
 | admin.php, Storage, Updater | Wizard, private configuration, diagnostics and verified updates |

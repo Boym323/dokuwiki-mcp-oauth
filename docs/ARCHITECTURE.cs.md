@@ -25,6 +25,7 @@ Dva PHP požadavky mohou běžet současně pro jednu MCP operaci. Proxy nesmí 
 | oauth.php, src/OAuth.php | OAuth autorizace, krátkodobé tokeny a rotace refresh |
 | mcp.php, src/ToolPolicy.php, src/Upstream.php | Ověření, seznam povolených nástrojů, validace, pevný upstream |
 | src/ResourceRegistry.php | Pevný kontrakt resources/list a resources/read po autorizaci v dispatcheru; žádné nové oprávnění |
+| src/PageWriteHandler.php | Formátování odpovědí mutací stránek, po kontrole scope a identity v dispatcheru; Upstream nadále vlastní nativní zápis, ACL a preconditions |
 | action.php, remote.php, MediaGuard, MediaMutation | Nativní identity, guard, omezené privátní operace, ACL a preconditions |
 | FileImport, StreamMedia, MediaFormats | Kontrola zdroje, velikosti, formátu, diskový staging a SHA-256 |
 | admin.php, Storage, Updater | Průvodce, chráněná konfigurace, diagnostika a ověřené aktualizace |
