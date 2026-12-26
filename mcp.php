@@ -16,6 +16,7 @@ require_once __DIR__.'/src/OAuth.php';
 require_once __DIR__.'/src/ToolPolicy.php';
 require_once __DIR__.'/src/ResourceRegistry.php';
 require_once __DIR__.'/src/PageWriteHandler.php';
+require_once __DIR__.'/src/MediaReadHandler.php';
 require_once __DIR__.'/src/MediaInventory.php';
 require_once __DIR__.'/src/MediaAudit.php';
 require_once __DIR__.'/src/FileShape.php';
@@ -283,42 +284,12 @@ try {
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
         if($name==='core_getMediaInventory') {
-            try {
-                $namespace=$args['namespace']??'';
-                $depth=$args['depth']??1;
-                $items=$upstream->call('core_listMedia',['namespace'=>$namespace,'depth'=>$depth]);
-                $value=\DokuWikiMcpOAuth\MediaInventory::summarize($items,$namespace,$depth);
-                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
-            } catch(WikiToolException $e) {
-                if($e->getMessage()==='media_guard_busy') throw $e;
-                $result=['content'=>[['type'=>'text','text'=>'Media inventory unavailable.']],'isError'=>true];
-            } catch(\DomainException) {
-                $result=['content'=>[['type'=>'text','text'=>'Media inventory exceeds limits or contains invalid metadata. Narrow the namespace or depth.']],'isError'=>true];
-            }
-            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+            json(\DokuWikiMcpOAuth\MediaReadHandler::inventoryResponse($args,$id,
+                static fn(string $namespace,int $depth)=>$upstream->call('core_listMedia',['namespace'=>$namespace,'depth'=>$depth])));
         }
         if($name==='core_searchMedia') {
-            try {
-                $items=$upstream->call('core_listMedia',['namespace'=>$args['namespace']??'','depth'=>$args['depth']??1]);
-                if(!is_array($items)||!array_is_list($items)) throw new WikiToolException('invalid_media_listing');
-                $query=strtolower(trim($args['query']));
-                $matches=[];
-                foreach($items as $item) {
-                    if(!is_array($item)||!is_string($item['id']??null)||
-                        !is_int($item['permission']??null)||$item['permission']<1) throw new WikiToolException('invalid_media_listing');
-                    if(str_contains(strtolower($item['id']),$query)) $matches[]=$item;
-                }
-                usort($matches,static fn($a,$b)=>strcmp($a['id'],$b['id']));
-                $offset=$args['offset']??0;
-                $limit=$args['limit']??50;
-                $value=['total'=>count($matches),'offset'=>$offset,'limit'=>$limit,
-                    'items'=>array_slice($matches,$offset,$limit)];
-                $result=['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false];
-            } catch(WikiToolException $e) {
-                if($e->getMessage()==='media_guard_busy') throw $e;
-                $result=['content'=>[['type'=>'text','text'=>'Media search unavailable.']],'isError'=>true];
-            }
-            json(['jsonrpc'=>'2.0','id'=>$id,'result'=>$result]);
+            json(\DokuWikiMcpOAuth\MediaReadHandler::searchResponse($args,$id,
+                static fn(string $namespace,int $depth)=>$upstream->call('core_listMedia',['namespace'=>$namespace,'depth'=>$depth])));
         }
         if($name==='core_pickerExportMedia') {
             try {

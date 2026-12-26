@@ -4,6 +4,8 @@ require __DIR__.'/../src/ToolPolicy.php';
 require __DIR__.'/../src/ResourceRegistry.php';
 require __DIR__.'/../src/Upstream.php';
 require __DIR__.'/../src/PageWriteHandler.php';
+require __DIR__.'/../src/MediaInventory.php';
+require __DIR__.'/../src/MediaReadHandler.php';
 use DokuWikiMcpOAuth\ToolPolicy;
 
 function ensure(bool $ok,string $label): void {
@@ -86,6 +88,35 @@ try {$pages::response('core_savePage',$args,1,static function(): void {throw new
     throw new RuntimeException('unexpected error swallowed');}
 catch(RuntimeException $e) {ensure($e->getMessage()==='fixture unexpected failure','unexpected exception changed');}
 echo "PASS scope, resource and page mutation response contract\n";
+// Extracted media read responses preserve filtering, sorting, limits and failure boundaries.
+$mediaArgs=['namespace'=>'docs','depth'=>2,'query'=>'PNG','offset'=>1,'limit'=>1];
+$listCalls=[];
+$list=static function(string $namespace,int $depth) use (&$listCalls): array {
+    $listCalls[]=[$namespace,$depth];
+    return [
+        ['id'=>'docs:z.png','permission'=>1,'size'=>20],
+        ['id'=>'docs:a.png','permission'=>1,'size'=>10],
+        ['id'=>'docs:other.jpg','permission'=>1,'size'=>5],
+    ];
+};
+$mediaRead=\DokuWikiMcpOAuth\MediaReadHandler::class;
+$search=$mediaRead::searchResponse($mediaArgs,'media-request',$list);
+ensure($search===['jsonrpc'=>'2.0','id'=>'media-request','result'=>['content'=>[['type'=>'text','text'=>json_encode([
+    'total'=>2,'offset'=>1,'limit'=>1,'items'=>[['id'=>'docs:z.png','permission'=>1,'size'=>20]],
+],JSON_THROW_ON_ERROR)]],'isError'=>false]],'media search response contract changed');
+ensure($listCalls===[['docs',2]],'media search must use exact namespace and depth once');
+$inventory=$mediaRead::inventoryResponse(['namespace'=>'docs','depth'=>2],9,
+    static fn(string $namespace,int $depth)=>[['id'=>'docs:a.png','permission'=>1,'size'=>10]]);
+$inventoryValue=json_decode($inventory['result']['content'][0]['text'],true,512,JSON_THROW_ON_ERROR);
+ensure($inventory['result']['isError']===false&&$inventoryValue['count']===1&&$inventoryValue['bytes']===10,
+    'media inventory response changed');
+$invalid=$mediaRead::searchResponse(['query'=>'x'],10,static fn()=>[['id'=>'x','permission'=>0]]);
+ensure($invalid['result']['isError']===true&&$invalid['result']['content'][0]['text']==='Media search unavailable.',
+    'media search invalid listing response changed');
+$busy=false;
+try {$mediaRead::inventoryResponse([],11,static function(): void {throw new \DokuWikiMcpOAuth\WikiToolException('media_guard_busy');});}
+catch(\DokuWikiMcpOAuth\WikiToolException $e) {$busy=$e->getMessage()==='media_guard_busy';}
+ensure($busy,'media inventory must preserve guard busy propagation');
 // Relative microbenchmark of the original inline response construction versus
 // the extracted handler with a no-op writer; no native I/O or SLA assertion.
 $noop=static function(): void {};

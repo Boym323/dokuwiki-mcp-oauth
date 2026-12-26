@@ -14,7 +14,7 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 - Závislost `guzzlehttp/psr7` aktualizována z 3.6.0 na 3.7.0. Oprava redakce userinfo URL v chybových hlášeních a zásobnících volání a opravy streamů; změna je evidována v PR #98.
 
-- Stabilizační kandidát: PR #96 je sloučen (ef8b1ca) a PR #97 doplnil metadata kandidáta; aktuální main je 7a68b529. Main CI po #97 ještě probíhá. PR #98 aktualizuje guzzlehttp/psr7 a čeká na opravený changelog a CI. G1 nezávislý audit, skutečná ochrana GitHubu, živá akceptace a distribuční rozhodnutí zůstávají otevřené; v1.0.2 nebyla publikována ani nasazena.
+- PR #96–#99 jsou sloučené; main `5c06e52f` prošel PHP kompatibilitním a validačním workflow (26. 12. 2026). Publikační workflow doběhlo bez vydání, protože chybí přesný autorizační marker. v1.0.2 nebyla publikována ani nasazena. Otevřené zůstávají G1 nezávislý audit, účinná ochrana GitHubu, živá akceptace a distribuční rozhodnutí.
 
 - #77: Zkouška podpisového návrhu na skutečném originálním CI artefaktu a jeho přesné identitě, s dočasným klíčem a negativními testy; žádný produkční podpis, publikace ani změna důvěry.
 
@@ -37,6 +37,7 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 - #78: Výslovná hranice revokace při přijetí požadavku, upozornění správce a izolované souběžné testy revokace, refresh, ACL a změny mediální politiky. Bez změny oprávnění a bez tvrzení o atomickém zrušení již přijatých operací.
 
 - #79: První inkrementální oddělení registru MCP resources od dispatcheru, zachování autorizace, URI, CSP a přesných odpovědí; doplněny kontraktní testy. Bez změny veřejného API.
+- #79: Odděleny odpovědi pro inventář a hledání médií. Zachovány nativní ACL filtr, namespace/depth, řazení, stránkování a propagace `media_guard_busy`; doplněny kontraktní testy.
 
 - #80: Monotónní časový rozpočet kontroly referencí a izolovaný benchmark 100/500/5001 přidaných skrytých stránek včetně odmítnutí nadměrného obsahu a obnovy. Stávající limity a úplná kontrola zůstávají zachovány; indexová optimalizace zatím neschválena.
 
