@@ -14,7 +14,7 @@ final class MediaReadHandler {
         } catch(WikiToolException $e) {
             if($e->getMessage()==='media_guard_busy') throw $e;
             $result=['content'=>[['type'=>'text','text'=>'Media inventory unavailable.']],'isError'=>true];
-        } catch(\\DomainException) {
+        } catch(\DomainException) {
             $result=['content'=>[['type'=>'text','text'=>'Media inventory exceeds limits or contains invalid metadata. Narrow the namespace or depth.']],'isError'=>true];
         }
         return ['jsonrpc'=>'2.0','id'=>$id,'result'=>$result];
