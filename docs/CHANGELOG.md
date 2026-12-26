@@ -10,6 +10,8 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## v1.0.2 – 2026-12-15
 
+- CI: všechny čtyři workflow připínají `shivammathur/setup-php` na ověřený upstream commit v2.41.0 (`c91f2a269170e088f7ac26baf75b2ed61772ce8a`). Akce podporuje PHP 8.6 a nově ve výchozím stavu aktualizuje PHP na poslední dostupný patch verze; explicitně zadané řady v matici zůstávají 8.4 a 8.5.
+
 - Závislost `guzzlehttp/psr7` aktualizována z 3.6.0 na 3.7.0. Oprava redakce userinfo URL v chybových hlášeních a zásobnících volání a opravy streamů; změna je evidována v PR #98.
 
 - Stabilizační kandidát: PR #96 je sloučen (ef8b1ca) a PR #97 doplnil metadata kandidáta; aktuální main je 7a68b529. Main CI po #97 ještě probíhá. PR #98 aktualizuje guzzlehttp/psr7 a čeká na opravený changelog a CI. G1 nezávislý audit, skutečná ochrana GitHubu, živá akceptace a distribuční rozhodnutí zůstávají otevřené; v1.0.2 nebyla publikována ani nasazena.
