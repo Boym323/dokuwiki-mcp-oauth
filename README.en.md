@@ -1,6 +1,6 @@
 # DokuWiki MCP OAuth
 
-**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+**Verze zdroje / Source version: v1.0.2.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
 
 
 <img src="logo.svg" alt="MCP OAuth logo" width="96" height="96">
