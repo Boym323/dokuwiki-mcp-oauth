@@ -14,7 +14,7 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 - Updated `guzzlehttp/psr7` from 3.6.0 to 3.7.0. Adds URL userinfo redaction in exception messages and stack traces, plus stream fixes; recorded in PR #98.
 
-- Stabilization candidate: PR #96 is merged (ef8b1ca) and PR #97 added candidate metadata; current main is 7a68b529. Main CI after #97 is still running. PR #98 updates guzzlehttp/psr7 and awaits the corrected changelog and CI. G1 independent audit, effective GitHub protection, live acceptance and distribution decisions remain open; v1.0.2 has not been published or deployed.
+- PRs #96–#99 are merged; main `5c06e52f` passed the PHP compatibility and validation workflows (2026-12-26). The publish workflow completed without a release because the exact authorization marker is absent. v1.0.2 has not been published or deployed. G1 independent audit, effective GitHub protection, live acceptance and distribution decisions remain open.
 
 - #77: Signature proof on the actual original CI artifact and its exact identity, using an ephemeral key and negative tests; no production signing, publication or trust-policy change.
 
@@ -37,6 +37,7 @@ Notable changes are listed newest first. Version numbers follow semantic version
 - #78: Explicit request-admission revocation boundary, administrator warning and isolated concurrency tests for revocation, refresh, native ACL and media-policy changes. No authorization expansion or claim of atomic cancellation of admitted operations.
 
 - #79: First incremental extraction of the MCP resource registry from the dispatcher, preserving authorization, URI, CSP and exact responses; added contract tests. No public API change.
+- #79: Extracted media inventory and search responses. Preserved native ACL filtering, namespace/depth, sorting, pagination and `media_guard_busy` propagation; added contract tests.
 
 - #80: Monotonic reference-scan deadline and isolated benchmark with 100/500/5001 additional hidden pages, oversized-content rejection and recovery. Existing limits and full scan retained; index optimization not approved.
 
