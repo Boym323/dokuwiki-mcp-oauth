@@ -10,6 +10,8 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.2 – 2026-12-15
 
+- CI: all four workflows pin `shivammathur/setup-php` to the verified upstream v2.41.0 commit (`c91f2a269170e088f7ac26baf75b2ed61772ce8a`). The action adds PHP 8.6 support and now updates PHP to the latest available patch release by default; the explicitly configured matrix lines remain 8.4 and 8.5.
+
 - Updated `guzzlehttp/psr7` from 3.6.0 to 3.7.0. Adds URL userinfo redaction in exception messages and stack traces, plus stream fixes; recorded in PR #98.
 
 - Stabilization candidate: PR #96 is merged (ef8b1ca) and PR #97 added candidate metadata; current main is 7a68b529. Main CI after #97 is still running. PR #98 updates guzzlehttp/psr7 and awaits the corrected changelog and CI. G1 independent audit, effective GitHub protection, live acceptance and distribution decisions remain open; v1.0.2 has not been published or deployed.
