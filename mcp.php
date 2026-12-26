@@ -284,11 +284,11 @@ try {
             json(['jsonrpc'=>'2.0','id'=>$id,'result'=>['content'=>[['type'=>'text','text'=>json_encode($value,JSON_THROW_ON_ERROR)]],'isError'=>false]]);
         }
         if($name==='core_getMediaInventory') {
-            json(\\DokuWikiMcpOAuth\\MediaReadHandler::inventoryResponse($args,$id,
+            json(\DokuWikiMcpOAuth\MediaReadHandler::inventoryResponse($args,$id,
                 static fn(string $namespace,int $depth)=>$upstream->call('core_listMedia',['namespace'=>$namespace,'depth'=>$depth])));
         }
         if($name==='core_searchMedia') {
-            json(\\DokuWikiMcpOAuth\\MediaReadHandler::searchResponse($args,$id,
+            json(\DokuWikiMcpOAuth\MediaReadHandler::searchResponse($args,$id,
                 static fn(string $namespace,int $depth)=>$upstream->call('core_listMedia',['namespace'=>$namespace,'depth'=>$depth])));
         }
         if($name==='core_pickerExportMedia') {
