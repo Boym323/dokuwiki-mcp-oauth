@@ -8,17 +8,21 @@ Významné změny jsou řazené od nejnovějších. Čísla verzí odpovídají 
 
 ## Nevydáno
 
+## v1.0.2 – 2026-12-15
+
+- Stabilizační kandidát: samostatné PR #82–#95 prošly CI; společný PR #92 a odpovídající main 85ad57f0 mají 9/9 povinných kontrol PASS. Navazující integrace #96 a přesný kandidát 1.0.2 vyžadují vlastní CI. G1 nezávislý audit, skutečná ochrana GitHubu, živá akceptace a distribuční rozhodnutí zůstávají otevřené. Bez tvrzení o publikaci nebo nasazení.
+
 - #77: Zkouška podpisového návrhu na skutečném originálním CI artefaktu a jeho přesné identitě, s dočasným klíčem a negativními testy; žádný produkční podpis, publikace ani změna důvěry.
 
 - #79: Druhý malý krok refaktoringu: oddělení odpovědí mutací stránek od dispatcheru, beze změny ACL, scope, preconditions, textu nebo replay. Kontraktní zkoušky a relativní mikrobenchmark bez I/O.
 
 - #75: Rozšíření zkoušky dokumentovaného Nginx rate profilu na skutečné DokuWiki/PHP-FPM (consent, refresh, příloha, 401/429, zotavení); bez změny produkčního nastavení.
 
-- #73: Po úspěšné výměně OAuth tokenu se ve stejné transakci odstraní nejvýše 256 expirovaných záznamů; index expirace se vytvoří i ve starší SQLite databázi. Neexpirované revokované tokeny zůstávají pro detekci replay. Doplněny regresní testy migrace, dávky a rollbacku; CI dosud neověřeno.
+- #73: Po úspěšné výměně OAuth tokenu se ve stejné transakci odstraní nejvýše 256 expirovaných záznamů; index expirace se vytvoří i ve starší SQLite databázi. Neexpirované revokované tokeny zůstávají pro detekci replay. Doplněny regresní testy migrace, dávky a rollbacku; samostatná i společná CI #92 PASS.
 
-- #76: Oddělené best-effort metriky odmítnutého Host/Origin, MCP tokenu, výměny OAuth tokenu a relace/formuláře souhlasu. Pevné kategorie bez citlivých údajů; samostatný denní limit a společná retence, zobrazení v administraci. Doplněny regresní testy; CI dosud neověřeno.
+- #76: Oddělené best-effort metriky odmítnutého Host/Origin, MCP tokenu, výměny OAuth tokenu a relace/formuláře souhlasu. Pevné kategorie bez citlivých údajů; samostatný denní limit a společná retence, zobrazení v administraci. Doplněny regresní testy; samostatná i společná CI #92 PASS.
 
-- #72: Potvrzení zápisu stránky nově vyžaduje shodu očekávaného normalizovaného textu a nativního MD5 i kontrolu revize po read-back. Nejistá mutace se automaticky neopakuje; přidány pozitivní i negativní integrační testy. CI dosud neověřeno.
+- #72: Potvrzení zápisu stránky nově vyžaduje shodu očekávaného normalizovaného textu a nativního MD5 i kontrolu revize po read-back. Nejistá mutace se automaticky neopakuje; přidány pozitivní i negativní integrační testy. Samostatná i společná CI #92 PASS.
 
 - #75: Volitelný profil Nginx s oddělenými a souhrnnými limity OAuth/MCP, odpovědí 429 a Retry-After; izolovaný test používá dokumentovanou konfiguraci. Produkční kapacita a skutečný proxy profil vyžadují ověření.
 

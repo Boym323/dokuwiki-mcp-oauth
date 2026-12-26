@@ -1,6 +1,6 @@
 # DokuWiki catalog submission draft
 
-**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+**Verze zdroje / Source version: v1.0.2.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
 
 
 **Stable [v1.0.0](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/tag/v1.0.0) is publicly released.** Catalogue submission has not occurred and requires separate confirmation of the prerequisites below.
@@ -28,7 +28,7 @@ Not submitted yet.
 description: Connect DokuWiki to ChatGPT over MCP and OAuth with read access and explicitly restricted writes.
 author     : Boym323
 type       : admin
-lastupdate : 2026-12-04
+lastupdate : 2026-12-15
 depends    : mcp
 tags       : mcp, oauth, api, ai, authentication
 downloadurl: https://github.com/Boym323/dokuwiki-mcp-oauth/releases/download/v1.0.0/mcpoauth-v1.0.0.zip

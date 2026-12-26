@@ -1,6 +1,6 @@
 # Security policy
 
-**Verze zdroje / Source version: v1.0.1.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
+**Verze zdroje / Source version: v1.0.2.** Dostupnost vydání / Published availability: [GitHub Releases](https://github.com/Boym323/dokuwiki-mcp-oauth/releases/latest). Historické odkazy níže jsou referenční / Historical links below are reference baselines.
 
 
 DokuWiki MCP OAuth brokers access to private wiki content and potentially destructive operations. Start with a dedicated non-administrator account, read-only scopes and a disposable test wiki. Keep the upstream MCP endpoint and protected state under the existing native access policy; never expose keys, OAuth databases or backup archives through HTTP. Do not treat metadata-only monitoring as a complete or tamper-evident audit.
