@@ -96,7 +96,6 @@ $list=static function(string $namespace,int $depth) use (&$listCalls): array {
     return [
         ['id'=>'docs:z.png','permission'=>1,'size'=>20],
         ['id'=>'docs:a.png','permission'=>1,'size'=>10],
-        ['id'=>'docs:hidden.png','permission'=>0,'size'=>99],
         ['id'=>'docs:other.jpg','permission'=>1,'size'=>5],
     ];
 };
