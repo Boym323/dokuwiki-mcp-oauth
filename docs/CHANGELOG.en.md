@@ -10,7 +10,9 @@ Notable changes are listed newest first. Version numbers follow semantic version
 
 ## v1.0.2 – 2026-12-15
 
-- Stabilization candidate: individual PRs #82–#95 passed CI; integrated PR #92 and matching main 85ad57f0 passed all nine required checks. Follow-up integration #96 and the exact 1.0.2 candidate require their own CI. G1 independent audit, effective GitHub protection, live acceptance and distribution decisions remain open. No claim of publication or deployment.
+- Updated `guzzlehttp/psr7` from 3.6.0 to 3.7.0. Adds URL userinfo redaction in exception messages and stack traces, plus stream fixes; recorded in PR #98.
+
+- Stabilization candidate: PR #96 is merged (ef8b1ca) and PR #97 added candidate metadata; current main is 7a68b529. Main CI after #97 is still running. PR #98 updates guzzlehttp/psr7 and awaits the corrected changelog and CI. G1 independent audit, effective GitHub protection, live acceptance and distribution decisions remain open; v1.0.2 has not been published or deployed.
 
 - #77: Signature proof on the actual original CI artifact and its exact identity, using an ephemeral key and negative tests; no production signing, publication or trust-policy change.
 
