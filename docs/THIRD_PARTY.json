@@ -17,12 +17,12 @@
     },
     {
       "name": "guzzlehttp/psr7",
-      "version": "3.6.0",
+      "version": "3.7.0",
       "license": [
         "MIT"
       ],
       "source_url": "https://github.com/guzzle/psr7.git",
-      "source_reference": "1fa0f8319c046b7dec80030460254283d851388e",
+      "source_reference": "97cc897a292daba6e5d89d864d9012edb8d2d2f4",
       "notice": "vendor/guzzlehttp/psr7/LICENSE",
       "notice_git_blob": "51c7ec81cb823612879bc0505aea19e0559c58e5"
     },
