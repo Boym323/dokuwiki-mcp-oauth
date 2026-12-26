@@ -99,7 +99,7 @@ $list=static function(string $namespace,int $depth) use (&$listCalls): array {
         ['id'=>'docs:other.jpg','permission'=>1,'size'=>5],
     ];
 };
-$mediaRead=\\DokuWikiMcpOAuth\\MediaReadHandler::class;
+$mediaRead=\DokuWikiMcpOAuth\MediaReadHandler::class;
 $search=$mediaRead::searchResponse($mediaArgs,'media-request',$list);
 ensure($search===['jsonrpc'=>'2.0','id'=>'media-request','result'=>['content'=>[['type'=>'text','text'=>json_encode([
     'total'=>2,'offset'=>1,'limit'=>1,'items'=>[['id'=>'docs:z.png','permission'=>1,'size'=>20]],
@@ -114,8 +114,8 @@ $invalid=$mediaRead::searchResponse(['query'=>'x'],10,static fn()=>[['id'=>'x','
 ensure($invalid['result']['isError']===true&&$invalid['result']['content'][0]['text']==='Media search unavailable.',
     'media search invalid listing response changed');
 $busy=false;
-try {$mediaRead::inventoryResponse([],11,static function(): void {throw new \\DokuWikiMcpOAuth\\WikiToolException('media_guard_busy');});}
-catch(\\DokuWikiMcpOAuth\\WikiToolException $e) {$busy=$e->getMessage()==='media_guard_busy';}
+try {$mediaRead::inventoryResponse([],11,static function(): void {throw new \DokuWikiMcpOAuth\WikiToolException('media_guard_busy');});}
+catch(\DokuWikiMcpOAuth\WikiToolException $e) {$busy=$e->getMessage()==='media_guard_busy';}
 ensure($busy,'media inventory must preserve guard busy propagation');
 // Relative microbenchmark of the original inline response construction versus
 // the extracted handler with a no-op writer; no native I/O or SLA assertion.
