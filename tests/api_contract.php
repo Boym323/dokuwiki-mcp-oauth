@@ -2,6 +2,8 @@
 declare(strict_types=1);
 require __DIR__.'/../src/ToolPolicy.php';
 require __DIR__.'/../src/ResourceRegistry.php';
+require __DIR__.'/../src/Upstream.php';
+require __DIR__.'/../src/PageWriteHandler.php';
 use DokuWikiMcpOAuth\ToolPolicy;
 
 function ensure(bool $ok,string $label): void {
@@ -59,4 +61,52 @@ $resource['_meta']=['ui'=>['prefersBorder'=>true,'csp'=>['connectDomains'=>[],'r
 ensure($registry::response('resources/read','req',true)===['jsonrpc'=>'2.0','id'=>'req','result'=>['contents'=>[$resource]]],'resource read shape or CSP changed');
 try {$registry::response('tools/call',7,true);throw new RuntimeException('unexpected method allowed');}
 catch(DomainException) {}
-echo "PASS v0.8.0 API scope/discovery contract for all 32 scope combinations and resource response contract\n";
+$pages=\DokuWikiMcpOAuth\PageWriteHandler::class;
+$args=['page'=>'fixture:one','text'=>'fixture','expected_revision'=>1,'expected_hash'=>str_repeat('a',32)];
+$calls=[];
+$writer=static function(string $name,array $received) use (&$calls): void {$calls[]=[$name,$received];};
+foreach(['core_savePage','core_appendPage','core_deletePage'] as $name) {
+    $expected=['jsonrpc'=>'2.0','id'=>'page-request','result'=>['content'=>[['type'=>'text','text'=>$name==='core_deletePage'?
+        'Page deletion confirmed. Historical revision retained.':'Page write confirmed. Re-read the page and its revision.']],'isError'=>false]];
+    ensure($pages::response($name,$args,'page-request',$writer)===$expected,'page response shape changed '.$name);
+}
+ensure($calls===[['core_savePage',$args],['core_appendPage',$args],['core_deletePage',$args]],'writer invoked exactly once with unchanged arguments');
+$failures=0;
+$unconfirmed=static function() use (&$failures): void {
+    $failures++;throw new \DokuWikiMcpOAuth\WikiToolException('write_confirmation_failed');
+};
+ensure($pages::response('core_appendPage',$args,42,$unconfirmed)===['jsonrpc'=>'2.0','id'=>42,'result'=>[
+    'content'=>[['type'=>'text','text'=>'write_confirmation_failed — re-read before retrying; do not assume the previous write failed.']],'isError'=>true]],
+    'uncertain page mutation response changed');
+ensure($failures===1,'ambiguous write must never replay');
+try {$pages::response('core_getPage',$args,1,$writer);throw new RuntimeException('unexpected page method allowed');}
+catch(DomainException) {}
+ensure(count($calls)===3,'unknown operation reached writer');
+try {$pages::response('core_savePage',$args,1,static function(): void {throw new RuntimeException('fixture unexpected failure');});
+    throw new RuntimeException('unexpected error swallowed');}
+catch(RuntimeException $e) {ensure($e->getMessage()==='fixture unexpected failure','unexpected exception changed');}
+echo "PASS scope, resource and page mutation response contract\n";
+// Relative microbenchmark of the original inline response construction versus
+// the extracted handler with a no-op writer; no native I/O or SLA assertion.
+$noop=static function(): void {};
+$inline=static function(string $name,array $args,int $id,callable $write): array {
+    try {
+        $write($name,$args);
+        $result=['content'=>[['type'=>'text','text'=>($name==='core_deletePage'?'Page deletion confirmed. Historical revision retained.':'Page write confirmed. Re-read the page and its revision.')]],'isError'=>false];
+    } catch(\DokuWikiMcpOAuth\WikiToolException $e) {
+        $result=['content'=>[['type'=>'text','text'=>$e->getMessage().' — re-read before retrying; do not assume the previous write failed.']],'isError'=>true];
+    }
+    return ['jsonrpc'=>'2.0','id'=>$id,'result'=>$result];
+};
+$measure=static function(callable $fn) use ($args,$noop): float {
+    $start=hrtime(true);
+    for($i=0;$i<20000;$i++) $fn('core_savePage',$args,$i,$noop);
+    return (hrtime(true)-$start)/20000/1000;
+};
+$before=[];$after=[];
+for($i=0;$i<5;$i++) {
+    if($i%2===0) {$before[]=$measure($inline);$after[]=$measure([$pages,'response']);}
+    else {$after[]=$measure([$pages,'response']);$before[]=$measure($inline);}
+}
+sort($before);sort($after);
+echo 'PASS page handler microbenchmark '.json_encode(['iterations_per_sample'=>20000,'samples'=>5,'before_median_us'=>$before[2],'after_median_us'=>$after[2]],JSON_THROW_ON_ERROR)."\n";
